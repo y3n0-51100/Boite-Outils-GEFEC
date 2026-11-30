@@ -379,8 +379,8 @@ main{flex:1;position:relative;overflow:hidden}
               <span class="tc-badge tc-badge--green">Disponible</span>
             </div>
             <div class="tc-title">Soldes Magasin</div>
-            <div class="tc-sub">Regroupement · Déduplication</div>
-            <div class="tc-desc">Retire les références déjà gérées par la Média Centrale et celles sans stock. Résultat imprimable.</div>
+            <div class="tc-sub">Verrou · Vieux stock · fichier centrale</div>
+            <div class="tc-desc">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits en stock absents du fichier de la centrale et vous donne le listing PDF à passer dans Intégration EAN.</div>
             <div class="tc-footer"><span class="tc-cta">Ouvrir l'outil</span>
               <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
           </button>
@@ -2007,877 +2007,528 @@ main{flex:1;position:relative;overflow:hidden}
 </html>
 </script>
 <script type="text/template" id="tool-solde"><!DOCTYPE html>
-<html lang="fr" data-ui="b" data-tool="solde">
+<html lang="fr" data-tool="solde">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Soldes – Magasin vs Média Centrale</title>
+<title>Soldes – Listing à intégrer</title>
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"><\/script>
 <script src="vendor/pdf.min.js"><\/script>
 <script src="vendor/jszip.min.js"><\/script>
-<script src="vendor/html2canvas.min.js"><\/script>
 <script src="vendor/jspdf.umd.min.js"><\/script>
+<script src="solde-engine.js"><\/script>
 <style>
+/* Soldes — classes Client-First (Finsweet) */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg-0:#0B0E14;--bg-1:#11151E;--bg-2:#1A2030;--bg-3:#232B3D;
-  --line:#2A334A;--line-soft:#1F2638;
-  --text:#E6E9F0;--text-soft:#8A93A6;--text-mute:#5C6478;
-  --accent:#4ADE80;--accent-glow:rgba(74,222,128,0.18);--accent-soft:rgba(74,222,128,0.10);
-  --red:#F87171;--red-soft:rgba(248,113,113,0.10);
-  --orange:#FB923C;--orange-soft:rgba(251,146,60,0.10);
-  --blue:#4D7CFF;
-  --font-sans:'Manrope',-apple-system,sans-serif;
-  --font-mono:'JetBrains Mono',monospace;
-  --r:8px;
+  --c-bg:var(--g-bg,#f2f4f8);--c-surface:var(--g-surface,#fff);--c-surface-2:var(--g-surface-2,#f5f7fb);
+  --c-border:var(--g-border,#d3dae6);--c-border-2:var(--g-border-2,#e4e9f1);
+  --c-text:var(--g-text,#101828);--c-text-2:var(--g-text-2,#475467);--c-text-3:var(--g-text-3,#8591a3);
+  --c-accent:var(--g-ok,#12803c);--c-accent-soft:var(--g-ok-soft,rgba(18,128,60,.11));
+  --c-warn:var(--g-warn,#b25a06);--c-warn-soft:var(--g-warn-soft,rgba(217,119,6,.13));
+  --c-bad:var(--g-bad,#c8201f);--c-bad-soft:var(--g-bad-soft,rgba(200,32,31,.09));
+  --c-primary:var(--g-primary,#2f5bea);--c-primary-soft:var(--g-primary-soft,rgba(47,91,234,.10));
+  --radius:var(--g-radius,14px);--radius-sm:var(--g-radius-sm,10px);
+  --font:var(--g-font,'Manrope',-apple-system,sans-serif);--mono:var(--g-mono,'JetBrains Mono',monospace);
+  --shadow:var(--g-shadow,0 1px 2px rgba(16,24,40,.05),0 10px 26px -14px rgba(16,24,40,.2));
 }
 html{font-size:14px}
-body{font-family:var(--font-sans);background:var(--bg-0);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;
-  background-image:radial-gradient(ellipse 1200px 500px at 50% -10%,rgba(74,222,128,0.04),transparent 60%)}
-.app{display:grid;grid-template-rows:auto 1fr;min-height:100vh}
-.topbar{border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--g-glass,rgba(11,14,20,0.88));backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
-.brand{display:flex;align-items:center;gap:10px}
-.brand-mark{width:30px;height:30px;background:var(--accent);color:#0B0E14;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 4px 12px var(--accent-glow)}
-.brand-text{display:flex;flex-direction:column;line-height:1.15}
-.brand-title{font-weight:700;font-size:13.5px;letter-spacing:-.01em}
-.brand-sub{font-family:var(--font-mono);font-size:10px;color:var(--text-mute);text-transform:uppercase;letter-spacing:.1em}
-.info-badge{font-family:var(--font-mono);font-size:10.5px;padding:3px 10px;border-radius:999px;border:1px solid rgba(74,222,128,.3);color:var(--accent);display:flex;align-items:center;gap:6px}
-.info-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.workspace{display:grid;grid-template-columns:340px 1fr;gap:1px;background:var(--line)}
-@media(max-width:900px){.workspace{grid-template-columns:1fr}}
-.panel{background:var(--bg-0);padding:20px;overflow-y:auto}
-.sidebar{display:flex;flex-direction:column;gap:16px}
-.main{display:flex;flex-direction:column;padding:0}
-.sec-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.step-n{width:20px;height:20px;border-radius:5px;background:var(--bg-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--text-soft);flex-shrink:0}
-.step-n.active{background:var(--accent);border-color:var(--accent);color:#0B0E14}
-.step-n.done{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.sec-title{font-size:12.5px;font-weight:600}
-.file-zone{background:var(--bg-1);border:1.5px dashed var(--line);border-radius:var(--r);overflow:hidden;transition:border-color .2s}
-.file-zone.dragover{border-color:var(--accent);border-style:solid}
-.file-zone-add{display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;font-size:12px;color:var(--text-mute);transition:background .15s,color .15s;user-select:none}
-.file-zone-add:hover{background:var(--bg-2);color:var(--accent)}
-.file-zone-add svg{width:14px;height:14px;flex-shrink:0}
-.zone-note{padding:0 14px 9px;font-size:10.5px;color:var(--text-mute);line-height:1.3}
-.zone-note b{color:var(--text-soft);font-weight:600}
-.file-zone input[type=file]{display:none}
-.file-entry{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--line-soft);font-size:11.5px}
-.file-entry-icon{color:var(--accent);flex-shrink:0}
-.file-entry-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-soft)}
-.file-entry-rm{background:transparent;border:none;color:var(--text-mute);cursor:pointer;padding:2px 5px;border-radius:4px;font-size:11px;transition:all .15s}
-.file-entry-rm:hover{color:var(--red);background:var(--red-soft)}
-.btn{background:var(--bg-2);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:var(--r);font-family:var(--font-sans);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.btn:hover:not(:disabled){background:var(--bg-3);border-color:var(--text-mute)}
-.btn:disabled{opacity:.38;cursor:not-allowed}
-.btn svg{width:14px;height:14px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#0B0E14;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.3)}
-.btn.primary:hover:not(:disabled){background:#6ee7a0;transform:translateY(-1px);box-shadow:0 4px 14px var(--accent-glow)}
-.btn.print-btn{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
-.btn.print-btn:hover:not(:disabled){background:#6b9bff;transform:translateY(-1px)}
-.prog-wrap{display:flex;align-items:center;gap:10px}
-.prog-bar{flex:1;height:3px;background:var(--line-soft);border-radius:2px;overflow:hidden}
-.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),rgba(74,222,128,.5));border-radius:2px;width:0%;transition:width .4s ease}
-.prog-fill.indet{width:30%;animation:indet 1.4s cubic-bezier(.4,0,.2,1) infinite}
-@keyframes indet{0%{transform:translateX(-200%)}100%{transform:translateX(500%)}}
-.prog-pct{font-family:var(--font-mono);font-size:11px;color:var(--accent);min-width:32px;text-align:right}
-.console{background:var(--g-surface-2,#06090F);border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.console-bar{display:flex;align-items:center;padding:5px 10px;background:var(--bg-1);border-bottom:1px solid var(--line-soft);font-family:var(--font-mono);font-size:10px;color:var(--text-mute);text-transform:uppercase;letter-spacing:.08em}
-.console-bar .led{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text-mute);margin-right:6px;transition:background .3s}
-.console-bar.busy .led{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
-.console-bar.ok .led{background:var(--accent)}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.console-body{padding:6px 10px;font-family:var(--font-mono);font-size:10.5px;line-height:1.55;color:var(--text-soft);max-height:120px;overflow-y:auto}
-.c-line{display:flex;gap:6px;padding:1px 0}
-.c-line .ts{color:var(--text-mute);flex-shrink:0;font-size:10px}
-.c-line.ok .msg{color:var(--accent)}
-.c-line.err .msg{color:var(--red)}
-.main-bar{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.main-title{font-size:13px;font-weight:600}
-.main-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--text-mute);margin-top:2px}
-.badge-status{font-family:var(--font-mono);font-size:10.5px;color:var(--text-mute);padding:3px 10px;background:var(--bg-1);border:1px solid var(--line);border-radius:999px}
-.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}
-.stat{background:var(--bg-1);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px 9px;position:relative;overflow:hidden}
-.stat::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--text-mute)}
-.stat.g::before{background:var(--accent)}.stat.r::before{background:var(--red)}.stat.o::before{background:var(--orange)}
-.stat-lbl{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-mute);margin-bottom:3px}
-.stat-val{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1}
-.stat-hint{font-size:10px;color:var(--text-mute);margin-top:4px;line-height:1.25}
-.panel-recap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;margin:0 0 4px;background:var(--bg-1);border:1px solid var(--line);border-radius:var(--r);font-size:12px}
-.panel-recap .pr-name{font-weight:600}
-.panel-recap .chip{font-family:var(--font-mono);font-size:11px;display:inline-flex;align-items:center;gap:5px}
-.panel-recap .chip b{font-size:13px}
-.panel-recap .chip.g b{color:var(--accent)}.panel-recap .chip.r b{color:var(--red)}.panel-recap .chip.o b{color:var(--orange)}
-.panel-recap .arrow-sep{color:var(--text-mute)}
-.stat.g .stat-val{color:var(--accent)}.stat.r .stat-val{color:var(--red)}.stat.o .stat-val{color:var(--orange)}
-@media(max-width:760px){.stats-row{grid-template-columns:repeat(2,1fr)}}
-.file-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--bg-1);overflow-x:auto}
-.file-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-mute);padding:9px 16px;font-family:var(--font-sans);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:all .15s}
-.file-tab:hover{color:var(--text)}
-.file-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
-.res-scroll{flex:1;overflow-y:auto}
-.res-table{width:100%;border-collapse:collapse;font-size:12px}
-.res-table th{background:var(--bg-2);color:var(--text-soft);font-family:var(--font-mono);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:7px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;position:sticky;top:0;z-index:5}
-.res-table td{padding:6px 12px;border-bottom:1px solid var(--line-soft);color:var(--text);vertical-align:top}
-.res-table tr:hover td{background:var(--bg-1)}
-.sect-row td{background:var(--bg-2)!important;color:var(--accent);font-weight:700;font-size:11.5px;padding:8px 12px}
-.code-cell{font-family:var(--font-mono);font-size:11px;color:var(--text-soft)}
-.price-cell{font-family:var(--font-mono);font-size:11.5px;text-align:right;white-space:nowrap}
-.rm-section{border-top:1px solid var(--line);overflow:hidden}
-.rm-toggle{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;font-size:12px;font-weight:600;background:var(--bg-1);border:none;width:100%;text-align:left;color:var(--text);transition:background .15s}
-.rm-toggle:hover{background:var(--bg-2)}
-.rm-toggle .rm-count{font-family:var(--font-mono);font-size:10.5px;padding:2px 8px;border-radius:999px;font-weight:400}
-.rm-toggle.mc .rm-count{background:var(--red-soft);color:var(--red)}
-.rm-toggle.stock .rm-count{background:var(--orange-soft);color:var(--orange)}
-.rm-toggle .arrow{margin-left:auto;transition:transform .2s;color:var(--text-mute)}
-.rm-toggle.open .arrow{transform:rotate(180deg)}
-.rm-body{display:none;padding:0 20px 12px}
-.rm-body.open{display:block}
-.rm-mini-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
-.rm-mini-table th{font-family:var(--font-mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-mute);padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
-.rm-mini-table td{padding:4px 8px;border-bottom:1px solid var(--line-soft);color:var(--text-soft);font-family:var(--font-mono);font-size:10.5px}
-.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px;text-align:center;flex:1}
-.empty-icon{width:52px;height:52px;border:1.5px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
-.empty-icon svg{width:22px;height:22px;color:var(--text-mute)}
-.empty-txt{font-size:13px;color:var(--text-soft);max-width:300px;line-height:1.6}
-.empty-txt code{font-family:var(--font-mono);font-size:11.5px;background:var(--bg-2);padding:1px 5px;border-radius:3px;color:var(--accent)}
-.error-banner{margin:16px 20px;padding:12px 16px;background:var(--red-soft);border:1px solid rgba(248,113,113,.3);border-radius:var(--r);font-size:12.5px;color:var(--red);display:none}
-.error-banner.show{display:block}
-.print-area{display:none}
-@media print{
-  @page{size:A4 landscape;margin:10mm}
-  body>.app{display:none!important}
-  .print-area{display:block!important;font-family:Arial,sans-serif;font-size:7.5pt;color:#000}
-  .pr-doc{page-break-after:always}
-  .pr-doc:last-child{page-break-after:avoid}
-  .pr-title{font-size:10pt;font-weight:700;color:#003087;margin-bottom:2px}
-  .pr-meta{font-size:7pt;color:#555;margin-bottom:6px;border-bottom:1px solid #003087;padding-bottom:4px}
-  .pr-table{width:100%;border-collapse:collapse;margin-bottom:8px}
-  .pr-table th{background:#003087!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:7pt;padding:3px 5px;text-align:left;border:1px solid #002060}
-  .pr-table td{padding:2px 5px;border:1px solid #ccc;font-size:7pt;vertical-align:top}
-  .pr-table tr:nth-child(even) td{background:#F5F7FA!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pr-sect td{background:#E8F0FE!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;color:#003087}
-  .pr-rm-title{font-size:8pt;font-weight:700;margin:6px 0 2px;padding:2px 4px;color:#fff}
-  .pr-rm-title.mc{background:#CC0000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pr-rm-title.stock{background:#C85000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pr-rm-table{width:100%;border-collapse:collapse;margin-bottom:6px}
-  .pr-rm-table th{background:#888!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#fff;font-size:6.5pt;padding:2px 4px;text-align:left}
-  .pr-rm-table td{padding:2px 4px;border:1px solid #ddd;font-size:6.5pt;color:#555}
-}
+body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);min-height:100vh;-webkit-font-smoothing:antialiased;line-height:1.45}
+button{font-family:inherit}
+.padding-global{padding:0 20px}
+.container-medium{max-width:980px;margin:0 auto}
+.section_solde{padding:24px 0 48px}
+.hide{display:none!important}
+
+/* en-tête */
+.solde_header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.solde_title{font-size:1.55rem;font-weight:800;letter-spacing:-.02em}
+.solde_subtitle{color:var(--c-text-2);margin-top:4px;max-width:560px}
+
+/* boutons */
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-sm);border:1px solid var(--c-border);
+  background:var(--c-surface);color:var(--c-text);font-weight:700;font-size:.95rem;padding:10px 16px;cursor:pointer;text-decoration:none;transition:.15s;white-space:nowrap}
+.button:hover:not(:disabled){border-color:var(--c-text-3);transform:translateY(-1px)}
+.button:disabled{opacity:.45;cursor:not-allowed}
+.button svg{width:18px;height:18px;flex-shrink:0}
+.button.is-primary{background:var(--c-accent);border-color:var(--c-accent);color:#fff;font-size:1.05rem;padding:14px 22px}
+.button.is-primary:hover:not(:disabled){box-shadow:0 8px 22px -8px var(--c-accent)}
+.button.is-small{font-size:.85rem;padding:7px 12px}
+.button.is-link{border:none;background:none;color:var(--c-text-3);padding:2px 6px;font-weight:600;font-size:.85rem}
+.button.is-link:hover{color:var(--c-bad);transform:none}
+.solde_tool-note{font-size:.78rem;color:var(--c-text-3);text-align:center;margin-top:4px}
+
+/* carte */
+.solde_card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.solde_card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.solde_step{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;
+  background:var(--c-surface-2);border:1px solid var(--c-border);color:var(--c-text-2);flex-shrink:0}
+.solde_step.is-done{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.solde_card-title{font-weight:800;font-size:1.05rem}
+
+/* fichier centrale */
+.solde_centrale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.solde_centrale-status{flex:1;min-width:220px}
+.solde_centrale-main{font-weight:700}
+.solde_centrale-sub{font-size:.85rem;color:var(--c-text-2);margin-top:2px}
+.solde_dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--c-text-3);vertical-align:middle}
+.solde_dot.is-ok{background:var(--c-accent);box-shadow:0 0 0 4px var(--c-accent-soft)}
+.solde_dot.is-wait{background:var(--c-warn);box-shadow:0 0 0 4px var(--c-warn-soft);animation:pulse 1.2s ease-in-out infinite}
+.solde_dot.is-bad{background:var(--c-bad);box-shadow:0 0 0 4px var(--c-bad-soft)}
+@keyframes pulse{50%{opacity:.4}}
+
+/* emplacements regroupements */
+.solde_slots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.solde_slots{grid-template-columns:1fr}}
+.solde_slot{position:relative;border:2px dashed var(--c-border);border-radius:var(--radius);padding:22px 18px;min-height:150px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;transition:.15s;background:var(--c-surface-2)}
+.solde_slot:hover,.solde_slot.is-dragover{border-color:var(--c-accent);background:var(--c-accent-soft)}
+.solde_slot.is-filled{border-style:solid;border-color:var(--c-accent);background:var(--c-surface);cursor:default;align-items:flex-start;text-align:left}
+.solde_slot.is-busy{cursor:progress;opacity:.75}
+.solde_slot-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--c-surface);border:1px solid var(--c-border);color:var(--c-text-2)}
+.solde_slot.is-filled .solde_slot-icon{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.solde_slot-icon svg{width:20px;height:20px}
+.solde_slot-label{font-weight:800;font-size:1.05rem}
+.solde_slot-hint{font-size:.85rem;color:var(--c-text-2)}
+.solde_slot-meta{font-size:.82rem;color:var(--c-text-2);line-height:1.5}
+.solde_slot-meta b{color:var(--c-text)}
+.solde_slot-remove{position:absolute;top:10px;right:10px}
+.solde_drop-tip{font-size:.82rem;color:var(--c-text-3);margin-top:10px;text-align:center}
+
+/* messages */
+.solde_alert{border-radius:var(--radius-sm);padding:10px 14px;font-size:.9rem;margin-top:12px;border:1px solid}
+.solde_alert.is-warn{background:var(--c-warn-soft);border-color:var(--c-warn);color:var(--c-text)}
+.solde_alert.is-bad{background:var(--c-bad-soft);border-color:var(--c-bad);color:var(--c-text)}
+
+/* résultat */
+.solde_result-top{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.solde_count{font-size:2.6rem;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--c-accent)}
+.solde_count-label{font-weight:700;margin-top:4px}
+.solde_chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.solde_chip{font-size:.82rem;padding:5px 10px;border-radius:999px;background:var(--c-surface-2);border:1px solid var(--c-border-2);color:var(--c-text-2)}
+.solde_chip b{color:var(--c-text)}
+.solde_next{margin-top:14px;font-size:.9rem;color:var(--c-text-2);padding:10px 14px;border-radius:var(--radius-sm);background:var(--c-primary-soft)}
+.solde_next b{color:var(--c-text)}
+.solde_table-wrap{margin-top:16px;max-height:460px;overflow:auto;border:1px solid var(--c-border);border-radius:var(--radius-sm)}
+.solde_table{width:100%;border-collapse:collapse;font-size:.84rem}
+.solde_table th{position:sticky;top:0;background:var(--c-surface-2);text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--c-text-2);padding:8px 10px;border-bottom:1px solid var(--c-border);white-space:nowrap}
+.solde_table td{padding:6px 10px;border-bottom:1px solid var(--c-border-2);vertical-align:top}
+.solde_table .is-num{text-align:right;font-family:var(--mono);white-space:nowrap}
+.solde_table .is-ean{font-family:var(--mono);white-space:nowrap;color:var(--c-text-2)}
+.solde_table .solde_sect td{background:var(--c-accent-soft);font-weight:800;font-size:.78rem;letter-spacing:.04em;color:var(--c-accent)}
+.solde_details{margin-top:12px}
+.solde_details summary{cursor:pointer;font-weight:700;font-size:.9rem;color:var(--c-text-2);padding:6px 0}
+.solde_details .solde_table-wrap{max-height:300px;margin-top:6px}
+.solde_busy{display:flex;align-items:center;gap:10px;color:var(--c-text-2);font-weight:600}
+.solde_spinner{width:18px;height:18px;border:2.5px solid var(--c-border);border-top-color:var(--c-accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+input[type=file]{display:none}
+/* thème sombre : le vert est clair, le texte posé dessus passe en foncé */
+html[data-theme="dark"] .button.is-primary,html[data-theme="dark"] .solde_step.is-done,html[data-theme="dark"] .solde_slot.is-filled .solde_slot-icon{color:#0b0e14}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="page-wrapper">
+  <main class="main-wrapper">
+    <section class="section_solde">
+      <div class="padding-global">
+        <div class="container-medium">
 
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark">S</div>
-      <div class="brand-text">
-        <div class="brand-title">Solde Magasin vs Média Centrale</div>
-        <div class="brand-sub">BUT Cosy · Conflans</div>
-      </div>
-    </div>
-    <div class="info-badge"><span class="dot"></span>Traitement local · PDF.js</div>
-  </header>
+          <header class="solde_header">
+            <div>
+              <h1 class="solde_title">Soldes — listing à intégrer</h1>
+              <p class="solde_subtitle">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans le fichier de la centrale.</p>
+            </div>
+            <div>
+              <a class="button" id="dlIntegration" href="https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe" download="IntegrationEAN.exe" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Outil Intégration EAN
+              </a>
+              <div class="solde_tool-note">Application Windows</div>
+            </div>
+          </header>
 
-  <div class="workspace">
-
-    <aside class="panel sidebar">
-
-      <section>
-        <a class="btn primary" id="dlIntegration" href="https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe" download="IntegrationEAN.exe" target="_blank" rel="noopener"
-           style="display:flex;align-items:center;gap:10px;justify-content:center;text-decoration:none;width:100%">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Télécharger l'outil Intégration EAN
-        </a>
-        <div class="zone-note" style="text-align:center;margin-top:6px">Application Windows · à exécuter sur votre poste</div>
-      </section>
-
-      <section id="mc-section">
-        <div class="sec-head">
-          <div class="step-n active" id="s1">1</div>
-          <div class="sec-title">Fichiers Média Centrale</div>
-        </div>
-        <div class="file-zone" id="mc-zone">
-          <input type="file" id="mc-input" multiple accept=".pdf,.zip">
-          <div class="file-zone-add" id="mc-add">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-            Ajouter fichiers Média Centrale
+          <!-- 1. fichier de la centrale -->
+          <div class="solde_card">
+            <div class="solde_card-head"><div class="solde_step" id="stepCentrale">1</div><div class="solde_card-title">Fichier de la centrale</div></div>
+            <div class="solde_centrale">
+              <div class="solde_centrale-status">
+                <div class="solde_centrale-main"><span class="solde_dot is-wait" id="centraleDot"></span><span id="centraleMain">Chargement du fichier de la centrale…</span></div>
+                <div class="solde_centrale-sub" id="centraleSub"></div>
+              </div>
+              <button class="button is-small hide" id="centraleBtn" type="button">Déposer le ZIP de la centrale</button>
+              <input type="file" id="mc-input" multiple accept=".pdf,.zip">
+            </div>
           </div>
-          <div class="zone-note" id="mc-note">PDF individuels ou un <b>.zip</b> contenant les PDF</div>
-          <div id="mc-list"></div>
-        </div>
-      </section>
 
-      <section>
-        <div class="sec-head">
-          <div class="step-n" id="s2">2</div>
-          <div class="sec-title">Fichiers Regroupement</div>
-        </div>
-        <div class="file-zone" id="rg-zone">
-          <input type="file" id="rg-input" multiple accept=".pdf,.zip">
-          <div class="file-zone-add" id="rg-add">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-            Ajouter fichiers Regroupement
+          <!-- 2. regroupements du magasin -->
+          <div class="solde_card" id="rgCard">
+            <div class="solde_card-head"><div class="solde_step" id="stepRg">2</div><div class="solde_card-title">Vos deux regroupements</div></div>
+            <div class="solde_slots">
+              <div class="solde_slot" data-slot="verrou" tabindex="0" role="button" aria-label="Déposer le regroupement Verrou"></div>
+              <div class="solde_slot" data-slot="vieux" tabindex="0" role="button" aria-label="Déposer le regroupement Vieux stock"></div>
+            </div>
+            <input type="file" id="rg-input" multiple accept=".pdf,.zip">
+            <div class="solde_drop-tip">Vous pouvez glisser les deux PDF d'un coup : chacun se range tout seul à sa place.</div>
+            <div id="rgAlerts"></div>
           </div>
-          <div class="zone-note">PDF individuels ou un <b>.zip</b> contenant les PDF</div>
-          <div id="rg-list"></div>
-        </div>
-      </section>
 
-      <button class="btn primary" id="btn-analyze" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        Analyser et générer
-      </button>
+          <!-- 3. résultat -->
+          <div class="solde_card hide" id="resultCard">
+            <div class="solde_card-head"><div class="solde_step is-done">3</div><div class="solde_card-title">Votre listing</div></div>
+            <div id="resultBody"></div>
+          </div>
 
-      <div class="prog-wrap" id="prog-wrap" style="display:none">
-        <div class="prog-bar"><div class="prog-fill indet" id="prog-fill"></div></div>
-        <div class="prog-pct" id="prog-pct">0%</div>
-      </div>
-
-      <div class="console">
-        <div class="console-bar" id="cbar"><span class="led"></span>Journal</div>
-        <div class="console-body" id="clog"><span style="color:var(--text-mute);font-style:italic">$ en attente</span></div>
-      </div>
-
-    </aside>
-
-    <main class="main">
-
-      <div class="main-bar">
-        <div>
-          <div class="main-title">Résultats de déduplication</div>
-          <div class="main-sub" id="main-sub">Importez vos fichiers puis cliquez sur Analyser</div>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button class="btn" id="btn-pdf" disabled title="Télécharger le listing complet au format PDF">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Télécharger le PDF
-          </button>
-          <button class="btn print-btn" id="btn-print" disabled title="Génère un seul document imprimable regroupant tous les listings (Verrou + Vieux Stock)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            Impression du listing complet (Verrou + Vieux Stock)
-          </button>
-          <div class="badge-status" id="res-status">prêt</div>
         </div>
       </div>
-
-      <div class="error-banner" id="err-banner"></div>
-
-      <div class="empty" id="empty-state">
-        <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M9 9h.01M15 9h.01M9 15h6"/></svg></div>
-        <div class="empty-txt">Ajoutez vos <code>fichiers Média Centrale</code> et <code>fichiers Regroupement</code>, puis cliquez sur <strong>Analyser et générer</strong>.</div>
-      </div>
-
-      <div id="results-wrap" style="display:none;flex-direction:column;flex:1">
-        <div class="stats-row" id="stats-row"></div>
-        <div class="file-tabs" id="file-tabs"></div>
-        <div class="res-scroll" id="res-panels"></div>
-      </div>
-
-    </main>
-  </div>
+    </section>
+  </main>
 </div>
 
-<div class="print-area" id="printArea"></div>
-
 <script>
-/* ── PDF.js ───────────────────────────────────────────────────────────────── */
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'vendor/pdf.worker.min.js';
+/* ════════════════════════════════════════════════════════════════
+   OUTIL SOLDES — interface. La lecture et la comparaison des PDF sont
+   dans solde-engine.js (testé à part). Tout se passe dans le navigateur.
+   ════════════════════════════════════════════════════════════════ */
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+const E = window.SoldeEngine;
 
-/* ── Profil d'accès ──────────────────────────────────────────────────────── */
-/* L'outil est servi en srcdoc par la coque : il lit le profil directement sur
-   celle-ci (même origine). En mode magasin, les fichiers Média Centrale sont
-   publiés par l'administrateur et le magasin n'apporte que son regroupement. */
+/* Profil : en mode magasin, le fichier de la centrale vient UNIQUEMENT de la
+   publication de l'administrateur (injecté dans #mc-input par la coque). */
 const SIMPLE = (() => { try { return parent.document.body.dataset.mode === 'simple'; } catch (e) { return false; } })();
 
-/* ── State ───────────────────────────────────────────────────────────────── */
-const S = { mcFiles: [], rgFiles: [], results: null };
+const SLOTS = { verrou: 'Verrou', vieux: 'Vieux stock' };
+const S = {
+  centrale: null,          // { files:[{name,media,titre,n}], keys:Set }
+  centraleBusy: false,
+  slots: { verrou: null, vieux: null },  // { file, meta, products }
+  busy: { verrou: false, vieux: false },
+  alerts: [],
+  result: null,
+};
 
-/* ═══════════════════════════ PDF CORE ═══════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmt = n => Number(n).toLocaleString('fr-FR');
+const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 
-async function extractPdfItems(file) {
-  const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+/* ── Lecture des fichiers ─────────────────────────────────────── */
+// déballe les ZIP : renvoie la liste des PDF
+async function flattenPdfs(files) {
   const out = [];
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const page = await pdf.getPage(p);
-    const tc   = await page.getTextContent();
-    tc.items.forEach(it => {
-      const s = (it.str || '').trim();
-      if (s) out.push({ text: s, x: it.transform[4], y: it.transform[5], w: it.width || 0, page: p });
-    });
-  }
-  return out;
-}
-
-function groupIntoRows(items, yTol = 3) {
-  if (!items.length) return [];
-  const sorted = [...items].sort((a, b) =>
-    a.page !== b.page ? a.page - b.page : b.y - a.y
-  );
-  const rows = [];
-  let cur = [sorted[0]], cy = sorted[0].y, cp = sorted[0].page;
-  for (let i = 1; i < sorted.length; i++) {
-    const it = sorted[i];
-    if (it.page === cp && Math.abs(it.y - cy) <= yTol) {
-      cur.push(it);
-    } else {
-      rows.push([...cur].sort((a, b) => a.x - b.x));
-      cur = [it]; cy = it.y; cp = it.page;
-    }
-  }
-  if (cur.length) rows.push([...cur].sort((a, b) => a.x - b.x));
-  return rows;
-}
-
-/* ═══════════════════════ COLUMN MAPPING ════════════════════════════════════ */
-
-function colXsFromRow(row, minGap = 8) {
-  // Merge header items that belong to the same cell (end-to-start gap < minGap)
-  if (!row.length) return [];
-  const s = [...row].sort((a, b) => a.x - b.x);
-  const xs = [s[0].x];
-  let prevEnd = s[0].x + (s[0].w > 1 ? s[0].w : s[0].text.length * 5.5);
-  for (let i = 1; i < s.length; i++) {
-    const gap = s[i].x - prevEnd;
-    if (gap >= minGap) xs.push(s[i].x);
-    prevEnd = Math.max(prevEnd, s[i].x + (s[i].w > 1 ? s[i].w : s[i].text.length * 5.5));
-  }
-  return xs;
-}
-
-function buildRanges(xs) {
-  return xs.map((x, i) => ({
-    min: i === 0 ? -Infinity : (x + xs[i - 1]) / 2,
-    max: i === xs.length - 1 ? Infinity : (x + xs[i + 1]) / 2
-  }));
-}
-
-function assignCol(x, ranges) {
-  if (!ranges) return 0;
-  for (let i = 0; i < ranges.length; i++) {
-    if (x >= ranges[i].min && x < ranges[i].max) return i;
-  }
-  return ranges.length - 1;
-}
-
-function mapToCells(row, ranges, n = 17) {
-  const cells = new Array(n).fill('');
-  if (!ranges) { row.forEach((it, i) => { if (i < n) cells[i] = it.text; }); return cells; }
-  row.forEach(it => {
-    const c = assignCol(it.x, ranges);
-    if (c < n) cells[c] = cells[c] ? cells[c] + ' ' + it.text : it.text;
-  });
-  return cells;
-}
-
-/* ═════════════════════ PARSE MÉDIA CENTRALE ════════════════════════════════ */
-
-async function parseMCFile(file) {
-  const items = await extractPdfItems(file);
-  const eans  = new Set();
-  items.forEach(it => (it.text.match(/\b(\d{12,13})\b/g) || []).forEach(e => eans.add(e)));
-  return eans;
-}
-
-/* ══════════════════════ PARSE REGROUPEMENT ═════════════════════════════════ */
-
-async function parseRGFile(file) {
-  const items = await extractPdfItems(file);
-  const rows  = groupIntoRows(items);
-  const meta  = { magasin: '', regroupement: '', date_solde: '', filename: file.name };
-  const prods = [];
-  let ranges  = null;
-  let nDet    = 17;   // number of detected columns
-  let inTable = false;
-
-  for (const row of rows) {
-    const rowTxt = row.map(r => r.text).join(' ');
-
-    // meta (scan all rows)
-    if (!meta.magasin) {
-      const m = rowTxt.match(/Magasin\s*:\s*([^\|\n]+?)(?:\s{2,}|Regroupement\s*:|$)/i);
-      if (m) meta.magasin = m[1].trim();
-    }
-    if (!meta.regroupement) {
-      const m = rowTxt.match(/Regroupement\s*:\s*([^\|\n]+?)(?:\s{2,}|Date\s+solde\s*:|$)/i);
-      if (m) meta.regroupement = m[1].trim();
-    }
-    if (!meta.date_solde) {
-      const m = rowTxt.match(/Date\s+solde\s*:\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i);
-      if (m) meta.date_solde = m[1].trim();
-    }
-
-    // header row — recalibrate on each page
-    if (/\bCode\s*produit\b/i.test(rowTxt)) {
-      inTable = true;
-      const xs = colXsFromRow(row);
-      nDet    = Math.max(xs.length, 17);
-      ranges  = buildRanges(xs);
-      continue;
-    }
-    if (!inTable) continue;
-
-    // secteur
-    if (/^\s*secteur\s*:/i.test(rowTxt)) {
-      prods.push({ type: 'secteur', label: rowTxt.trim() }); continue;
-    }
-
-    // product
-    const codeItem = row.find(r => /^\d{12,13}$/.test(r.text));
-    if (!codeItem) continue;
-
-    const cells = mapToCells(row, ranges, Math.max(nDet, 17));
-    if (!/^\d{12,13}$/.test(cells[0])) cells[0] = codeItem.text;
-
-    // dispo: absolute indices → relative last-3 → positional fallback
-    let [dh, de, dt] = [cells[14], cells[15], cells[16]];
-
-    if (!dh && !de && !dt && nDet < 17) {
-      dt = cells[nDet - 1]; de = cells[nDet - 2]; dh = cells[nDet - 3];
-    }
-    if (!dh && !de && !dt) {
-      const cands = row
-        .filter(r => /^\d{1,4}$/.test(r.text) && r.x !== codeItem.x)
-        .sort((a, b) => b.x - a.x);
-      if (cands[0]) dt = cands[0].text;
-      if (cands[1]) de = cands[1].text;
-      if (cands[2]) dh = cands[2].text;
-    }
-
-    prods.push({
-      type: 'product', code: cells[0],
-      libelle: cells[1], famille: cells[2], marque: cells[3],
-      pve: cells[5], solde: cells[10],
-      dispo_h: dh || '', dispo_ex: de || '', dispo_ttl: dt || ''
-    });
-  }
-  return { products: cleanSecteurs(prods), meta };
-}
-
-/* ══════════════════════════ FILTER ═════════════════════════════════════════ */
-
-function cleanSecteurs(arr) {
-  const out = [];
-  for (let i = 0; i < arr.length; i++) {
-    if (arr[i].type !== 'secteur') { out.push(arr[i]); continue; }
-    let has = false;
-    for (let j = i + 1; j < arr.length; j++) {
-      if (arr[j].type === 'product') { has = true; break; }
-      if (arr[j].type === 'secteur') break;
-    }
-    if (has) out.push(arr[i]);
-  }
-  return out;
-}
-
-function isZero(v) { return !v || ['0','','-'].includes((v||'').trim()); }
-
-function filterProducts(prods, eans, assigned, currentLabel) {
-  const kept = [], mc = [], stock = [], dup = [];
-  for (const p of prods) {
-    if (p.type === 'secteur') { kept.push(p); continue; }
-    if (eans.has(p.code))                                              { mc.push(p);    continue; }
-    if (isZero(p.dispo_h) && isZero(p.dispo_ex) && isZero(p.dispo_ttl)) { stock.push(p); continue; }
-    // arbitrage inter/intra-regroupement : 1er fichier qui contient l'EAN = prioritaire
-    if (assigned && assigned.has(p.code)) {
-      dup.push({ ...p, keptIn: assigned.get(p.code) });
-      continue;
-    }
-    if (assigned) assigned.set(p.code, currentLabel);
-    kept.push(p);
-  }
-  return { kept: cleanSecteurs(kept), removedMC: mc, removedStock: stock, removedDup: dup };
-}
-
-/* ══════════════════════════ LOG ════════════════════════════════════════════ */
-
-const clog = document.getElementById('clog');
-let logFirst = true;
-function log(msg, cls = '') {
-  if (logFirst) { clog.innerHTML = ''; logFirst = false; }
-  const d = document.createElement('div');
-  d.className = 'c-line ' + cls;
-  const ts = new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  d.innerHTML = '<span class="ts"></span><span class="msg"></span>';
-  d.querySelector('.ts').textContent  = ts;
-  d.querySelector('.msg').textContent = msg;
-  clog.appendChild(d);
-  clog.scrollTop = clog.scrollHeight;
-}
-
-/* ════════════════════════ FILE ZONES ═══════════════════════════════════════ */
-
-function renderFileList(listId, arr, onRemove) {
-  const el = document.getElementById(listId);
-  el.innerHTML = '';
-  arr.forEach((f, i) => {
-    const row = document.createElement('div');
-    row.className = 'file-entry';
-    const nameEl = document.createElement('span'); nameEl.className = 'file-entry-name'; nameEl.title = f.name; nameEl.textContent = f.name;
-    row.innerHTML = '<span class="file-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>';
-    row.appendChild(nameEl);
-    // liste en lecture seule (fichiers publiés par l'administrateur) : pas de croix
-    if (onRemove) {
-      const rmBtn = document.createElement('button'); rmBtn.className = 'file-entry-rm'; rmBtn.textContent = '✕';
-      rmBtn.addEventListener('click', () => onRemove(i));
-      row.appendChild(rmBtn);
-    }
-    el.appendChild(row);
-  });
-}
-
-function updateUI() {
-  renderFileList('mc-list', S.mcFiles, SIMPLE ? null : i => { S.mcFiles.splice(i,1); updateUI(); });
-  renderFileList('rg-list', S.rgFiles, i => { S.rgFiles.splice(i,1); updateUI(); });
-  const ok = S.mcFiles.length > 0 && S.rgFiles.length > 0;
-  document.getElementById('btn-analyze').disabled = !ok;
-  document.getElementById('s1').className = 'step-n ' + (S.mcFiles.length ? 'done' : 'active');
-  document.getElementById('s2').className = 'step-n ' + (S.rgFiles.length ? 'done' : S.mcFiles.length ? 'active' : '');
-}
-
-// Ajoute des fichiers à la liste ; si zip=true, déballe les .zip et y prend les PDF.
-async function addFiles(files, arr, zip) {
   for (const f of files) {
-    const name = (f.name || '').toLowerCase();
-    if (zip && name.endsWith('.zip')) {
-      try {
-        const z = await JSZip.loadAsync(await f.arrayBuffer());
-        const entries = Object.keys(z.files).filter(n => !z.files[n].dir && n.toLowerCase().endsWith('.pdf'));
-        if (!entries.length) { log('ZIP « ' + f.name +' » : aucun PDF à l\'intérieur', 'err'); continue; }
-        let added = 0;
-        for (const n of entries) {
-          const base = n.split('/').pop();
-          if (arr.find(x => x.name === base)) continue;
-          const blob = await z.files[n].async('blob');
-          arr.push(new File([blob], base, { type: 'application/pdf' }));
-          added++;
-        }
-        log(added + ' PDF extrait(s) du ZIP « ' + f.name + ' »', 'ok');
-      } catch (err) { log('ZIP « ' + f.name + ' » illisible : ' + err.message, 'err'); }
-    } else if (name.endsWith('.pdf')) {
-      if (!arr.find(x => x.name === f.name)) arr.push(f);
-    }
+    const n = (f.name || '').toLowerCase();
+    if (n.endsWith('.zip')) {
+      const z = await JSZip.loadAsync(await f.arrayBuffer());
+      const names = Object.keys(z.files).filter(k => !z.files[k].dir && /\.pdf$/i.test(k) && !/(^|\/)__MACOSX\//.test(k)).sort();
+      for (const k of names) out.push(new File([await z.files[k].async('blob')], k.split('/').pop(), { type: 'application/pdf' }));
+    } else if (n.endsWith('.pdf') || f.type === 'application/pdf') out.push(f);
   }
-  updateUI();
+  return out;
+}
+async function readItems(file) {
+  const { items } = await E.extractItems(pdfjsLib, new Uint8Array(await file.arrayBuffer()));
+  return items;
 }
 
-function setupZone(zoneId, addId, inputId, arr, zip) {
-  const zone  = document.getElementById(zoneId);
-  const input = document.getElementById(inputId);
-  document.getElementById(addId).addEventListener('click', () => input.click());
-  input.addEventListener('change', async e => {
-    await addFiles([...e.target.files], arr, zip);
-    input.value = '';
-  });
-  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('dragover'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-  zone.addEventListener('drop', async e => {
-    e.preventDefault(); zone.classList.remove('dragover');
-    await addFiles([...e.dataTransfer.files], arr, zip);
-  });
-}
-if (!SIMPLE) setupZone('mc-zone','mc-add','mc-input', S.mcFiles, true);
-setupZone('rg-zone','rg-add','rg-input', S.rgFiles, true);
-
-/* Mode magasin : les fichiers Média Centrale sont publiés par l'administrateur
-   et injectés automatiquement — le magasin n'apporte que son regroupement. */
-if (SIMPLE) {
-  document.getElementById('mc-add').style.display = 'none';
-  document.getElementById('mc-zone').style.cursor = 'default';
-  document.getElementById('mc-note').innerHTML = 'Publiés par l\'administrateur — chargés automatiquement';
-}
-
-/* ═══════════════════════ ANALYSIS ══════════════════════════════════════════ */
-
-document.getElementById('btn-analyze').addEventListener('click', runAnalysis);
-
-async function runAnalysis() {
-  document.getElementById('btn-analyze').disabled = true;
-  document.getElementById('btn-print').disabled   = true;
-  document.getElementById('btn-pdf').disabled     = true;
-  document.getElementById('empty-state').style.display  = 'none';
-  document.getElementById('results-wrap').style.display = 'none';
-  document.getElementById('err-banner').className       = 'error-banner';
-  document.getElementById('prog-wrap').style.display    = 'flex';
-  document.getElementById('cbar').className = 'console-bar busy';
-
-  const fill  = document.getElementById('prog-fill');
-  const pct   = document.getElementById('prog-pct');
-  const total = S.mcFiles.length + S.rgFiles.length;
-  let step = 0;
-
-  fill.style.width = '2%';
-  fill.className = 'prog-fill';
-  pct.textContent = '0%';
-
-  function setP(n) {
-    const p = total > 0 ? Math.round((n / total) * 100) : 100;
-    fill.style.width = p + '%';
-    pct.textContent  = p + '%';
-  }
-
+/* ── 1. Fichier de la centrale ────────────────────────────────── */
+async function loadCentrale(files) {
+  S.centraleBusy = true; renderCentrale();
   try {
-    log('Lecture des fichiers Média Centrale…');
-    const mcEans = new Set();
-    for (const f of S.mcFiles) {
-      log('  ' + f.name.slice(0, 52));
-      const eans = await parseMCFile(f);
-      eans.forEach(e => mcEans.add(e));
-      setP(++step);
+    const pdfs = await flattenPdfs(files);
+    const list = [], keys = new Set();
+    let rejet = 0;
+    for (const f of pdfs) {
+      const items = await readItems(f);
+      if (E.detectKind(items) === 'regroupement') { rejet++; continue; }
+      const c = E.parseCentrale(items, f.name);
+      if (!c.keys.size) { rejet++; continue; }
+      c.keys.forEach(k => keys.add(k));
+      list.push({ name: f.name, media: c.media, titre: c.titre, n: c.keys.size });
     }
-    log(mcEans.size + ' référence(s) Média Centrale chargées', 'ok');
-
-    const allResults = [];
-    const assigned = new Map();   // EAN → regroupement où le produit est déjà conservé (1er gagne)
-    // Tri déterministe par nom : l'arbitrage des doublons ne dépend PAS de l'ordre d'ajout.
-    // Mêmes fichiers en entrée ⇒ toujours le même résultat, quel que soit l'utilisateur.
-    const rgSorted = [...S.rgFiles].sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true, sensitivity: 'base' }));
-    for (const f of rgSorted) {
-      log('Analyse : ' + f.name.slice(0, 48) + '…');
-      const { products, meta }          = await parseRGFile(f);
-      const label = meta.regroupement || shortName(f.name);
-      const { kept, removedMC, removedStock, removedDup } = filterProducts(products, mcEans, assigned, label);
-      const totP  = products.filter(p => p.type === 'product').length;
-      const keptP = kept.filter(p => p.type === 'product').length;
-      allResults.push({
-        filename: f.name, meta, kept,
-        removed_mc: removedMC, removed_stock: removedStock, removed_dup: removedDup,
-        stats: { total: totP, kept: keptP, removed_mc: removedMC.length, removed_stock: removedStock.length, removed_dup: removedDup.length }
-      });
-      log('  → ' + keptP + ' à imprimer · retirés : ' + removedMC.length + ' Média Centrale, ' + removedStock.length + ' sans stock, ' + removedDup.length + ' doublon regroupement', 'ok');
-      setP(++step);
-    }
-
-    S.results = allResults;
-    renderResults(allResults);
-    document.getElementById('cbar').className = 'console-bar ok';
-    document.getElementById('btn-analyze').disabled = false;
-    document.getElementById('btn-print').disabled   = false;
-    document.getElementById('btn-pdf').disabled     = false;
-    document.getElementById('prog-wrap').style.display = 'none';
-    document.getElementById('res-status').textContent  = 'terminé';
-
-  } catch (err) {
-    document.getElementById('cbar').className = 'console-bar';
-    document.getElementById('prog-wrap').style.display = 'none';
-    document.getElementById('btn-analyze').disabled = false;
-    document.getElementById('empty-state').style.display = 'flex';
-    showError('Erreur : ' + err.message);
-    log('Échec : ' + err.message, 'err');
-    console.error(err);
-  }
-}
-
-function showError(msg) {
-  const b = document.getElementById('err-banner');
-  b.textContent = msg; b.className = 'error-banner show';
-}
-
-/* ══════════════════════ RENDER RESULTS ═════════════════════════════════════ */
-
-function renderResults(results) {
-  let tK=0,tM=0,tS=0,tT=0,tD=0;
-  results.forEach(r => { tK+=r.stats.kept; tM+=r.stats.removed_mc; tS+=r.stats.removed_stock; tD+=(r.stats.removed_dup||0); tT+=r.stats.total; });
-  document.getElementById('stats-row').innerHTML =
-    '<div class="stat"><div class="stat-lbl">Produits lus</div><div class="stat-val">'+tT+'</div><div class="stat-hint">total des listings importés</div></div>' +
-    '<div class="stat g"><div class="stat-lbl">À imprimer</div><div class="stat-val">'+tK+'</div><div class="stat-hint">étiquettes à créer en magasin</div></div>' +
-    '<div class="stat r"><div class="stat-lbl">Déjà en Média Centrale</div><div class="stat-val">'+tM+'</div><div class="stat-hint">gérés par la centrale, à ne pas refaire</div></div>' +
-    '<div class="stat o"><div class="stat-lbl">Sans stock</div><div class="stat-val">'+tS+'</div><div class="stat-hint">dispo 0/0/0, rien à solder</div></div>' +
-    '<div class="stat r"><div class="stat-lbl">Doublon regroupement</div><div class="stat-val">'+tD+'</div><div class="stat-hint">déjà gardé dans un autre regroupement</div></div>';
-
-  const tabs = document.getElementById('file-tabs');
-  tabs.innerHTML = '';
-  results.forEach((r, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'file-tab' + (i===0?' active':'');
-    btn.textContent = shortName(r.filename);
-    btn.addEventListener('click', () => {
-      tabs.querySelectorAll('.file-tab').forEach(t => t.classList.remove('active'));
-      btn.classList.add('active');
-      document.querySelectorAll('.res-panel').forEach((p,j) => { p.style.display = j===i?'flex':'none'; });
-    });
-    tabs.appendChild(btn);
-  });
-
-  const panels = document.getElementById('res-panels');
-  panels.innerHTML = '';
-  results.forEach((r, i) => {
-    const div = document.createElement('div');
-    div.className = 'res-panel';
-    div.style.cssText = 'display:'+(i===0?'flex':'none')+';flex-direction:column;flex:1';
-    div.innerHTML = buildResultPanel(r);
-    panels.appendChild(div);
-    div.querySelectorAll('.rm-toggle').forEach(t => {
-      t.addEventListener('click', () => { t.classList.toggle('open'); t.nextElementSibling.classList.toggle('open'); });
-    });
-  });
-
-  document.getElementById('main-sub').textContent = results.length+' regroupement(s) traité(s) · '+tK+' étiquette(s) à imprimer';
-  document.getElementById('results-wrap').style.display = 'flex';
-}
-
-function shortName(fn) {
-  return fn.replace(/REGROUPEMENT\s+SOLDE\s+/i,'').replace(/\s+BUT\s+.+/i,'').replace(/\.pdf$/i,'').trim()||fn;
-}
-
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
-function buildResultPanel(r) {
-  let rows='';
-  r.kept.forEach(item => {
-    if (item.type==='secteur') {
-      rows += '<tr class="sect-row"><td colspan="6">▸ '+esc(item.label.replace(/^secteur\s*:\s*/i,'').toUpperCase())+'</td></tr>';
-    } else {
-      rows += '<tr><td class="code-cell">'+esc(item.code)+'</td><td>'+esc(item.libelle)+'</td>' +
-              '<td style="color:var(--text-soft)">'+esc(item.famille)+'</td>' +
-              '<td style="color:var(--text-soft)">'+esc(item.marque)+'</td>' +
-              '<td class="price-cell">'+esc(item.pve)+'</td>' +
-              '<td class="price-cell"><span style="color:var(--accent)">'+(esc(item.solde)||'—')+'</span></td></tr>';
-    }
-  });
-
-  const mkMini = (items, cols) =>
-    items.map(p=>'<tr>'+cols.map(c=>'<td>'+esc(p[c]||'')+'</td>').join('')+'</tr>').join('');
-
-  const rmMC = r.removed_mc.length ? (
-    '<div class="rm-section">' +
-    '<button class="rm-toggle mc">' +
-    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>' +
-    'Retirés — déjà dans Média Centrale' +
-    '<span class="rm-count">'+r.removed_mc.length+'</span>' +
-    '<svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>' +
-    '</button>' +
-    '<div class="rm-body"><table class="rm-mini-table"><thead><tr><th>Code</th><th>Libéllé</th><th>Famille</th></tr></thead>' +
-    '<tbody>'+mkMini(r.removed_mc,['code','libelle','famille'])+'</tbody></table></div></div>'
-  ) : '';
-
-  const rmSt = r.removed_stock.length ? (
-    '<div class="rm-section">' +
-    '<button class="rm-toggle stock">' +
-    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M21 21H3a2 2 0 0 1-2-2V7m4-2h14a2 2 0 0 1 2 2v9"/></svg>' +
-    'Retirés — stock nul (Dispo 0/0/0)' +
-    '<span class="rm-count">'+r.removed_stock.length+'</span>' +
-    '<svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>' +
-    '</button>' +
-    '<div class="rm-body"><table class="rm-mini-table"><thead><tr><th>Code</th><th>Libéllé</th><th>Famille</th><th>Dispo H/Ex/Ttl</th></tr></thead><tbody>' +
-    r.removed_stock.map(p=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.libelle)+'</td><td>'+esc(p.famille)+'</td><td>'+(p.dispo_h||'0')+'/'+(p.dispo_ex||'0')+'/'+(p.dispo_ttl||'0')+'</td></tr>').join('') +
-    '</tbody></table></div></div>'
-  ) : '';
-
-  const rmDup = (r.removed_dup && r.removed_dup.length) ? (
-    '<div class="rm-section">' +
-    '<button class="rm-toggle mc">' +
-    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
-    'Retirés — doublon inter-regroupement' +
-    '<span class="rm-count">'+r.removed_dup.length+'</span>' +
-    '<svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>' +
-    '</button>' +
-    '<div class="rm-body"><table class="rm-mini-table"><thead><tr><th>Code</th><th>Libéllé</th><th>Famille</th><th>Conservé dans</th></tr></thead><tbody>' +
-    r.removed_dup.map(p=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.libelle)+'</td><td>'+esc(p.famille)+'</td><td>'+esc(p.keptIn)+'</td></tr>').join('') +
-    '</tbody></table></div></div>'
-  ) : '';
-
-  const s = r.stats;
-  const recap =
-    '<div class="panel-recap">' +
-      '<span class="pr-name">'+esc(r.meta.regroupement || shortName(r.filename))+'</span>' +
-      '<span class="chip"><b>'+s.total+'</b> lus</span>' +
-      '<span class="arrow-sep">→</span>' +
-      '<span class="chip g"><b>'+s.kept+'</b> à imprimer</span>' +
-    '</div>';
-
-  return '<div style="overflow-y:auto;flex:1">' + recap +
-    '<table class="res-table"><thead><tr>' +
-    '<th>Code produit</th><th>Libéllé</th><th>Famille</th><th>Marque</th>' +
-    '<th style="text-align:right">PVE TTC</th><th style="text-align:right">PV Solde</th>' +
-    '</tr></thead><tbody>'+(rows||'<tr><td colspan="6" style="text-align:center;color:var(--text-mute);padding:20px">Aucun produit conservé</td></tr>')+'</tbody></table>' +
-    rmMC + rmSt + rmDup + '</div>';
-}
-
-/* ═══════════════════════════ PRINT ═════════════════════════════════════════ */
-
-document.getElementById('btn-print').addEventListener('click', () => {
-  if (!S.results) return;
-  buildPrintArea(S.results);
-  window.print();
-});
-
-// Lien de téléchargement de l'outil Intégration EAN : URL absolue vers le fichier
-// du dépôt GitHub (valable quel que soit l'hébergement du site).
-
-// Télécharger le listing en PDF (A4 paysage, pagination automatique)
-document.getElementById('btn-pdf').addEventListener('click', async () => {
-  if (!S.results) return;
-  if (!window.html2canvas || !window.jspdf) { alert('Module PDF indisponible — utilisez « Impression » puis « Enregistrer en PDF ».'); return; }
-  const btn = document.getElementById('btn-pdf'); const orig = btn.innerHTML;
-  btn.disabled = true; btn.textContent = 'Génération…';
-  buildPrintArea(S.results);
-  const area = document.getElementById('printArea');
-  const prev = area.style.cssText;
-  area.style.cssText = 'display:block;position:fixed;left:-20000px;top:0;width:277mm;background:#fff;padding:10mm';
-  try {
-    await new Promise(r => setTimeout(r, 60));
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    const pw = 297, ph = 210, m = 8, cw = pw - 2 * m;
-    const docs = area.querySelectorAll('.pr-doc');
-    let first = true;
-    for (const d of docs) {
-      const canvas = await html2canvas(d, { scale: 2, backgroundColor: '#fff', logging: false });
-      const imgW = cw, imgH = canvas.width ? imgW * canvas.height / canvas.width : 0;
-      const pageContentH = ph - 2 * m;
-      let remaining = imgH, posY = 0;
-      while (remaining > 0.5) {
-        if (!first) pdf.addPage('a4', 'landscape'); first = false;
-        // tranche de la hauteur image qui tient sur une page
-        const sliceH = Math.min(pageContentH, remaining);
-        const sxH = sliceH * canvas.width / imgW; // hauteur source en px
-        const slice = document.createElement('canvas');
-        slice.width = canvas.width; slice.height = Math.round(sxH);
-        slice.getContext('2d').drawImage(canvas, 0, Math.round(posY * canvas.width / imgW), canvas.width, slice.height, 0, 0, canvas.width, slice.height);
-        pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, imgW, sliceH);
-        remaining -= sliceH; posY += sliceH;
-      }
-    }
-    pdf.save('listing-soldes-' + new Date().toISOString().slice(0, 10) + '.pdf');
+    S.centrale = list.length ? { files: list, keys } : null;
+    if (!list.length) addAlert('bad', "Aucune liste de la centrale reconnue dans ce fichier.");
+    else if (rejet) addAlert('warn', rejet + " fichier(s) ignoré(s) dans le ZIP de la centrale (ce ne sont pas des listes de prix de la centrale).");
   } catch (e) {
-    alert('Échec de la génération : ' + (e.message || e));
+    S.centrale = null;
+    addAlert('bad', 'Fichier de la centrale illisible : ' + (e.message || e));
   } finally {
-    area.style.cssText = prev; area.innerHTML = '';
-    btn.innerHTML = orig; btn.disabled = false;
+    S.centraleBusy = false;
+    renderCentrale(); maybeRun();
   }
-});
-
-function buildPrintArea(results) {
-  const today = new Date().toLocaleDateString('fr-FR');
-  const area  = document.getElementById('printArea');
-  area.innerHTML = '';
-  results.forEach(r => {
-    const doc = document.createElement('div');
-    doc.className = 'pr-doc';
-    let rows = '';
-    r.kept.forEach(item => {
-      if (item.type==='secteur') {
-        rows += '<tr class="pr-sect"><td colspan="6">'+esc(item.label.replace(/^secteur\s*:\s*/i,'').toUpperCase())+'</td></tr>';
-      } else {
-        rows += '<tr><td style="font-family:monospace">'+esc(item.code)+'</td><td>'+esc(item.libelle)+'</td><td>'+esc(item.famille)+'</td><td>'+esc(item.marque)+'</td><td style="text-align:right">'+esc(item.pve)+'</td><td style="text-align:right;font-weight:600">'+(esc(item.solde)||'—')+'</td></tr>';
-      }
-    });
-    const m = r.meta;
-    doc.innerHTML =
-      '<div class="pr-title">LISTE SOLDES — '+esc(r.filename.replace(/\.pdf$/i,'').toUpperCase())+'</div>' +
-      '<div class="pr-meta">Magasin : '+esc(m.magasin)+' &nbsp;|  Regroupement : '+esc(m.regroupement)+' &nbsp;|  Date solde : '+esc(m.date_solde)+' &nbsp;|  Généré le '+today+' &nbsp;|  <strong>'+r.stats.removed_mc+' doublon(s) MC retirés</strong> &nbsp;|  <strong>'+r.stats.removed_stock+' sans stock retirés</strong> &nbsp;|  <strong>'+(r.stats.removed_dup||0)+' doublon(s) regroupement retirés</strong> &nbsp;|  <strong>'+r.stats.kept+' conservés</strong></div>' +
-      '<table class="pr-table"><thead><tr><th>Code produit</th><th>Libéllé produit</th><th>Famille</th><th>Marque</th><th>PVE TTC</th><th>PV Solde TTC</th></tr></thead><tbody>'+rows+'</tbody></table>';
-    area.appendChild(doc);
-  });
 }
+$('mc-input').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) loadCentrale(files);
+});
+if (!SIMPLE) {
+  $('centraleBtn').classList.remove('hide');
+  $('centraleBtn').addEventListener('click', () => $('mc-input').click());
+}
+// délai de grâce pour la publication injectée par la coque
+let centraleWaited = false;
+setTimeout(() => { centraleWaited = true; renderCentrale(); }, 9000);
+
+function renderCentrale() {
+  const dot = $('centraleDot'), main = $('centraleMain'), sub = $('centraleSub');
+  $('stepCentrale').className = 'solde_step' + (S.centrale ? ' is-done' : '');
+  if (S.centraleBusy) {
+    dot.className = 'solde_dot is-wait'; main.textContent = 'Lecture du fichier de la centrale…'; sub.textContent = '';
+  } else if (S.centrale) {
+    const c = S.centrale;
+    dot.className = 'solde_dot is-ok';
+    main.textContent = c.files.length + ' liste(s) chargée(s) · ' + fmt(c.keys.size) + ' produits pilotés par la centrale';
+    sub.innerHTML = c.files.map(f => esc(f.titre || f.name.replace(/\.pdf$/i, '')) + (f.media ? ' <span style="opacity:.7">(média ' + esc(f.media) + ')</span>' : '')).join(' · ');
+    if (!SIMPLE) $('centraleBtn').textContent = 'Remplacer le fichier';
+  } else if (!centraleWaited) {
+    dot.className = 'solde_dot is-wait'; main.textContent = 'Chargement du fichier de la centrale…'; sub.textContent = '';
+  } else {
+    dot.className = 'solde_dot is-bad';
+    main.textContent = "Le fichier de la centrale n'est pas encore publié";
+    sub.textContent = SIMPLE ? "Il sera chargé automatiquement dès sa publication par l'administrateur." : 'Déposez le ZIP reçu de la centrale.';
+  }
+  renderSlots();
+}
+
+/* ── 2. Regroupements ─────────────────────────────────────────── */
+function addAlert(kind, msg) { S.alerts.push({ kind, msg }); renderAlerts(); }
+function renderAlerts() {
+  const out = S.alerts.slice();
+  const a = S.slots.verrou, b = S.slots.vieux;
+  if (a && b && a.meta.magasin && b.meta.magasin && a.meta.magasin !== b.meta.magasin)
+    out.push({ kind: 'warn', msg: 'Attention : les deux regroupements ne viennent pas du même magasin (' + a.meta.magasin + ' / ' + b.meta.magasin + ').' });
+  $('rgAlerts').innerHTML = out.map(x => '<div class="solde_alert is-' + x.kind + '">' + esc(x.msg) + '</div>').join('');
+}
+
+async function loadRegroupements(files, slotVise) {
+  S.alerts = [];
+  let pdfs;
+  try { pdfs = await flattenPdfs(files); }
+  catch (e) { addAlert('bad', 'ZIP illisible : ' + (e.message || e)); return; }
+  if (!pdfs.length) { addAlert('bad', 'Déposez les PDF de vos regroupements (« Liste des produits soldes » de Nosica).'); return; }
+  for (const f of pdfs) {
+    const temp = slotVise && !S.slots[slotVise] ? slotVise : (!S.slots.verrou ? 'verrou' : !S.slots.vieux ? 'vieux' : slotVise || 'verrou');
+    S.busy[temp] = true; renderSlots();
+    try {
+      const items = await readItems(f);
+      const kind = E.detectKind(items);
+      if (kind === 'centrale') {
+        if (SIMPLE) addAlert('bad', '« ' + f.name + " » est une liste de la centrale, pas un regroupement. Déposez vos regroupements Verrou et Vieux stock.");
+        else { addAlert('warn', '« ' + f.name + ' » est une liste de la centrale : chargée comme fichier de la centrale.'); await loadCentrale([f]); }
+        continue;
+      }
+      if (kind !== 'regroupement') { addAlert('bad', '« ' + f.name + " » n'est pas une « Liste des produits soldes » Nosica."); continue; }
+      const g = E.parseRegroupement(items, f.name);
+      if (!g.products.length) { addAlert('bad', 'Aucun produit lu dans « ' + f.name + ' ».'); continue; }
+      // le contenu décide de la place : VER → Verrou, ANC → Vieux stock
+      const slot = g.meta.type === 'verrou' || g.meta.type === 'vieux' ? g.meta.type : temp;
+      g.meta.label = SLOTS[slot];
+      if (S.slots[slot] && S.slots[slot].file.name !== f.name)
+        addAlert('warn', 'Le regroupement ' + SLOTS[slot] + ' a été remplacé par « ' + f.name + ' ».');
+      if (g.issues.length) addAlert('warn', g.issues.length + ' produit(s) de « ' + f.name + ' » ont un stock illisible : ils sont comptés sans stock.');
+      S.slots[slot] = { file: f, meta: g.meta, products: g.products };
+    } catch (e) {
+      addAlert('bad', '« ' + f.name + ' » illisible : ' + (e.message || e));
+    } finally {
+      S.busy[temp] = false;
+    }
+  }
+  S.result = null;
+  renderSlots(); renderAlerts(); maybeRun();
+}
+
+function renderSlots() {
+  document.querySelectorAll('.solde_slot').forEach(el => {
+    const k = el.dataset.slot, g = S.slots[k];
+    el.classList.toggle('is-filled', !!g);
+    el.classList.toggle('is-busy', S.busy[k]);
+    if (S.busy[k]) {
+      el.innerHTML = '<div class="solde_busy"><div class="solde_spinner"></div>Lecture du regroupement…</div>';
+    } else if (g) {
+      const n = g.products.length, enStock = g.products.filter(p => p.ttl > 0).length;
+      el.innerHTML =
+        '<div class="solde_slot-icon">' + ICON_OK + '</div>' +
+        '<div class="solde_slot-label">' + SLOTS[k] + '</div>' +
+        '<div class="solde_slot-meta"><b>' + esc(g.meta.regroupement || g.file.name) + '</b><br>' +
+          (g.meta.magasin ? esc(g.meta.magasin) + '<br>' : '') +
+          (g.meta.dateSolde ? 'Date solde : ' + esc(g.meta.dateSolde) + '<br>' : '') +
+          fmt(n) + ' produits · ' + fmt(enStock) + ' en stock</div>' +
+        '<button class="button is-link solde_slot-remove" type="button" data-remove="' + k + '" title="Retirer ce fichier">✕ Retirer</button>';
+    } else {
+      el.innerHTML =
+        '<div class="solde_slot-icon">' + ICON_FILE + '</div>' +
+        '<div class="solde_slot-label">Regroupement ' + SLOTS[k] + '</div>' +
+        '<div class="solde_slot-hint">Glissez le PDF ici ou cliquez pour le choisir</div>';
+    }
+  });
+  $('stepRg').className = 'solde_step' + (S.slots.verrou && S.slots.vieux ? ' is-done' : '');
+}
+
+let slotCible = null;
+document.querySelectorAll('.solde_slot').forEach(el => {
+  const open = () => { if (S.slots[el.dataset.slot] || S.busy[el.dataset.slot]) return; slotCible = el.dataset.slot; $('rg-input').click(); };
+  el.addEventListener('click', e => {
+    const rm = e.target.closest('[data-remove]');
+    if (rm) { S.slots[rm.dataset.remove] = null; S.result = null; S.alerts = []; renderSlots(); renderAlerts(); renderResult(); maybeRun(); return; }
+    open();
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('is-dragover'); });
+  el.addEventListener('dragleave', () => el.classList.remove('is-dragover'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation(); el.classList.remove('is-dragover');
+    loadRegroupements([...e.dataTransfer.files], el.dataset.slot);
+  });
+});
+$('rg-input').addEventListener('change', e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length) loadRegroupements(files, slotCible);
+});
+// dépôt n'importe où dans la page : rangé automatiquement
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) loadRegroupements([...e.dataTransfer.files], null); });
+
+/* ── 3. Comparaison & résultat ────────────────────────────────── */
+function maybeRun() {
+  const groups = Object.keys(SLOTS).map(k => S.slots[k]).filter(Boolean);
+  if (!S.centrale || !groups.length || S.centraleBusy) { S.result = null; renderResult(); return; }
+  S.result = E.compare(S.centrale.keys, groups);
+  renderResult();
+}
+
+function stockTxt(p) { return p.ttl === null ? '?' : String(p.ttl); }
+
+function tableHtml(list, withSources) {
+  let rows = '', sect = null;
+  for (const p of list) {
+    if (p.secteur !== sect) { sect = p.secteur; rows += '<tr class="solde_sect"><td colspan="' + (withSources ? 8 : 7) + '">' + esc(sect || 'SANS SECTEUR') + '</td></tr>'; }
+    rows += '<tr><td class="is-ean">' + esc(p.ean) + '</td><td>' + esc(p.libelle) + '</td><td>' + esc(p.famille) + '</td><td>' + esc(p.marque) + '</td>' +
+      (withSources ? '<td>' + esc(p.sources.join(' + ')) + '</td>' : '') +
+      '<td class="is-num">' + (p.expo === null ? '' : p.expo) + '</td><td class="is-num"><b>' + stockTxt(p) + '</b></td><td class="is-num">' + esc(p.prixRef) + '</td></tr>';
+  }
+  return '<div class="solde_table-wrap"><table class="solde_table"><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th>' +
+    (withSources ? '<th>Regroupement</th>' : '') + '<th class="is-num">Expo</th><th class="is-num">Stock total</th><th class="is-num">Prix réf. TTC</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+function renderResult() {
+  const card = $('resultCard'), body = $('resultBody');
+  const r = S.result;
+  if (!r) { card.classList.add('hide'); body.innerHTML = ''; return; }
+  card.classList.remove('hide');
+  const st = r.stats;
+  const seul = !(S.slots.verrou && S.slots.vieux);
+  body.innerHTML =
+    (seul ? '<div class="solde_alert is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
+    '<div class="solde_result-top">' +
+      '<div><div class="solde_count">' + fmt(st.aGarder) + '</div><div class="solde_count-label">produits en stock à intégrer</div></div>' +
+      '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Télécharger le listing PDF</button>' +
+    '</div>' +
+    '<div class="solde_chips">' +
+      '<span class="solde_chip"><b>' + fmt(st.uniques) + '</b> produits différents lus</span>' +
+      (st.doublons ? '<span class="solde_chip"><b>' + fmt(st.doublons) + '</b> doublons Verrou / Vieux stock fusionnés</span>' : '') +
+      '<span class="solde_chip"><b>' + fmt(st.centrale) + '</b> déjà dans le fichier de la centrale</span>' +
+      '<span class="solde_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
+    '</div>' +
+    '<div class="solde_next">Ensuite : ouvrez l\'<b>outil Intégration EAN</b> et choisissez ce PDF — il saisit les EAN dans votre regroupement libre Nosica.</div>' +
+    (st.aGarder ? tableHtml(r.aGarder, true) : '') +
+    (r.centrale.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans le fichier de la centrale</summary>' + tableHtml(r.centrale, true) + '</details>' : '') +
+    (r.sansStock.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock, true) + '</details>' : '');
+  const b = $('btnPdf');
+  if (b) b.addEventListener('click', downloadPdf);
+}
+
+/* ── Listing PDF (texte sélectionnable, lu par Intégration EAN) ── */
+// police standard du PDF (WinAnsi) : on écarte les caractères qu'elle ne sait pas écrire
+const pdfTxt = s => String(s == null ? '' : s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '');
+
+function downloadPdf() {
+  const r = S.result; if (!r) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const W = 297, H = 210, M = 10;
+  const groups = Object.keys(SLOTS).map(k => S.slots[k]).filter(Boolean);
+  const magasin = (groups.find(g => g.meta.magasin) || { meta: {} }).meta.magasin || '';
+  const today = new Date().toLocaleDateString('fr-FR');
+  // colonnes : [titre, largeur mm, alignement]
+  const COLS = [['EAN', 28, 'l'], ['Libellé', 78, 'l'], ['Famille', 44, 'l'], ['Marque', 34, 'l'], ['Regroupement', 32, 'l'], ['Réserve', 14, 'r'], ['Expo', 12, 'r'], ['Total', 13, 'r'], ['Prix réf. TTC', 22, 'r']];
+  const RH = 4.6;
+  const cut = (t, w) => {
+    t = pdfTxt(t);
+    if (doc.getTextWidth(t) <= w) return t;
+    while (t.length && doc.getTextWidth(t + '...') > w) t = t.slice(0, -1);
+    return t + '...';
+  };
+
+  let y = M;
+  const header = first => {
+    y = M;
+    doc.setTextColor(16, 24, 40);
+    if (first) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+      doc.text(pdfTxt('LISTING SOLDES - PRODUITS EN STOCK À INTÉGRER'), M, y + 5); y += 9;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(71, 84, 103);
+      const lignes = [
+        'Magasin : ' + magasin + '   |   Généré le ' + today,
+        'Regroupements : ' + groups.map(g => g.meta.label + ' (' + (g.meta.regroupement || g.file.name) + (g.meta.dateSolde ? ', solde du ' + g.meta.dateSolde : '') + ')').join('   +   '),
+        'Fichier centrale exclu : ' + S.centrale.files.map(f => f.titre || f.name.replace(/\.pdf$/i, '')).join(' / '),
+        r.stats.aGarder + ' produits en stock hors fichier centrale   |   ' + r.stats.uniques + ' produits lus, ' + r.stats.centrale + ' déjà dans la centrale, ' + r.stats.sansStock + ' sans stock',
+      ];
+      for (const l of lignes) { doc.text(cut(l, W - 2 * M), M, y + 3); y += 4.2; }
+      y += 2;
+    }
+    // en-tête de tableau
+    doc.setFillColor(18, 128, 60); doc.rect(M, y, W - 2 * M, RH + 0.6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(255, 255, 255);
+    let x = M;
+    for (const [t, w, a] of COLS) { doc.text(pdfTxt(t), a === 'r' ? x + w - 1.5 : x + 1.5, y + 3.4, { align: a === 'r' ? 'right' : 'left' }); x += w; }
+    y += RH + 0.6;
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(16, 24, 40);
+  };
+  header(true);
+
+  let sect = null, zebra = false;
+  const ensure = h => { if (y + h > H - M - 6) { doc.addPage('a4', 'landscape'); header(false); } };
+  for (const p of r.aGarder) {
+    if (p.secteur !== sect) {
+      sect = p.secteur; ensure(RH * 2);
+      doc.setFillColor(231, 243, 235); doc.rect(M, y, W - 2 * M, RH, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(18, 128, 60);
+      doc.text(pdfTxt('SECTEUR : ' + (sect || '-')), M + 1.5, y + 3.2);
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(16, 24, 40);
+      y += RH; zebra = false;
+    }
+    ensure(RH);
+    if (zebra) { doc.setFillColor(245, 247, 251); doc.rect(M, y, W - 2 * M, RH, 'F'); }
+    zebra = !zebra;
+    doc.setFontSize(7.5);
+    const vals = [p.ean, p.libelle, p.famille, p.marque, p.sources.join(' + '), p.hexp === null ? '' : p.hexp, p.expo === null ? '' : p.expo, stockTxt(p), p.prixRef];
+    let x = M;
+    COLS.forEach(([, w, a], i) => {
+      const t = cut(vals[i], w - 3);
+      if (t) doc.text(t, a === 'r' ? x + w - 1.5 : x + 1.5, y + 3.2, { align: a === 'r' ? 'right' : 'left' });
+      x += w;
+    });
+    doc.setDrawColor(228, 233, 241); doc.line(M, y + RH, W - M, y + RH);
+    y += RH;
+  }
+  // pied de page
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setFontSize(7); doc.setTextColor(133, 145, 163);
+    doc.text(pdfTxt('Boîte à Outils GEFEC - Soldes - ' + magasin), M, H - M + 2);
+    doc.text('Page ' + i + ' / ' + n, W - M, H - M + 2, { align: 'right' });
+  }
+  const code = (magasin.match(/^\s*(\d+)/) || [])[1];
+  doc.save('soldes-a-integrer' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
+}
+
+/* premier affichage */
+renderCentrale(); renderSlots();
 <\/script>
 </body>
 </html>
@@ -2945,9 +2596,10 @@ let USER_MODE = null;                                  // 'simple' (magasin) | '
 const SIMPLE_TOOLS = ['match', 'etiquette', 'solde', 'sisto'];  // périmètre magasin
 /* Magasin qui a demandé à recevoir ses affiches par mail : la centrale les
    fabrique et les lui envoie. Il ne lui reste donc rien à croiser ni à
-   imprimer lui-même — seulement SISTO Checker, le dépôt de sa valorisation
+   imprimer lui-même — seulement SISTO Checker, Soldes (comparer son
+   regroupement aux fichiers Média Centrale), le dépôt de sa valorisation
    (qui alimente justement les envois) et le choix du format de ses affiches. */
-const MAIL_TOOLS = ['sisto'];
+const MAIL_TOOLS = ['sisto', 'solde'];
 const isSimple = () => USER_MODE === 'simple';
 
 window.applyUserMode = function(user){
@@ -3046,6 +2698,9 @@ function restrictToStoreScope(mailOptIn){
     const view = n.dataset.tool || n.dataset.tab || n.dataset.view;
     if (view && garde.indexOf(view) < 0) n.remove();
   });
+  // magasin servi par mail : Soldes vient en bas de l'accueil, sous SISTO
+  if (mailOptIn) document.querySelectorAll('.tool-card[data-tool="solde"],.tab[data-tab="solde"]')
+    .forEach(n => n.parentNode.appendChild(n));
   const sub = document.querySelector('.hw-sub');
   if (sub) sub.textContent = mailOptIn
     ? 'Vos affiches vous sont envoyées par mail — gardez seulement votre valorisation à jour'
