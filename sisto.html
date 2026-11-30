@@ -1325,6 +1325,8 @@ el('btnPromo').addEventListener('click', () => {
       name:  p.libelle || '',
       brand: p.marque || '',
       price: p.pvMag != null ? p.pvMag : (p.pxVntMoy != null ? p.pxVntMoy : null),
+      // PADE : sert au contrôle du coefficient de vente dans Promo Perso
+      pade:  p.pade > 0 ? p.pade : null,
     });
   }
   if (!items.length){ toast('Aucun code EAN exploitable dans ce filtre', true); return; }

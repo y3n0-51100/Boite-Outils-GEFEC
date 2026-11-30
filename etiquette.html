@@ -211,6 +211,7 @@ table.prod input.cell.badv{border-color:var(--g-bad);background:var(--g-bad-soft
 .tag.eco-ok,.tag.ok{background:var(--g-ok-soft);color:var(--g-ok)}
 .tag.eco-no,.tag.bad{background:var(--g-bad-soft);color:var(--g-bad)}
 .tag.multi,.tag.warn{background:var(--g-warn-soft);color:var(--g-warn);cursor:help}
+.coef{font-family:var(--g-mono);font-size:12px;font-weight:700;white-space:nowrap}
 .tag.aff{background:var(--g-info-soft);color:var(--g-info);cursor:help}
 .states{display:flex;gap:4px;flex-wrap:wrap}
 .empty{text-align:center;padding:42px 20px;color:var(--g-text-3);font-size:14px;font-weight:600;line-height:1.6}
@@ -1868,6 +1869,8 @@ function addPersoProducts(items) {
     state.products.unshift({
       id: nextId++, ean: padCode(code), name, brand: alt.brand || '',
       price: null, oldPrice,
+      // PADE transmis par SISTO Checker (null = absent du SISTO)
+      pade: alt.pade > 0 ? +alt.pade : null,
       eco: state.ecoMap.has(code) ? state.ecoMap.get(code) : null,
       from: null, to: null, selected: true,
     });
@@ -2066,6 +2069,17 @@ function setFilter(f) {
 }
 function shortDate(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '?'; }
 const money = (v) => v != null ? v.toFixed(2).replace('.', ',') + ' €' : '—';
+/* Coefficient de vente (Promo Perso) : prix de vente / PADE.
+   Sous COEF_MINI en promo → alerte (l'impression reste possible). */
+const COEF_MINI = 1.20;
+const coefOf = (prix, pade) => (prix > 0 && pade > 0) ? prix / pade : null;
+function coefCell(c, alert) {
+  if (c == null) return '<span class="validity">—</span>';
+  const txt = c.toFixed(2).replace('.', ',');
+  return alert && c < COEF_MINI
+    ? `<span class="tag bad" title="Coefficient inférieur à ${COEF_MINI.toFixed(2).replace('.', ',')} : risque de vente à perte">⚠ ${txt}</span>`
+    : `<span class="coef">${txt}</span>`;
+}
 function checkTitle(p) {
   const t = (p.flags || []).filter(f => f !== 'prix_secours').map(f => '• ' + (PLAN.FLAG_TEXT[f] || f));
   if (p.altPrice != null) t.push(`• autre lecture du PDF : ${money(p.altPrice)}`);
@@ -2097,9 +2111,12 @@ function renderTable() {
   if (!list.length) { wrap.innerHTML = `<div class="empty"><div class="ic">🔍</div>Aucun produit ne correspond à ce filtre.</div>`; return; }
   const periodsByEan = {};
   for (const p of all) if (p.ean && p.from && p.to) (periodsByEan[p.ean] = periodsByEan[p.ean] || new Set()).add(p.from + '|' + p.to);
+  // Promo Perso : contrôle PADE / coefficient de vente
+  const isPerso = state.plan === 'perso';
   let html = `<table class="prod"><thead><tr>
     <th></th><th>Code (EAN)</th><th>Libellé produit</th><th>Marque</th>
-    <th>Prix €</th><th>Ancien prix €</th><th>Éco-part €</th><th>Validité</th><th>État</th><th></th>
+    ${isPerso ? '<th>PADE €</th>' : ''}
+    <th>Prix €</th>${isPerso ? '<th title="Prix promo / PADE">Coef. promo</th>' : ''}<th>Ancien prix €</th>${isPerso ? '<th title="Ancien prix / PADE">Coef. actuel</th>' : ''}<th>Éco-part €</th><th>Validité</th><th>État</th><th></th>
   </tr></thead><tbody>`;
   for (const p of list) {
     const nPeriods = (periodsByEan[p.ean] || new Set()).size;
@@ -2111,6 +2128,9 @@ function renderTable() {
     if (chk === 'bloquant') tags.push(`<span class="tag bad" title="${esc(checkTitle(p))}">⛔ à corriger</span>`);
     else if (chk === 'a_verifier') tags.push(`<span class="tag warn" title="${esc(checkTitle(p))}">⚠ à vérifier</span>`);
     if (aff) tags.push(`<span class="tag aff" title="Affiche fournie par la centrale : ${esc(aff.file)}">🖼 centrale</span>`);
+    const coefPromo = isPerso ? coefOf(p.price, p.pade) : null;
+    const coefLow = coefPromo != null && coefPromo < COEF_MINI;
+    if (coefLow) tags.push(`<span class="tag bad" title="Coefficient promo ${coefPromo.toFixed(2).replace('.', ',')} < ${COEF_MINI.toFixed(2).replace('.', ',')} — l'étiquette reste imprimable">⚠ coef &lt; 1,20</span>`);
     if (nPeriods > 1) tags.push(`<span class="tag warn" title="Ce produit est en promotion sur ${nPeriods} périodes : chaque période est une ligne, vérifiez la date imprimée.">${nPeriods} périodes</span>`);
     if (!tags.length) tags.push('<span class="tag ok">OK</span>');
     html += `<tr class="${p.selected ? 'sel' : ''} chk-${chk}">
@@ -2118,10 +2138,13 @@ function renderTable() {
       <td><input class="cell" style="width:128px;font-family:var(--g-mono);font-size:12px" value="${esc(p.ean)}" onchange="updProd(${p.id},'ean',this.value)"></td>
       <td><input class="cell" value="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
       <td><input class="cell" style="width:100px" value="${esc(p.brand)}" onchange="updProd(${p.id},'brand',this.value)"></td>
-      <td><input class="cell num ${priceBad ? 'badv' : priceWarn ? 'warnv' : ''}" value="${p.price != null ? p.price.toFixed(2) : ''}" placeholder="à saisir" title="${esc(checkTitle(p))}" onchange="updProd(${p.id},'price',this.value)"></td>
+      ${isPerso ? `<td style="white-space:nowrap">${p.pade > 0 ? `<span class="coef">${money(p.pade)}</span>` : '<span class="tag bad" title="PADE non disponible dans le SISTO">✕ absent</span>'}</td>` : ''}
+      <td><input class="cell num ${priceBad || coefLow ? 'badv' : priceWarn ? 'warnv' : ''}" value="${p.price != null ? p.price.toFixed(2) : ''}" placeholder="à saisir" title="${esc(checkTitle(p))}" onchange="updProd(${p.id},'price',this.value)"></td>
+      ${isPerso ? `<td>${coefCell(coefPromo, true)}</td>` : ''}
       <td>${NO_CROSSED_PLANS.includes(state.plan)
         ? '<span class="validity" title="Prix barré interdit sur les affiches TV">—</span>'
         : `<input class="cell num" value="${p.oldPrice != null ? p.oldPrice.toFixed(2) : ''}" onchange="updProd(${p.id},'oldPrice',this.value)">`}</td>
+      ${isPerso ? `<td>${coefCell(coefOf(p.oldPrice, p.pade), false)}</td>` : ''}
       <td style="white-space:nowrap">
         <input class="cell num" style="width:62px" value="${p.eco != null ? p.eco.toFixed(2) : ''}" onchange="updProd(${p.id},'eco',this.value)">
         ${p.eco != null ? '' : '<span class="tag eco-no" title="Éco-participation absente de la base NOSICA">manquante</span>'}
@@ -2146,6 +2169,11 @@ function updProd(id, key, val) {
       if (key === 'price' && p.price == null) p.flags.push('prix_absent');
       p.check = PLAN.checkLevel(p.flags);
       if (key === 'price' && p.price != null && p.check !== 'bloquant') p.selected = true;
+    }
+    // Promo Perso : alerte vente à perte (l'étiquette reste imprimable)
+    if (key === 'price' && state.plan === 'perso') {
+      const c = coefOf(p.price, p.pade);
+      if (c != null && c < COEF_MINI) toast(`⚠️ Coefficient promo ${c.toFixed(2).replace('.', ',')} (< 1,20) pour ${p.name || p.ean} — vérifiez le risque de vente à perte`, 6000);
     }
   } else {
     p[key] = String(val).trim();
