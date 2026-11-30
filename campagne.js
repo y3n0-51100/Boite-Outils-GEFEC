@@ -218,6 +218,7 @@
     el('setSince').value = SETTINGS.since || '';
     el('setAdmin').value = SETTINGS.admin_email || '';
     el('setBg').value = SETTINGS.print_bg ? '1' : '0';
+    el('setFin').checked = SETTINGS.fin_enabled !== false;
     el('setSubject').value = SETTINGS.subject;
     el('setMessage').value = SETTINGS.message;
     renderChip();
@@ -232,6 +233,7 @@
     if (enabled && !since) { since = E.parisDate(); el('setSince').value = since; }
     const v = {
       enabled, since, admin_email: admin, print_bg: el('setBg').value === '1',
+      fin_enabled: el('setFin').checked,
       subject: el('setSubject').value.trim() || E.DEFAULT_SUBJECT,
       message: el('setMessage').value.trim() || E.DEFAULT_MESSAGE,
     };
@@ -773,6 +775,7 @@
             const d = r.details || {};
             const texts = d.texts || [];
             const stores = (d.stores || []).filter(x => x.status === 'envoye').map(x => `${x.name} (${x.affiches})`);
+            const fins = (d.fins || []).filter(x => x.status === 'envoye').map(x => `${x.name} (${x.n})`);
             return `<tr>
               <td>${frDate(r.run_date)}</td>
               <td>${r.trigger === 'cron' ? 'Automatique' : 'Manuel'}<br><span style="color:var(--text-3)">${frDT(r.started_at)}</span></td>
@@ -780,6 +783,7 @@
               <td class="is-num">${r.stores_sent || 0}</td>
               <td class="is-num">${r.affiches || 0}</td>
               <td>${stores.length ? esc(stores.join(', ')) : '<span style="color:var(--text-3)">aucun envoi</span>'}
+                ${fins.length ? `<br><span class="tag is-warn">À retirer</span> ${esc(fins.join(', '))}` : ''}
                 ${texts.length ? `<ul class="table_alerts">${texts.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</td>
             </tr>`;
           }).join('')}</tbody></table>`;
@@ -794,7 +798,7 @@
           data.map(m => `<tr>
             <td>${frDT(m.sent_at)}</td>
             <td><b>${esc(nameOf(m.store_id))}</b><br><span style="color:var(--text-3)">${esc(m.email)}</span></td>
-            <td><span class="tag ${m.auto ? 'is-info' : ''}">${m.auto ? 'Envoi auto' : 'Campagne'}</span></td>
+            <td>${m.plans === E.FIN_LABEL ? '<span class="tag is-warn">À retirer</span>' : `<span class="tag ${m.auto ? 'is-info' : ''}">${m.auto ? 'Envoi auto' : 'Campagne'}</span>`}</td>
             <td>${esc(m.operations || m.plans || '')}</td>
             <td class="is-num">${m.products || 0}</td>
           </tr>`).join('')}</tbody></table>`;

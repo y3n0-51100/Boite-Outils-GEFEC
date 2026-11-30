@@ -3301,6 +3301,127 @@ window.gefecBuildAuto = async function (opts) {
 };
 
 /* ============================================================
+   FINS D'OFFRES — « les affiches à retirer ce jour »
+   ------------------------------------------------------------
+   Appelé par auto-engine.js (tournée quotidienne) : les offres TV / PEM
+   terminées la veille, pour les produits de la valorisation du magasin,
+   complétées des affiches qui lui ont réellement été envoyées (auto_sent).
+   Si le même produit a une nouvelle offre en cours, la ligne indique
+   « remplacer » au lieu de « retirer ».
+
+   opts = { valo, valoName, plans, plansToken, date:'AAAA-MM-JJ' (jour J),
+            end:'AAAA-MM-JJ' (dernier jour des offres, J-1),
+            sent:[{plan,ean,date_from,date_to,price}] (affiches envoyées
+            dont l'offre finit à end), onProgress }
+   -> { rows:[{plan,ean,name,brand,price,from,to,next}], blob, pages }
+   ============================================================ */
+window.gefecEndedOffers = async function (opts) {
+  const o = opts || {};
+  const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(o.end || '')))
+    throw new Error('dates de fin d’offre invalides');
+  await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
+  say('libs');
+  await ensureExportLibs();
+  say('valo');
+  await handleValoFile(fileFromShell(o.valo, o.valoName || 'valorisation.pdf'));
+  if (!state.storeKeys.size) throw new Error('valorisation illisible (aucune référence trouvée)');
+  await loadExportPlans(o, say);
+
+  say('match');
+  const nameOf = (k, p) => (p && p.name) || state.storeNames.get(k) || (state.baseInfo.get(k) || {}).name || '';
+  const rows = new Map();   // une ligne par plan + produit + période
+  const add = (plan, p, k) => {
+    const id = [plan, k, p.from, p.to].join('|');
+    if (!rows.has(id)) rows.set(id, {
+      plan, ean: p.ean, key: k, name: nameOf(k, p), brand: p.brand || '',
+      price: p.price != null ? +p.price : null, from: p.from, to: p.to,
+    });
+  };
+  // 1) offres des plans publiés, terminées à « end », présentes chez le magasin
+  for (const t of AUTO_PLANS) {
+    for (const p of state.plans[t].promoProducts) {
+      if (p.to !== o.end || !state.storeKeys.has(p.key)) continue;
+      add(t, p, p.key);
+    }
+  }
+  // 2) affiches réellement envoyées au magasin (plan remplacé entre-temps…)
+  for (const x of (o.sent || [])) {
+    const k = normCode(x.ean);
+    add(x.plan, { ean: x.ean, price: x.price, from: x.date_from, to: x.date_to }, k);
+  }
+  // 3) nouvelle offre du même produit en cours à J : affiche à remplacer
+  const list = [...rows.values()];
+  for (const r of list) {
+    let next = null;
+    for (const t of AUTO_PLANS) for (const p of state.plans[t].promoProducts) {
+      if (p.key !== r.key || !p.from || !p.to || p.from > o.date || p.to < o.date) continue;
+      if (!next || p.from > next.from) next = { plan: t, price: p.price != null ? +p.price : null, from: p.from, to: p.to };
+    }
+    r.next = next;
+  }
+  list.sort((a, b) => a.plan.localeCompare(b.plan) || (a.brand || '').localeCompare(b.brand || '') || (a.name || '').localeCompare(b.name || ''));
+  if (!list.length) return { rows: [], blob: null, pages: 0 };
+
+  // 4) le PDF : un tableau A4 simple, lisible en rayon
+  say('pdf', 0, 1);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const fr = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+  const eur = (n) => n == null ? '-' : n.toFixed(2).replace('.', ',') + ' €';
+  const W = 210, M = 12;
+  // colonnes : x de départ et largeur
+  const C = [
+    { t: 'Plan', x: M, w: 12 }, { t: 'EAN', x: M + 12, w: 27 }, { t: 'Référence', x: M + 39, w: 58 },
+    { t: 'Prix promo', x: M + 97, w: 20 }, { t: 'Période', x: M + 117, w: 25 }, { t: 'À faire', x: M + 142, w: W - M - (M + 142) },
+  ];
+  let y = 0, page = 0;
+  const head = () => {
+    page++;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(230, 7, 26);
+    doc.text('Affiches à retirer — fins d’offres', M, 17);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(80);
+    doc.text(`Offres terminées le ${fr(o.end)} · à faire le ${fr(o.date)} · ${list.length} produit(s)`, M, 23);
+    if (o.storeName) doc.text(String(o.storeName), W - M, 17, { align: 'right' });
+    doc.text(`page ${page}`, W - M, 23, { align: 'right' });
+    y = 31;
+    doc.setFillColor(240, 240, 243); doc.rect(M, y - 4.5, W - 2 * M, 7, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(30);
+    C.forEach(c => doc.text(c.t, c.x + 1, y));
+    y += 6;
+  };
+  head();
+  doc.setFontSize(8.5);
+  for (const r of list) {
+    const ref = [r.brand, r.name].filter(Boolean).join(' ') || '(libellé inconnu)';
+    const todo = r.next
+      ? `REMPLACER : nouvelle offre ${eur(r.next.price)} jusqu'au ${fr(r.next.to)}`
+      : 'RETIRER l’affiche';
+    // largeurs mesurées dans la graisse réellement imprimée (gras)
+    doc.setFont('helvetica', 'bold');
+    const refL = doc.splitTextToSize(ref, C[2].w - 2), todoL = doc.splitTextToSize(todo, C[5].w - 2);
+    const cells = [
+      [r.plan === 'tv' ? 'TV' : 'PEM'], [String(r.ean || '')], refL,
+      [eur(r.price)], [`${fr(r.from)} au`, fr(r.to)], todoL,
+    ];
+    const h = Math.max(...cells.map(l => l.length)) * 3.8 + 2.4;
+    if (y + h > 285) { doc.addPage(); head(); doc.setFontSize(8.5); }
+    cells.forEach((lines, i) => {
+      if (i === 5) { doc.setFont('helvetica', 'bold'); doc.setTextColor(r.next ? 180 : 230, r.next ? 110 : 7, r.next ? 0 : 26); }
+      else { doc.setFont('helvetica', i === 2 ? 'bold' : 'normal'); doc.setTextColor(30); }
+      doc.text(lines, C[i].x + 1, y);
+    });
+    doc.setDrawColor(225); doc.line(M, y + h - 3.6, W - M, y + h - 3.6);
+    y += h;
+  }
+  say('pdf', 1, 1);
+  return {
+    rows: list.map(({ key, ...r }) => r),
+    blob: doc.output('blob'), pages: doc.getNumberOfPages(),
+  };
+};
+
+/* ============================================================
    CONTRÔLE AVANT PUBLICATION (panneau administrateur)
    ------------------------------------------------------------
    L'administrateur choisit le PDF / ZIP / Excel de la semaine : avant de le
