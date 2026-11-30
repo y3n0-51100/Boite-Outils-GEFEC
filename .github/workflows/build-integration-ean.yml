@@ -1,0 +1,77 @@
+name: Construire IntegrationEAN.exe
+
+# Construit l'executable Windows « Integration EAN -> Nosica » avec PyInstaller,
+# sur un runner Windows, puis committe IntegrationEAN.exe a la racine du depot
+# (fichier telecharge par le bouton de l'onglet Soldes de la Boite a Outils).
+#
+# Declenchement : manuel (Actions -> Run workflow) ou a chaque modification du
+# code source de l'outil sur main.
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - 'tools/integration-ean/**'
+      - '.github/workflows/build-integration-ean.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-integration-ean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout du depot
+        uses: actions/checkout@v4
+
+      - name: Installation de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Installation des dependances
+        working-directory: tools/integration-ean
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Controle de l'interface (ouverture puis fermeture automatique)
+        working-directory: tools/integration-ean
+        run: python integration_ean.py --selftest
+
+      - name: Construction de l'executable
+        working-directory: tools/integration-ean
+        run: >
+          python -m PyInstaller --noconfirm --onefile --windowed
+          --name IntegrationEAN
+          --collect-all pypdf
+          integration_ean.py
+
+      - name: Copie de l'executable a la racine
+        run: copy /Y tools\integration-ean\dist\IntegrationEAN.exe IntegrationEAN.exe
+        shell: cmd
+
+      - name: Commit & push si l'executable a change
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add IntegrationEAN.exe
+          if git diff --cached --quiet; then
+            echo "Aucun changement - l'executable est deja a jour."
+          else
+            git commit -m "Build automatique de IntegrationEAN.exe"
+            git pull --rebase origin ${GITHUB_REF_NAME}
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
+
+      - name: Publication de l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IntegrationEAN
+          path: tools/integration-ean/dist/IntegrationEAN.exe
