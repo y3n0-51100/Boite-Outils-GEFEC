@@ -49,6 +49,9 @@
 
   const isMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || '').trim());
   const PLAN_LABEL = { tv: 'Plan Promo TV', pem: 'Plan Promo PEM' };
+  // mail « affiches à retirer » (fins d'offres)
+  const FIN_LABEL = "Fins d'offres";
+  const FIN_SUBJECT = "⚠️ Affiches à retirer le {date} — fins d'offres du {fin} — {magasin}";
 
   /* Date du jour à Paris, quel que soit le fuseau de la machine (les
      serveurs GitHub tournent en UTC) */
@@ -71,7 +74,7 @@
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'magasin';
   }
   function fill(tpl, vars) {
-    return String(tpl || '').replace(/\{(magasin|code|plans|affiches|pages|date|operations)\}/g,
+    return String(tpl || '').replace(/\{(magasin|code|plans|affiches|pages|date|operations|fin)\}/g,
       (m, k) => vars[k] != null ? String(vars[k]) : m);
   }
   function blobToDataURL(blob) {
@@ -130,6 +133,7 @@
         print_bg: a.print_bg !== false,
         subject: a.subject || DEFAULT_SUBJECT,
         message: a.message || DEFAULT_MESSAGE,
+        fin_enabled: a.fin_enabled !== false,   // mail « affiches à retirer » (actif par défaut)
       };
     }
     async function saveSettings(v, userId) {
@@ -345,6 +349,77 @@
       return { url: data.signedUrl, products: res.products, pages: res.pages };
     }
 
+    /* ---------- Fins d'offres : les affiches à retirer à J ----------
+       Offres TV / PEM terminées la veille, pour les produits de la
+       valorisation du magasin + les affiches qui lui ont été envoyées.
+       Un seul mail par magasin et par jour, avec la liste en PDF.
+       -> { status:'envoye'|'rien'|'deja_servi', n, to } */
+    async function notifyEnded(store, date, o) {
+      o = o || {};
+      const end = addDays(date, -1);
+      const recipients = (store.recipients || []).filter(isMail);
+      if (!recipients.length) throw new Error('adresse e-mail du magasin manquante');
+      const subject = fill(FIN_SUBJECT, { magasin: store.name || store.id, code: store.id, date: frDate(date), fin: frDate(end) });
+      // déjà envoyé aujourd'hui (tournée relancée) : pas de second mail
+      if (!o.force) {
+        const { data: done } = await sb.from('campagne_mails').select('id')
+          .eq('store_id', store.id).eq('plans', FIN_LABEL).eq('subject', subject).limit(1);
+        if (done && done.length) return { status: 'deja_servi', n: 0 };
+      }
+      const { data: sentRows, error: se } = await sb.from('auto_sent')
+        .select('plan, ean, date_from, date_to, price').eq('store_id', store.id).eq('date_to', end);
+      if (se) throw new Error('historique des envois : ' + se.message);
+      const plans = await planFiles();
+      const { data, error } = await sb.storage.from('valorisations').download(`${store.id}/valorisation.pdf`);
+      if (error || !data) throw new Error('valorisation introuvable dans le stockage');
+      const w = await genWin();
+      if (typeof w.gefecEndedOffers !== 'function') throw new Error('générateur des fins d’offres indisponible');
+      const r = await w.gefecEndedOffers({
+        valo: await data.arrayBuffer(), valoName: `valorisation-${store.id}.pdf`,
+        plans: plans.plans, plansToken: plans.token, date, end, sent: sentRows || [],
+        storeName: store.name || store.id, onProgress: o.onStep,
+      });
+      if (!r.rows.length) return { status: 'rien', n: 0 };
+      const blob = new Blob([await r.blob.arrayBuffer()], { type: 'application/pdf' });
+      const path = `${store.id}/campagne/fin-offres.pdf`;
+      const up = await sb.storage.from(AFF_BUCKET).upload(path, blob, { upsert: true, contentType: 'application/pdf' });
+      if (up.error) throw new Error('dépôt du PDF : ' + up.error.message);
+      const file = { path, label: 'Affiches à retirer', pages: r.pages, products: r.rows.length, bytes: blob.size,
+        filename: `fin-offres-${slugify(store.name || store.id)}-${date}.pdf` };
+      // le corps du mail reprend la liste (40 lignes au plus, le PDF a tout)
+      const eur = (n) => n == null ? '' : ' — ' + (+n).toFixed(2).replace('.', ',') + ' €';
+      const lines = r.rows.slice(0, 40).map(x => `• ${x.plan === 'tv' ? 'TV' : 'PEM'} · ${[x.brand, x.name].filter(Boolean).join(' ') || x.ean} (EAN ${x.ean})${eur(x.price)}`
+        + (x.next ? ` → à REMPLACER (nouvelle offre jusqu'au ${frDate(x.next.to)})` : ' → à RETIRER'));
+      if (r.rows.length > 40) lines.push(`… et ${r.rows.length - 40} autre(s) : voir le PDF joint.`);
+      const message = [
+        'Bonjour,', '',
+        `Attention : les offres ci-dessous se sont terminées le ${frDate(end)}.`,
+        `Leurs affiches doivent être retirées des rayons dès aujourd'hui (${r.rows.length} produit(s)) :`, '',
+        ...lines, '',
+        'La liste complète (EAN, référence, prix, période) est dans le PDF joint.',
+        "Quand une nouvelle offre prend le relais, sa nouvelle affiche arrive dans le mail des affiches du jour.", '',
+        'Ceci est un message automatique, merci de ne pas y répondre.',
+      ].join('\n');
+      const sentTo = [], failed = [];
+      let out = {};
+      for (const to of recipients) {
+        try {
+          out = await sendMail({ to, store_id: store.id, store_name: store.name || store.id, subject, message,
+            files: [{ path: file.path, filename: file.filename, label: file.label, pages: file.pages, products: file.products }] });
+          sentTo.push(to);
+        } catch (e) { failed.push(`${to} : ${(e && e.message) || e}`); }
+      }
+      if (!sentTo.length) throw new Error(failed.join(' · '));
+      try {
+        await sb.from('campagne_mails').insert(sentTo.map(to => ({
+          store_id: store.id, email: to, subject, plans: FIN_LABEL, files: [file],
+          pages: r.pages, products: r.rows.length, valo_days: store.ageDays,
+          provider: out.provider || null, sent_by: env.userId || null, auto: true, operations: FIN_LABEL,
+        })));
+      } catch (e) {}
+      return { status: 'envoye', n: r.rows.length, to: sentTo.join(', '), failed };
+    }
+
     /* PDF d'un AUTRE realm (cadre générateur) : reconstruits ici */
     async function localBlobs(res) {
       for (const f of res.files) f.blob = new Blob([await f.blob.arrayBuffer()], { type: 'application/pdf' });
@@ -546,6 +621,7 @@
       const pushAlert = (a) => { const k = JSON.stringify(a); if (!seenAlert.has(k)) { seenAlert.add(k); alerts.push(a); } };
       const report = [];
       let storesSent = 0, affiches = 0, fatal = null;
+      const fins = [];
 
       try {
         const hours = await baseAgeHours();
@@ -624,6 +700,24 @@
             report.push({ id: s.id, name, status: 'echec', error: msg }); onStore(s, 'echec', msg);
           }
         }
+
+        // fins d'offres : la liste des affiches à retirer, magasin par magasin
+        if (settings.fin_enabled) {
+          for (const s of stores) {
+            if (s.valo !== 'ok') continue;   // déjà signalé plus haut
+            const name = s.name || s.id;
+            try {
+              const f = await notifyEnded(s, date, { force: o.force });
+              fins.push({ id: s.id, name, status: f.status, n: f.n });
+              if (f.status === 'envoye') log(`${s.id} : fins d'offres — ${f.n} affiche(s) à retirer, mail envoyé à ${f.to}.`);
+            } catch (e) {
+              const msg = (e && e.message) || String(e);
+              log(`${s.id} : fins d'offres, ÉCHEC — ${msg}`);
+              pushAlert({ type: 'echec', store: name, error: "mail des fins d'offres — " + msg });
+              fins.push({ id: s.id, name, status: 'echec', error: msg });
+            }
+          }
+        }
       } catch (e) {
         fatal = (e && e.message) || String(e);
         log('ÉCHEC de la tournée — ' + fatal);
@@ -634,7 +728,7 @@
       if (fatal) texts.unshift('Tournée interrompue : ' + fatal);
       await sb.from('auto_runs').update({
         status, stores_sent: storesSent, affiches,
-        details: { stores: report, alerts, texts }, finished_at: new Date().toISOString(),
+        details: { stores: report, alerts, texts, fins }, finished_at: new Date().toISOString(),
       }).eq('id', run.id);
 
       // alerte administrateur : uniquement s'il y a quelque chose à signaler
@@ -661,8 +755,8 @@
       parisDate, parisHour, addDays, frDate, isMail, slugify, alertText,
       loadSettings, saveSettings, loadOperations, saveOperation, deleteOperation,
       loadStores, planFiles, loadMasks, resetCaches, planOffers, sentKeys,
-      buildStore, buildPack, localBlobs, deliver, runDay, sendMail, genWin, sendValoReminders,
-      VALO_MAX_DAYS, DEFAULT_SUBJECT, DEFAULT_MESSAGE, PLAN_LABEL,
+      buildStore, buildPack, notifyEnded, localBlobs, deliver, runDay, sendMail, genWin, sendValoReminders,
+      VALO_MAX_DAYS, DEFAULT_SUBJECT, DEFAULT_MESSAGE, PLAN_LABEL, FIN_LABEL,
     };
   }
 
