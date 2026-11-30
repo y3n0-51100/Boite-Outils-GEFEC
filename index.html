@@ -2111,6 +2111,8 @@ button{font-family:inherit}
 .solde_chip b{color:var(--c-text)}
 .solde_next{margin-top:14px;font-size:.9rem;color:var(--c-text-2);padding:10px 14px;border-radius:var(--radius-sm);background:var(--c-primary-soft)}
 .solde_next b{color:var(--c-text)}
+.solde_actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.solde_next-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .solde_table-wrap{margin-top:16px;max-height:460px;overflow:auto;border:1px solid var(--c-border);border-radius:var(--radius-sm)}
 .solde_table{width:100%;border-collapse:collapse;font-size:.84rem}
 .solde_table th{position:sticky;top:0;background:var(--c-surface-2);text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--c-text-2);padding:8px 10px;border-bottom:1px solid var(--c-border);white-space:nowrap}
@@ -2426,7 +2428,10 @@ function renderResult() {
     (seul ? '<div class="solde_alert is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
     '<div class="solde_result-top">' +
       '<div><div class="solde_count">' + fmt(st.aGarder) + '</div><div class="solde_count-label">produits en stock à intégrer</div></div>' +
-      '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Télécharger le listing PDF</button>' +
+      '<div class="solde_actions">' +
+        '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Listing PDF</button>' +
+        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'EAN en fichier texte</button>' +
+      '</div>' +
     '</div>' +
     '<div class="solde_chips">' +
       '<span class="solde_chip"><b>' + fmt(st.uniques) + '</b> produits différents lus</span>' +
@@ -2434,12 +2439,28 @@ function renderResult() {
       '<span class="solde_chip"><b>' + fmt(st.centrale) + '</b> déjà dans le fichier de la centrale</span>' +
       '<span class="solde_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
     '</div>' +
-    '<div class="solde_next">Ensuite : ouvrez l\'<b>outil Intégration EAN</b> et choisissez ce PDF — il saisit les EAN dans votre regroupement libre Nosica.</div>' +
+    '<div class="solde_next solde_next-row"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec votre fichier — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
+      '<a class="button is-small" href="' + esc($('dlIntegration').href) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Télécharger l\'outil Intégration EAN</a></div>' +
     (st.aGarder ? tableHtml(r.aGarder, true) : '') +
     (r.centrale.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans le fichier de la centrale</summary>' + tableHtml(r.centrale, true) + '</details>' : '') +
     (r.sansStock.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock, true) + '</details>' : '');
   const b = $('btnPdf');
   if (b) b.addEventListener('click', downloadPdf);
+  const t = $('btnTxt');
+  if (t) t.addEventListener('click', downloadTxt);
+}
+
+/* ── EAN en fichier texte : un EAN-13 par ligne (fins de ligne Windows) ── */
+function downloadTxt() {
+  const r = S.result; if (!r) return;
+  const txt = r.aGarder.map(p => p.ean).join('\r\n') + '\r\n';
+  const magasin = (Object.keys(SLOTS).map(k => S.slots[k]).find(g => g && g.meta.magasin) || { meta: {} }).meta.magasin || '';
+  const code = (magasin.match(/^\s*(\d+)/) || [])[1];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'ean-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /* ── Listing PDF (texte sélectionnable, lu par Intégration EAN) ── */
