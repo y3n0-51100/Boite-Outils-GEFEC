@@ -2430,7 +2430,7 @@ function renderResult() {
       '<div><div class="solde_count">' + fmt(st.aGarder) + '</div><div class="solde_count-label">produits en stock à intégrer</div></div>' +
       '<div class="solde_actions">' +
         '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Listing PDF</button>' +
-        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'EAN en fichier texte</button>' +
+        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'PDF des EAN</button>' +
       '</div>' +
     '</div>' +
     '<div class="solde_chips">' +
@@ -2447,20 +2447,30 @@ function renderResult() {
   const b = $('btnPdf');
   if (b) b.addEventListener('click', downloadPdf);
   const t = $('btnTxt');
-  if (t) t.addEventListener('click', downloadTxt);
+  if (t) t.addEventListener('click', downloadEanPdf);
 }
 
-/* ── EAN en fichier texte : un EAN-13 par ligne (fins de ligne Windows) ── */
-function downloadTxt() {
+/* ── PDF des EAN : un EAN-13 par ligne, rien d'autre (texte lu par Intégration EAN) ── */
+function downloadEanPdf() {
   const r = S.result; if (!r) return;
-  const txt = r.aGarder.map(p => p.ean).join('\r\n') + '\r\n';
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const H = 297, M = 15, LH = 5;
   const magasin = (Object.keys(SLOTS).map(k => S.slots[k]).find(g => g && g.meta.magasin) || { meta: {} }).meta.magasin || '';
+  const titre = () => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40);
+    doc.text(pdfTxt('EAN SOLDES - ' + magasin + ' - ' + r.aGarder.length + ' EAN - ' + new Date().toLocaleDateString('fr-FR')), M, M);
+    doc.setFont('courier', 'normal'); doc.setFontSize(11);
+    return M + 8;
+  };
+  let y = titre();
+  for (const p of r.aGarder) {
+    if (y > H - M) { doc.addPage(); y = titre(); }
+    doc.text(p.ean, M, y);
+    y += LH;
+  }
   const code = (magasin.match(/^\s*(\d+)/) || [])[1];
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
-  a.download = 'ean-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.txt';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  doc.save('ean-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
 }
 
 /* ── Listing PDF (texte sélectionnable, lu par Intégration EAN) ── */
