@@ -670,6 +670,11 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
       <span class="counter" id="counter"></span>
       <button class="btn ghost small" onclick="toggleAll(true)">Tout cocher</button>
       <button class="btn ghost small" onclick="toggleAll(false)">Tout décocher</button>
+      <!-- Promo Perso : nettoyage de la sélection -->
+      <span id="persoDelBtns" hidden>
+        <button class="btn ghost small" onclick="delChecked()">🗑 Supprimer les cochés</button>
+        <button class="btn ghost small" onclick="delAll()">🗑 Tout supprimer</button>
+      </span>
       <button class="btn yellow small" onclick="toggleManualAdd()">＋ Ajouter un produit</button>
     </div>
     <div id="manualAdd" class="manualadd" style="display:none">
@@ -2088,6 +2093,8 @@ function checkTitle(p) {
 }
 function renderTable() {
   const wrap = document.getElementById('tableWrap');
+  const delBtns = document.getElementById('persoDelBtns');
+  if (delBtns) delBtns.hidden = state.plan !== 'perso';
   const list = visibleProducts();
   const all = state.products;
   const selCount = all.filter(p => p.selected).length;
@@ -2200,6 +2207,23 @@ function exportCsv() {
 function delProd(id) {
   state.products = state.products.filter(x => x.id !== id);
   renderTable();
+}
+/* Promo Perso : suppression des produits cochés, ou de toute la liste */
+function delChecked() {
+  const n = state.products.filter(p => p.selected).length;
+  if (!n) { toast('Aucun produit coché à supprimer'); return; }
+  if (!confirm(`Supprimer ${n} produit(s) coché(s) de la liste ?`)) return;
+  state.products = state.products.filter(p => !p.selected);
+  renderTable(); renderPlanStatus();
+  toast(`🗑 ${n} produit(s) supprimé(s)`);
+}
+function delAll() {
+  const n = state.products.length;
+  if (!n) { toast('La liste est déjà vide'); return; }
+  if (!confirm(`Supprimer les ${n} produit(s) de la liste ?`)) return;
+  state.products = [];
+  renderTable(); renderPlanStatus();
+  toast('🗑 Liste vidée');
 }
 function toggleAll(v) {
   visibleProducts().forEach(p => p.selected = v);
