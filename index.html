@@ -2945,9 +2945,10 @@ let USER_MODE = null;                                  // 'simple' (magasin) | '
 const SIMPLE_TOOLS = ['match', 'etiquette', 'solde', 'sisto'];  // périmètre magasin
 /* Magasin qui a demandé à recevoir ses affiches par mail : la centrale les
    fabrique et les lui envoie. Il ne lui reste donc rien à croiser ni à
-   imprimer lui-même — seulement SISTO Checker, le dépôt de sa valorisation
+   imprimer lui-même — seulement SISTO Checker, Soldes (comparer son
+   regroupement aux fichiers Média Centrale), le dépôt de sa valorisation
    (qui alimente justement les envois) et le choix du format de ses affiches. */
-const MAIL_TOOLS = ['sisto'];
+const MAIL_TOOLS = ['sisto', 'solde'];
 const isSimple = () => USER_MODE === 'simple';
 
 window.applyUserMode = function(user){
@@ -3046,6 +3047,9 @@ function restrictToStoreScope(mailOptIn){
     const view = n.dataset.tool || n.dataset.tab || n.dataset.view;
     if (view && garde.indexOf(view) < 0) n.remove();
   });
+  // magasin servi par mail : Soldes vient en bas de l'accueil, sous SISTO
+  if (mailOptIn) document.querySelectorAll('.tool-card[data-tool="solde"],.tab[data-tab="solde"]')
+    .forEach(n => n.parentNode.appendChild(n));
   const sub = document.querySelector('.hw-sub');
   if (sub) sub.textContent = mailOptIn
     ? 'Vos affiches vous sont envoyées par mail — gardez seulement votre valorisation à jour'
