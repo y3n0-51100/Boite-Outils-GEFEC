@@ -83,6 +83,8 @@
   #maskPreview .mp-body{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center}
   #maskPreview .mp-body img{max-width:100%;max-height:calc(100vh - 120px);display:block;background:#fff;border-radius:4px}
   #maskPreview .mp-body .gempty{color:var(--text-2,#8a93a6)}
+  .ds-files .grow{padding:6px 4px}
+  .ds-files .grow .gr-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gempty{font-size:12.5px;color:var(--text-3,#5c6478);font-weight:600;padding:10px 2px}
   .gpromo{background:var(--surface-2,#1a2030);border:1px solid var(--border,#2a334a);border-radius:12px;padding:14px 16px;margin-bottom:6px}
   .gpromo-title{font-weight:800;font-size:14px;color:var(--text,#e6e9f0)}
@@ -296,8 +298,8 @@
 
         <div data-adm="docs">
         <div class="gpromo-sub" style="margin-top:0">Documents communs (centrale) — publiés une fois, chargés automatiquement chez tous les magasins :</div>
-        ${Object.keys(SHARED).filter(id => !SHARED[id].legacy).map(id => `
-        <div class="gpromo">
+        ${Object.keys(SHARED).map(id => `
+        <div class="gpromo"${SHARED[id].legacy ? ` id="ds-box-${id}" hidden` : ''}>
           <div class="gpromo-title">${esc(SHARED[id].name)}${SHARED[id].multi ? ' <span style="font-weight:600;font-size:11px;opacity:.7">· plusieurs fichiers possibles</span>' : ''}</div>
           ${SHARED[id].hint ? `<div class="gpromo-sub">${esc(SHARED[id].hint)}</div>` : ''}
           ${SHARED[id].hasMediaNum ? `
@@ -306,12 +308,13 @@
             <input type="text" id="ds-medianum-${id}" placeholder="ex : 888" style="padding:4px 8px;font-size:12px;font-family:inherit;font-weight:600;border-radius:6px;border:1px solid rgba(255,107,0,0.4);background:rgba(255,107,0,0.1);color:#fff;width:130px;outline:none">
           </div>` : ''}
           <div class="gmsg" id="ds-status-${id}">Chargement…</div>
+          <div class="ds-files" id="ds-files-${id}"></div>
           ${SHARED[id].check ? `<div class="gcheck" id="ds-check-${id}" hidden></div>` : ''}
           <input type="file" id="ds-file-${id}" accept="${SHARED[id].accept}"${SHARED[id].multi ? ' multiple' : ''} style="display:none">
           <div class="gpromo-actions">
-            <button class="gbtn alt" data-pick="${id}">${SHARED[id].multi ? 'Choisir les fichiers' : 'Choisir le fichier'}</button>
-            <button class="gbtn" data-upload="${id}">Téléverser</button>
-            <button class="gbtn danger" data-delshared="${id}">Retirer</button>
+            ${SHARED[id].legacy ? '' : `<button class="gbtn alt" data-pick="${id}">${SHARED[id].multi ? 'Choisir les fichiers' : 'Choisir le fichier'}</button>
+            <button class="gbtn" data-upload="${id}">Téléverser</button>`}
+            <button class="gbtn danger" data-delshared="${id}">${SHARED[id].multi ? 'Tout retirer' : 'Retirer'}</button>
             <span class="gpromo-name" id="ds-name-${id}"></span>
           </div>
         </div>`).join('')}
@@ -1270,9 +1273,28 @@
   };
 
   /* ---------- Publication des documents partagés (admin) ---------- */
+  // nom lisible d'un fichier stocké (sans dossier ni préfixe d'ordre "NN_")
+  const storedName = p => (String(p).split('/').pop() || p).replace(/^\d+_/, '');
+  // liste chaque fichier publié avec son bouton « Supprimer »
+  async function renderSharedFiles(id, meta) {
+    const box = el('ds-files-' + id); if (!box) return;
+    const paths = meta && meta.file_path
+      ? (isFolder(meta.file_path) ? (await listShared(meta.file_path)).sort() : [meta.file_path])
+      : [];
+    const legacyBox = el('ds-box-' + id);
+    if (legacyBox) legacyBox.hidden = !paths.length; // ancien format : visible seulement s'il reste publié
+    box.innerHTML = paths.map(p => `<div class="grow">
+        <span class="gr-main" title="${esc(storedName(p))}">📄 ${esc(storedName(p))}</span>
+        <button class="danger" data-delfile="${esc(p)}">Supprimer</button>
+      </div>`).join('');
+    box.querySelectorAll('[data-delfile]').forEach(b =>
+      b.addEventListener('click', () => onDeleteSharedFile(id, b.dataset.delfile, b)));
+  }
+
   async function refreshSharedStatus(id) {
     const s = el('ds-status-' + id); if (!s) return;
     const meta = await fetchSharedMeta(id);
+    renderSharedFiles(id, meta);
     if (meta && meta.file_path && meta.updated_at) {
       s.className = 'gmsg ok';
       const mBadge = meta.mediaNum ? `[Média ${meta.mediaNum}] ` : '';
@@ -1424,7 +1446,10 @@
     try {
       // supprime le(s) fichier(s) : dossier complet (multi) ou fichier unique
       const toRemove = isFolder(meta.file_path) ? await listShared(meta.file_path) : [meta.file_path];
-      if (toRemove.length) { try { await sb.storage.from('shared').remove(toRemove); } catch (e) {} }
+      if (toRemove.length) {
+        const { error: eRm } = await sb.storage.from('shared').remove(toRemove);
+        if (eRm) throw eRm;
+      }
       if (id === 'affiches-cetelem') {
         try { await sb.storage.from('shared').remove(['affiches-cetelem_meta.json']); } catch(e) {}
         window.CETELEM_MEDIA_NUM = '';
@@ -1435,20 +1460,69 @@
       // On "vide" la fiche (file_path = '') plutôt que de la supprimer : l'UPDATE
       // est autorisé par les policies existantes, aucune migration SQL requise.
       // Un document à file_path vide est traité partout comme « non publié ».
-      const { data, error } = await sb.from('shared_docs')
-        .update({ file_path: '', file_name: '', updated_at: new Date().toISOString(), updated_by: CURRENT.userId })
-        .eq('id', id).select();
-      if (error) throw error;
-      if (!data || !data.length) throw new Error('retrait refusé par la base (droits administrateur requis)');
-      delete sharedFiles[id]; delete sharedLoadedAt[id];
-      document.querySelectorAll('.tool-frame').forEach(fr => { fr['__inj_' + id] = false; });
+      await clearSharedDoc(id);
+      forgetShared(id);
       toast(cfg.name + ' retiré pour tous les magasins.');
       refreshSharedStatus(id);
     } catch (e) {
       toast('Échec du retrait : ' + (e.message || e), true);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Retirer'; }
+      if (btn) { btn.disabled = false; btn.textContent = cfg.multi ? 'Tout retirer' : 'Retirer'; }
     }
+  }
+
+  // vide la fiche du document (= « non publié » partout)
+  async function clearSharedDoc(id) {
+    const { data, error } = await sb.from('shared_docs')
+      .update({ file_path: '', file_name: '', updated_at: new Date().toISOString(), updated_by: CURRENT.userId })
+      .eq('id', id).select();
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('retrait refusé par la base (droits administrateur requis)');
+  }
+  // oublie la version en cache locale du document
+  function forgetShared(id) {
+    delete sharedFiles[id]; delete sharedLoadedAt[id];
+    document.querySelectorAll('.tool-frame').forEach(fr => { fr['__inj_' + id] = false; });
+    planCache = null;
+  }
+
+  async function onDeleteSharedFile(id, path, btn) {
+    const cfg = SHARED[id];
+    const name = storedName(path);
+    if (!confirm(`Supprimer « ${name} » (${cfg.name}) pour tous les magasins ?`)) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Suppression…'; }
+    try {
+      const { error } = await sb.storage.from('shared').remove([path]);
+      if (error) throw error;
+      const meta = await fetchSharedMeta(id);
+      const left = meta && isFolder(meta.file_path) ? await listShared(meta.file_path) : [];
+      if (left.length) {
+        // il reste des fichiers : libellé + date mis à jour (les magasins rechargent le jeu)
+        const prefix = meta.mediaNum ? `Média ${meta.mediaNum} · ` : '';
+        const { error: e2 } = await sb.from('shared_docs').update({
+          file_name: prefix + left.length + ' fichier(s)',
+          updated_at: new Date().toISOString(), updated_by: CURRENT.userId,
+        }).eq('id', id);
+        if (e2) throw e2;
+      } else {
+        // plus aucun fichier : le document n'est plus publié
+        if (id === 'affiches-cetelem') {
+          try { await sb.storage.from('shared').remove(['affiches-cetelem_meta.json']); } catch (e) {}
+          window.CETELEM_MEDIA_NUM = '';
+          broadcastMediaNum('');
+          const minput = el('ds-medianum-affiches-cetelem');
+          if (minput) minput.value = '';
+        }
+        await clearSharedDoc(id);
+      }
+      forgetShared(id);
+      if (left.length) ensureSharedLoaded(id, await fetchSharedMeta(id));
+      toast(`« ${name} » supprimé${left.length ? ` — ${left.length} fichier(s) restant(s)` : ` — ${cfg.name} n'est plus publié`}.`);
+    } catch (e) {
+      toast('Échec de la suppression : ' + (e.message || e), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'Supprimer'; }
+    }
+    refreshSharedStatus(id);
   }
 
   /* ---------- Masques personnalisés partagés (admin) ----------
