@@ -9,6 +9,6 @@ window.VPS_CONFIG = {
   SUPABASE_KEY: 'sb_publishable_Bp4QZnB86mStgMxhwGosMw_ZDlfxxLU',
   DOMAINE_DIRECTEURS: 'vps.gefec.local',   // identifiant -> identifiant@vps.gefec.local
   DOMAINE_ADMIN: 'gefec.local',            // le compte admin de la Boîte à Outils
-  CAMPAGNES: ['vp'],
+  CAMPAGNES: ['soldes'],
   INTEGRATION_EAN_URL: 'https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe',
 };
