@@ -114,3 +114,29 @@ create policy "vps_files_delete" on storage.objects
 insert into public.shared_docs (id, file_path, file_name)
 values ('medias-vp', '', '')
 on conflict (id) do nothing;
+
+-- ---------- 6. Prix Vente Privée (affiches sur masque Vente Privée) ----------
+-- Les remises VP ne s'intègrent pas dans NOSICA : le directeur saisit ses
+-- prix dans Promo Perso (mode Vente Privée, étape 4 du site) ; un prix par
+-- directeur et par EAN, rechargé à chaque ouverture.
+create table if not exists public.vps_prix (
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  ean         text not null,
+  prix        numeric(10,2),
+  ancien_prix numeric(10,2),
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, ean)
+);
+alter table public.vps_prix enable row level security;
+drop policy if exists "vps_prix_read" on public.vps_prix;
+create policy "vps_prix_read" on public.vps_prix
+  for select using (user_id = auth.uid() or public.app_role() = 'admin');
+drop policy if exists "vps_prix_insert" on public.vps_prix;
+create policy "vps_prix_insert" on public.vps_prix
+  for insert with check (user_id = auth.uid());
+drop policy if exists "vps_prix_update" on public.vps_prix;
+create policy "vps_prix_update" on public.vps_prix
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "vps_prix_delete" on public.vps_prix;
+create policy "vps_prix_delete" on public.vps_prix
+  for delete using (user_id = auth.uid());

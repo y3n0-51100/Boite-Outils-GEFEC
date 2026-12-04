@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"></script>
+<script src="col-resize.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script defer src="base-eco.js"></script>
 <script defer src="base-checked.js"></script>
@@ -478,6 +479,7 @@ main{flex:1;position:relative;overflow:hidden}
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"><\/script>
+<script src="col-resize.js"><\/script>
 <script src="vendor/pdf.min.js"><\/script>
 <script src="vendor/jszip.min.js"><\/script>
 <script src="vendor/pdf-lib.min.js"><\/script>
@@ -2015,6 +2017,7 @@ main{flex:1;position:relative;overflow:hidden}
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"><\/script>
+<script src="col-resize.js"><\/script>
 <script src="vendor/pdf.min.js"><\/script>
 <script src="vendor/jszip.min.js"><\/script>
 <script src="vendor/jspdf.umd.min.js"><\/script>
@@ -2430,7 +2433,7 @@ function renderResult() {
       '<div><div class="solde_count">' + fmt(st.aGarder) + '</div><div class="solde_count-label">produits en stock à intégrer</div></div>' +
       '<div class="solde_actions">' +
         '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Listing PDF</button>' +
-        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'PDF des EAN</button>' +
+        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'PDF des EAN Nosica</button>' +
       '</div>' +
     '</div>' +
     '<div class="solde_chips">' +
@@ -2439,7 +2442,7 @@ function renderResult() {
       '<span class="solde_chip"><b>' + fmt(st.centrale) + '</b> déjà dans le fichier de la centrale</span>' +
       '<span class="solde_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
     '</div>' +
-    '<div class="solde_next solde_next-row"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec votre fichier — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
+    '<div class="solde_next solde_next-row"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec votre PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
       '<a class="button is-small" href="' + esc($('dlIntegration').href) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Télécharger l\'outil Intégration EAN</a></div>' +
     (st.aGarder ? tableHtml(r.aGarder, true) : '') +
     (r.centrale.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans le fichier de la centrale</summary>' + tableHtml(r.centrale, true) + '</details>' : '') +
@@ -2450,7 +2453,7 @@ function renderResult() {
   if (t) t.addEventListener('click', downloadEanPdf);
 }
 
-/* ── PDF des EAN : un EAN-13 par ligne, rien d'autre (texte lu par Intégration EAN) ── */
+/* ── PDF des EAN Nosica : un EAN-13 par ligne, rien d'autre (texte lu par Intégration EAN) ── */
 function downloadEanPdf() {
   const r = S.result; if (!r) return;
   const { jsPDF } = window.jspdf;
@@ -2459,7 +2462,7 @@ function downloadEanPdf() {
   const magasin = (Object.keys(SLOTS).map(k => S.slots[k]).find(g => g && g.meta.magasin) || { meta: {} }).meta.magasin || '';
   const titre = () => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40);
-    doc.text(pdfTxt('EAN SOLDES - ' + magasin + ' - ' + r.aGarder.length + ' EAN - ' + new Date().toLocaleDateString('fr-FR')), M, M);
+    doc.text(pdfTxt('EAN NOSICA - SOLDES - ' + magasin + ' - ' + r.aGarder.length + ' EAN - ' + new Date().toLocaleDateString('fr-FR')), M, M);
     doc.setFont('courier', 'normal'); doc.setFontSize(11);
     return M + 8;
   };
@@ -2470,7 +2473,7 @@ function downloadEanPdf() {
     y += LH;
   }
   const code = (magasin.match(/^\s*(\d+)/) || [])[1];
-  doc.save('ean-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
+  doc.save('ean-nosica-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
 }
 
 /* ── Listing PDF (texte sélectionnable, lu par Intégration EAN) ── */
@@ -2592,16 +2595,21 @@ function updateBaseStatus(){
     const pb=[];
     if(!ok.xlsx) pb.push('base Excel non lue');
     if(!ok.json) pb.push('produits (JSON) non lus');
+    if(ok.depliant===false) pb.push('dépliant (JSON) non lu');
     if(!fresh) pb.push('mise à jour automatique en panne');
-    // éco-participations : la base Excel peut être téléchargée chaque nuit sans
-    // que le site source ne la rafraîchisse (date de photo DT_PHOTO)
-    const photo=window.BASE_PHOTO?new Date(window.BASE_PHOTO+'T00:00:00'):null;
-    const photoDays=photo&&!isNaN(photo)?Math.floor((Date.now()-photo.getTime())/864e5):null;
-    if(photoDays!=null&&photoDays>45) pb.push(`éco-participations du ${photo.toLocaleDateString('fr-FR')} (base Excel non rafraîchie par le site source)`);
+    // éco-participations : aucune alerte (une éco absente n'est jamais bloquante,
+    // elle reste signalée produit par produit dans les outils)
     const etat=pb.length
       ?`<span class="sr-warn" title="${pb.join(' · ')} — prévenir l'administrateur">⚠ ${pb.join(' · ')}</span>`
       :`<span title="Base Excel et produits JSON à jour">✅ OK</span>`;
-    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${eco.toLocaleString('fr-FR')} portent une éco-participation">${n.toLocaleString('fr-FR')} références</span><span class="sr-sep">·</span>${etat}</div>`;
+    // mêmes chiffres que la barre du site source : lignes de chaque fichier
+    const c=window.BASE_COUNTS||{};
+    const nb=v=>Number(v).toLocaleString('fr-FR');
+    const chiffres=c.products!=null
+      ?[`${nb(c.products)} produits chargés`, c.simulateur!=null?`${nb(c.simulateur)} lignes simulateur`:'', c.depliant!=null?`${nb(c.depliant)} produits dépliant`:'']
+        .filter(Boolean).join('<span class="sr-sep">·</span>')
+      :`${n.toLocaleString('fr-FR')} références`;
+    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${n.toLocaleString('fr-FR')} codes EAN différents recherchables · ${eco.toLocaleString('fr-FR')} portent une éco-participation">${chiffres}</span><span class="sr-sep">·</span>${etat}</div>`;
   }catch(e){
     slot.innerHTML=`<div class="sr-chip"><span class="sr-dot never"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span>non chargée — contacter Rémi SCHAFFHAUSER</span></div>`;
   }

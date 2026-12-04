@@ -29,7 +29,6 @@
   const VALO_REMIND_EVERY_H = 72;
   const SITE_URL = 'https://y3n0-51100.github.io/Boite-Outils-GEFEC/';
   const BASE_MAX_HOURS = 48;
-  const BASE_PHOTO_MAX_DAYS = 45;   // au-delà, les éco-participations de la base Excel sont réputées périmées
   const AFF_BUCKET = 'affiches';
   const PACK_DAYS = 7;   // validité du lien « toutes les offres » du mail quotidien
 
@@ -505,17 +504,6 @@
         return m ? Math.round((Date.now() - new Date(m[1]).getTime()) / 36e5) : null;
       } catch (e) { return null; }
     }
-    /* âge (jours) des données de la base Excel NOSICA — seule source des
-       éco-participations : la base peut être téléchargée chaque nuit sans
-       que le site source ne la rafraîchisse (colonne DT_PHOTO) */
-    async function basePhotoDays() {
-      try {
-        const txt = await (await fetch('base-checked.js?t=' + Date.now(), { cache: 'no-store' })).text();
-        const m = txt.match(/BASE_PHOTO\s*=\s*"(\d{4}-\d{2}-\d{2})"/);
-        return m ? Math.floor((Date.now() - new Date(m[1] + 'T00:00:00Z').getTime()) / 864e5) : null;
-      } catch (e) { return null; }
-    }
-
     /* ---------- Libellé des alertes ---------- */
     function alertText(a) {
       switch (a.type) {
@@ -626,8 +614,6 @@
       try {
         const hours = await baseAgeHours();
         if (hours != null && hours > BASE_MAX_HOURS) pushAlert({ type: 'base_nosica', hours });
-        const photoDays = await basePhotoDays();
-        if (photoDays != null && photoDays > BASE_PHOTO_MAX_DAYS) pushAlert({ type: 'base_eco_ancienne', days: photoDays });
         // offres déjà signalées comme « non envoyées » lors des tournées
         // précédentes : signalées une seule fois, pas tous les jours
         const alreadyMissed = new Set();
@@ -669,7 +655,7 @@
             onStore(s, 'generation');
             const res = await buildStore(s, date, { operations: ops, settings });
             for (const a of res.alerts) {
-              if (a.type === 'eco_absente') { a.store = name; pushAlert(a); continue; }
+              if (a.type === 'eco_absente' || a.type === 'base_eco_ancienne') continue;   // éco absente : jamais une alerte
               if (a.type !== 'offres_non_envoyees') { pushAlert(a); continue; }
               const fresh = (a.items || []).filter(i => !alreadyMissed.has(name + '|' + i.ean + '|' + i.from));
               if (fresh.length) pushAlert({ type: 'offres_non_envoyees', store: name, n: fresh.length, items: fresh });

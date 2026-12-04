@@ -10,5 +10,8 @@ window.VPS_CONFIG = {
   DOMAINE_DIRECTEURS: 'vps.gefec.local',   // identifiant -> identifiant@vps.gefec.local
   DOMAINE_ADMIN: 'gefec.local',            // le compte admin de la Boîte à Outils
   CAMPAGNES: ['soldes'],
+  // Promo Perso de la Boîte à Outils en mode Vente Privée (prix + affiches
+  // sur le masque Vente Privée) : cadre intégré à l'étape 4 des Ventes privées
+  ETIQUETTE_URL: 'https://outil-promo.pages.dev/etiquette?plan=perso&op=vp',
   INTEGRATION_EAN_URL: 'https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe',
 };
