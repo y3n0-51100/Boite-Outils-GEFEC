@@ -565,7 +565,7 @@
 
   async function envoyerListing() {
     if (!AFF.ready || !S || !S.result || !isVp()) return;
-    const items = S.result.aGarder.map(p => ({ ean: p.ean, name: p.libelle, brand: p.marque, price: prixNum(p.prixRef) }));
+    const items = S.result.aGarder.map(p => ({ ean: p.ean, name: p.libelle, brand: p.marque, famille: p.famille, price: prixNum(p.prixRef) }));
     const sig = items.map(i => i.ean).join(',');
     if (sig === AFF.sentSig) return;
     AFF.sentSig = sig;

@@ -158,6 +158,9 @@ section.panel.active{display:block}
 }
 .toolbar input[type=search]::placeholder,.manualadd-row input[type=search]::placeholder{color:var(--g-text-3)}
 .toolbar input[type=search]:focus,.manualadd-row input[type=search]:focus{border-color:var(--but-red)}
+/* filtres du listing Vente Privée (marque / famille) : même allure que la recherche */
+#vpFilters select{padding:8px 12px;border:1.5px solid var(--g-border);border-radius:10px;font:inherit;font-size:13.5px;background:var(--g-surface);color:var(--g-text);outline:none;cursor:pointer}
+#vpFilters select:focus{border-color:var(--but-red)}
 .counter{font-size:12.5px;font-weight:700;color:var(--g-text-2);white-space:nowrap}
 .counter b{color:var(--but-red)}
 .filters{display:flex;gap:5px;flex-wrap:wrap}
@@ -2075,6 +2078,7 @@ function visibleProducts() {
     if (state.filter === 'aff' && !afficheFor(p)) return false;
     if (state.filter === 'off' && p.selected) return false;
     if (q && !PLAN.stripAccents([p.ean, p.name, p.brand, p.cat].join(' ')).toLowerCase().includes(q)) return false;
+    if (VP_MODE && !vpMatch(p)) return false;
     return true;
   });
 }
@@ -2132,7 +2136,7 @@ function renderTable() {
   // Promo Perso : contrôle PADE / coefficient de vente (sans objet en Vente Privée : pas de SISTO)
   const isPerso = state.plan === 'perso' && !VP_MODE;
   let html = `<table class="prod"><thead><tr>
-    <th></th><th>Code (EAN)</th><th>Libellé produit</th><th>Marque</th>
+    <th></th><th>Code (EAN)</th><th>Libellé produit</th>${VP_MODE ? '<th>Famille</th>' : ''}<th>Marque</th>
     ${isPerso ? '<th>PADE €</th>' : ''}
     <th>Prix €</th>${isPerso ? '<th title="Prix promo / PADE">Coef. promo</th>' : ''}<th>Ancien prix €</th>${isPerso ? '<th title="Ancien prix / PADE">Coef. actuel</th>' : ''}<th>Éco-part €</th><th>Validité</th><th>État</th><th></th>
   </tr></thead><tbody>`;
@@ -2155,6 +2159,7 @@ function renderTable() {
       <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="updProd(${p.id},'selected',this.checked)" aria-label="Imprimer"></td>
       <td><input class="cell" style="width:128px;font-family:var(--g-mono);font-size:12px" value="${esc(p.ean)}" onchange="updProd(${p.id},'ean',this.value)"></td>
       <td><input class="cell" value="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
+      ${VP_MODE ? `<td><span class="validity" style="white-space:nowrap">${esc(p.famille || '')}</span></td>` : ''}
       <td><input class="cell" style="width:100px" value="${esc(p.brand)}" onchange="updProd(${p.id},'brand',this.value)"></td>
       ${isPerso ? `<td style="white-space:nowrap">${p.pade > 0 ? `<span class="coef">${money(p.pade)}</span>` : '<span class="tag bad" title="PADE non disponible dans le SISTO">✕ absent</span>'}</td>` : ''}
       <td><input class="cell num ${priceBad || coefLow ? 'badv' : priceWarn ? 'warnv' : ''}" value="${p.price != null ? p.price.toFixed(2) : ''}" placeholder="à saisir" title="${esc(checkTitle(p))}" onchange="updProd(${p.id},'price',this.value)"></td>
@@ -3663,6 +3668,38 @@ function applySimpleMode() {
 let vpParentOrigin = null;
 let vpMaskId = null;
 let vpDirty = false;
+/* Filtres du listing Vente Privée : libellé (texte), marque et famille (listes) */
+const vpFilter = { lib: '', marque: '', famille: '' };
+function vpMatch(p) {
+  if (vpFilter.lib && !PLAN.stripAccents(p.name || '').toLowerCase().includes(vpFilter.lib)) return false;
+  if (vpFilter.marque && (p.brand || '') !== vpFilter.marque) return false;
+  if (vpFilter.famille && (p.famille || '') !== vpFilter.famille) return false;
+  return true;
+}
+function vpFillFilters() {
+  const fill = (id, key, label) => {
+    const sel = document.getElementById(id); if (!sel) return;
+    const vals = [...new Set(state.products.map(p => p[key] || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const cur = vals.includes(sel.value) ? sel.value : '';
+    sel.innerHTML = `<option value="">${label} (toutes)</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    sel.value = cur;
+    vpFilter[id === 'vpMarque' ? 'marque' : 'famille'] = cur;
+  };
+  fill('vpMarque', 'brand', 'Marque');
+  fill('vpFamille', 'famille', 'Famille');
+}
+function vpSetFilter() {
+  vpFilter.lib = PLAN.stripAccents(document.getElementById('vpLib').value || '').toLowerCase().trim();
+  vpFilter.marque = document.getElementById('vpMarque').value;
+  vpFilter.famille = document.getElementById('vpFamille').value;
+  renderTable();
+}
+function vpResetFilter() {
+  document.getElementById('vpLib').value = '';
+  document.getElementById('vpMarque').value = '';
+  document.getElementById('vpFamille').value = '';
+  vpSetFilter();
+}
 // un seul message par série de modifications (pas un par saisie)
 function vpMarkDirty() {
   if (vpDirty || !vpParentOrigin) return;
@@ -3706,6 +3743,9 @@ async function vpLoad(d) {
     price: it.price > 0 ? +it.price : null,
   }));
   const { added, notFound } = addPersoProducts(items);
+  const famByEan = new Map((d.items || []).map(it => [normCode(String(it.ean || '')), it.famille || '']));
+  for (const p of state.products) p.famille = famByEan.get(normCode(p.ean)) || '';
+  vpFillFilters();
   // 3. prix déjà saisis par le directeur (sauvegardés sur son compte)
   const saved = d.prices || {};
   for (const p of state.products) {
@@ -3754,6 +3794,17 @@ window.addEventListener('message', e => {
   }
   const nav4 = document.getElementById('navStep4');
   if (nav4) nav4.style.display = 'none';
+  // filtres libellé / marque / famille, sous la recherche du tableau
+  const tb = document.getElementById('tableSearch');
+  if (tb && tb.parentNode) {
+    const bar = document.createElement('div');
+    bar.className = 'toolbar'; bar.id = 'vpFilters'; bar.style.marginTop = '0';
+    bar.innerHTML = '<input type="search" id="vpLib" autocomplete="off" placeholder="Libellé…" oninput="vpSetFilter()" style="max-width:220px">'
+      + '<select id="vpMarque" onchange="vpSetFilter()" style="max-width:220px"><option value="">Marque (toutes)</option></select>'
+      + '<select id="vpFamille" onchange="vpSetFilter()" style="max-width:260px"><option value="">Famille (toutes)</option></select>'
+      + '<button class="btn ghost small" onclick="vpResetFilter()">✕ Effacer les filtres</button>';
+    tb.parentNode.parentNode.insertBefore(bar, tb.parentNode.nextSibling);
+  }
   // le listing VP est la seule source de produits
   const add = document.getElementById('btnManualAdd');
   if (add) add.style.display = 'none';
