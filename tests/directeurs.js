@@ -40,6 +40,8 @@ function serveur() {
   // l'engine du site doit être la copie exacte de celui de la Boîte à Outils
   ok(fs.readFileSync(path.join(ROOT, 'solde-engine.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'directeurs/js/solde-engine.js'), 'utf8'),
     'directeurs/js/solde-engine.js identique à solde-engine.js');
+  ok(fs.readFileSync(path.join(ROOT, 'col-resize.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'directeurs/js/col-resize.js'), 'utf8'),
+    'directeurs/js/col-resize.js identique à col-resize.js');
 
   const j = await F.jeu();
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vps-'));
@@ -117,6 +119,7 @@ function serveur() {
   ok(JSON.stringify(eans) === JSON.stringify([F.EAN.C, F.EAN.D, F.EAN.E]), 'EAN attendus (C, D, E) : ' + eans.join(','));
   await p.waitForSelector('.histo_item');
   ok(await p.$$eval('.histo_item', x => x.length) === 1, 'listing gardé dans l\'historique');
+  ok(await p.$$eval('#resultBody .table_component thead th .colrs-grip', g => g.length) >= 8, 'listing : colonnes redimensionnables');
   await capture(p, '2-outil-vp');
 
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="excel"]')]);
@@ -134,6 +137,22 @@ function serveur() {
   ok(true, 'étape 4 : les 3 produits du listing sont chargés dans Promo Perso');
   // filtres libellé / marque / famille + colonne Famille
   ok(await fr.$$eval('table.prod thead th', t => t.some(x => x.textContent === 'Famille')), 'étape 4 : colonne Famille dans le tableau');
+  // colonnes redimensionnables : on élargit « Libellé produit » de 150 px
+  const thLib = await fr.$('table.prod thead th:nth-child(3)');
+  await thLib.scrollIntoViewIfNeeded();
+  const w0 = (await thLib.boundingBox()).width;
+  const grip = await (await fr.$('table.prod thead th:nth-child(3) .colrs-grip')).boundingBox();
+  await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(grip.x + 150, grip.y + grip.height / 2, { steps: 5 });
+  await p.mouse.up();
+  const w1 = (await (await fr.$('table.prod thead th:nth-child(3)')).boundingBox()).width;
+  ok(w1 > w0 + 100, 'étape 4 : colonne Libellé élargie à la souris (' + Math.round(w0) + ' → ' + Math.round(w1) + ' px)');
+  await fr.fill('#vpLib', 'canape');
+  const w2 = (await (await fr.$('table.prod thead th:nth-child(3)')).boundingBox()).width;
+  ok(Math.abs(w2 - w1) < 2, 'étape 4 : largeur gardée quand le tableau se redessine');
+  await fr.fill('#vpLib', '');
+  ok(await p.evaluate(() => true) && (await fr.$$eval('#vpLib', x => x.length)) === 1, 'étape 4 : filtre remis à zéro');
   const fams = await fr.$$eval('#vpFamille option', o => o.map(x => x.value).filter(Boolean));
   ok(fams.length >= 1, 'étape 4 : filtre Famille rempli (' + fams.join(', ') + ')');
   await fr.fill('#vpLib', 'canape d');
