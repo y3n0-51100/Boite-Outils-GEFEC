@@ -101,7 +101,7 @@
               <h1 class="outil_title" id="outilTitre"></h1>
               <p class="outil_subtitle">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans les médias de la centrale. Un produit présent dans les deux regroupements n'est compté qu'une fois.</p>
             </div>
-            <div class="outil_header-actions">
+            <div class="outil_header-actions" id="integrationBox">
               <a class="button" id="dlIntegration" download="IntegrationEAN.exe" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Outil Intégration EAN
@@ -142,6 +142,14 @@
           <div class="card_component hide" id="resultCard">
             <div class="card_head"><div class="card_step is-done">3</div><div class="card_title">Votre listing</div></div>
             <div id="resultBody"></div>
+          </div>
+
+          <!-- Étape 4 (Ventes privées) : prix et affiches sur le masque Vente Privée -->
+          <div class="card_component hide" id="affichesCard">
+            <div class="card_head"><div class="card_step" id="stepAffiches">4</div><div class="card_title">Vos prix Vente Privée &amp; vos affiches</div></div>
+            <p class="text-size-small text-color-secondary affiches_intro">Les remises Vente Privée ne s'intègrent pas dans NOSICA : saisissez ici le <b>prix Vente Privée</b> de chaque produit du listing, puis imprimez vos affiches en <b>A4 et/ou A5</b>, uniquement sur le masque <b>Vente Privée</b>. Vos prix sont sauvegardés sur votre compte.</p>
+            <div class="affiches_save text-size-small" id="affichesSave"></div>
+            <div class="affiches_frame-wrap" id="affichesWrap"></div>
           </div>
 
           <!-- Historique -->

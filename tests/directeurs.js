@@ -45,6 +45,7 @@ function serveur() {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vps-'));
   const fichier = (n, b) => { const p = path.join(tmp, n); fs.writeFileSync(p, b); return p; };
   const fVerrou = fichier('verrou.pdf', j.verrou), fVieux = fichier('vieux.pdf', j.vieux), fSoldes = fichier('media-soldes.pdf', j.mediaSoldes);
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
   const seed = {
     users: [{ id: 'admin-1', email: 'admin@gefec.local', password: 'adminpass' }],
     tables: {
@@ -52,7 +53,18 @@ function serveur() {
       shared_docs: [{ id: 'medias-vp', file_path: 'medias-vp/', file_name: '1 fichier(s)', updated_at: '2026-12-03T17:12:00.000Z' },
                     { id: 'medias-soldes', file_path: '', file_name: '', updated_at: null }],
     },
-    files: { 'shared::medias-vp/00_media-vp.pdf': { b64: j.mediaVp.toString('base64'), type: 'application/pdf' } },
+    files: {
+      'shared::medias-vp/00_media-vp.pdf': { b64: j.mediaVp.toString('base64'), type: 'application/pdf' },
+      // masques publiés par l'admin : seul « Vente Privée » doit être proposé
+      'shared::masks/manifest.json': { b64: Buffer.from(JSON.stringify({ masks: [
+        { id: 'noel-2026', name: 'NOEL 2026', calage: 'promo', a4: 'masks/noel-2026/a4.png', a5: 'masks/noel-2026/a5.png' },
+        { id: 'vente-prive', name: 'VENTE PRIVÉE', calage: 'promo', a4: 'masks/vente-prive/a4.png', a5: 'masks/vente-prive/a5.png' },
+      ] })).toString('base64'), type: 'application/json' },
+      'shared::masks/vente-prive/a4.png': { b64: PNG, type: 'image/png' },
+      'shared::masks/vente-prive/a5.png': { b64: PNG, type: 'image/png' },
+      'shared::masks/noel-2026/a4.png': { b64: PNG, type: 'image/png' },
+      'shared::masks/noel-2026/a5.png': { b64: PNG, type: 'image/png' },
+    },
     session: null,
   };
 
@@ -66,7 +78,9 @@ function serveur() {
     await ctx.route('**/directeurs/vendor/supabase.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
     if (campagnes) {
       await ctx.route('**/directeurs/js/config.js', async r => {
-        const src = fs.readFileSync(path.join(ROOT, 'directeurs/js/config.js'), 'utf8').replace(/CAMPAGNES:\s*\[[^\]]*\]/, 'CAMPAGNES: ' + JSON.stringify(campagnes));
+        // Promo Perso servi par le serveur de test (même moteur que outil-promo.pages.dev)
+        const src = fs.readFileSync(path.join(ROOT, 'directeurs/js/config.js'), 'utf8').replace(/CAMPAGNES:\s*\[[^\]]*\]/, 'CAMPAGNES: ' + JSON.stringify(campagnes))
+          .replace(/ETIQUETTE_URL:\s*'[^']*'/, "ETIQUETTE_URL: '/etiquette.html?plan=perso&op=vp'");
         r.fulfill({ contentType: 'application/javascript', body: src });
       });
     }
@@ -111,8 +125,22 @@ function serveur() {
   ok(rows.length === 4 && rows[1][0] === F.EAN.C && typeof rows[1][0] === 'string', 'Excel : 3 lignes, EAN en texte (' + dl.suggestedFilename() + ')');
   const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdf"]')]);
   ok(/\.pdf$/.test(dlPdf.suggestedFilename()) && fs.statSync(await dlPdf.path()).size > 1000, 'listing PDF téléchargé (' + dlPdf.suggestedFilename() + ')');
-  const [dlEan] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"]')]);
-  ok(/^ean-ventes-privees-142-/.test(dlEan.suggestedFilename()), 'PDF des EAN téléchargé');
+  ok(!(await p.$('[data-export="pdfEan"]')) && !(await p.isVisible('#dlIntegration')), 'VP : ni PDF des EAN ni Intégration EAN (remises interdites dans NOSICA)');
+
+  // étape 4 : Promo Perso en mode Vente Privée, listing + masque VP + prix sauvegardés
+  await p.waitForSelector('#affichesCard:not(.hide) iframe');
+  const fr = await (await p.$('#affichesCard iframe')).contentFrame();
+  await fr.waitForFunction(() => /3<\/b> produit/.test((document.getElementById('vpStatus') || {}).innerHTML || ''), null, { timeout: 30000 });
+  ok(true, 'étape 4 : les 3 produits du listing sont chargés dans Promo Perso');
+  const masques = await fr.$$eval('#tplChoices .choice', bs => bs.filter(b => b.style.display !== 'none').map(b => b.dataset.tpl));
+  ok(JSON.stringify(masques) === '["vente-prive"]', 'étape 4 : seul le masque Vente Privée est proposé (' + masques.join(',') + ')');
+  ok(await fr.evaluate(() => state.tpl === 'vente-prive' && !document.getElementById('chA5').disabled), 'étape 4 : masque Vente Privée actif, A4 et A5 disponibles');
+  const prixInput = 'table.prod tbody tr:first-child td:nth-child(5) input';
+  await fr.fill(prixInput, '99.90');
+  await fr.press(prixInput, 'Tab');
+  await p.waitForFunction(() => (window.__mock.db.tables.vps_prix || []).some(r => r.prix === 99.9), null, { timeout: 5000 });
+  ok(true, 'étape 4 : prix Vente Privée sauvegardé sur le compte (vps_prix)');
+  await capture(p, '2b-affiches-vp');
 
   // rechargement : regroupements restaurés depuis la sauvegarde
   await p.reload();
@@ -125,6 +153,10 @@ function serveur() {
   const [dlH] = await Promise.all([p.waitForEvent('download'), p.click('[data-histo="excel"]')]);
   const rowsH = XLSX.utils.sheet_to_json(XLSX.read(fs.readFileSync(await dlH.path())).Sheets['A intégrer'], { header: 1 });
   ok(rowsH.length === 4, 'historique : Excel re-téléchargé à l\'identique');
+  ok(!(await p.$('[data-histo="pdfEan"]')), 'historique VP : pas de bouton EAN');
+  const fr2 = await (await p.waitForSelector('#affichesCard:not(.hide) iframe')).contentFrame();
+  await fr2.waitForFunction(() => state.products.some(x => x.price === 99.9), null, { timeout: 30000 });
+  ok(true, 'après rechargement : le prix Vente Privée saisi est restauré');
 
   // retrait du Verrou : seul le Vieux stock reste (C, E)
   await p.click('[data-remove="verrou"]');
