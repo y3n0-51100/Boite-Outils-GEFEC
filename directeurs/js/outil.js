@@ -425,7 +425,7 @@
   function renderResult() {
     const card = $('resultCard'), body = $('resultBody');
     const r = S.result;
-    if (!r) { card.classList.add('hide'); body.innerHTML = ''; return; }
+    if (!r) { card.classList.add('hide'); body.innerHTML = ''; majAffiches(); return; }
     card.classList.remove('hide');
     const st = r.stats, dis = st.aGarder ? '' : ' disabled';
     const seul = !(S.slots.verrou && S.slots.vieux);
@@ -436,7 +436,7 @@
         '<div class="result_actions">' +
           '<button class="button is-primary" data-export="excel" type="button"' + dis + '>' + ICON_DL + 'Excel</button>' +
           '<button class="button is-primary" data-export="pdf" type="button"' + dis + '>' + ICON_DL + 'Listing PDF</button>' +
-          '<button class="button" data-export="pdfEan" type="button"' + dis + '>' + ICON_DL + 'PDF des EAN</button>' +
+          (isVp() ? '' : '<button class="button" data-export="pdfEan" type="button"' + dis + '>' + ICON_DL + 'PDF des EAN</button>') +
         '</div>' +
       '</div>' +
       '<div class="result_chips">' +
@@ -445,15 +445,150 @@
         '<span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
         '<span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
       '</div>' +
-      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec le PDF des EAN — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
-        '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
+      (isVp()
+        ? '<div class="result_next"><span>Ensuite : saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).</span></div>'
+        : '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec le PDF des EAN — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
+          '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>') +
       (st.aGarder ? tableHtml(r.aGarder) : '') +
       (r.centrale.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias</summary>' + tableHtml(r.centrale) + '</details>' : '') +
       (r.sansStock.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock) + '</details>' : '');
     body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
       window.VpsExports[b.dataset.export](listingCourant());
     }));
+    majAffiches();
   }
+
+  /* ── 4. Ventes privées : prix & affiches ─────────────────────
+     Promo Perso de la Boîte à Outils (cfg.ETIQUETTE_URL, mode op=vp) dans
+     un cadre. Le site lui envoie le listing, le masque « Vente Privée » et
+     les prix déjà saisis ; il renvoie chaque prix saisi, sauvegardé dans
+     vps_prix (un prix par directeur et par EAN). */
+  const AFF = { frame: null, origin: '', ready: false, sentSig: '', masks: null, prix: null, uid: null, pending: {}, timer: null };
+  const isVp = () => !!(C && C.id === 'vp');
+  // « 1 299,00 » -> 1299
+  const prixNum = v => { const n = parseFloat(String(v || '').replace(/[\s  ]/g, '').replace(',', '.')); return n > 0 ? n : null; };
+  const sansAccent = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function setSave(msg, kind) {
+    const el = $('affichesSave');
+    el.textContent = msg || '';
+    el.className = 'affiches_save text-size-small' + (kind ? ' is-' + kind : '');
+  }
+  const blobUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+
+  // masque « Vente Privée » publié par l'administrateur (masks/manifest.json du bucket shared)
+  async function masqueVp() {
+    if (AFF.masks && AFF.masks.length) return AFF.masks;
+    const sb = V().sb;
+    let arr = null;
+    try {
+      const s = await sb.storage.from('shared').createSignedUrl('masks/manifest.json', 60);
+      if (s && s.data && s.data.signedUrl) {
+        const r = await fetch(s.data.signedUrl + '&t=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) arr = await r.json();
+      }
+    } catch (e) { /* repli sur download() */ }
+    if (!arr) {
+      const { data } = await sb.storage.from('shared').download('masks/manifest.json');
+      if (data) arr = JSON.parse(await data.text());
+    }
+    const list = arr && Array.isArray(arr.masks) ? arr.masks : [];
+    const m = list.find(x => /vente.?priv/.test(sansAccent(x.id)) || /vente.?priv/.test(sansAccent(x.name)));
+    if (!m) return [];
+    const img = async p => {
+      if (!p) return null;
+      const { data, error } = await sb.storage.from('shared').download(p);
+      return error || !data ? null : blobUrl(data);
+    };
+    AFF.masks = [{ id: m.id, name: m.name, calage: m.calage || 'promo', a4: await img(m.a4), a5: await img(m.a5) }];
+    return AFF.masks;
+  }
+
+  // prix déjà saisis par ce directeur : { ean: { price, oldPrice } }
+  async function chargerPrix() {
+    if (AFF.prix) return AFF.prix;
+    const out = {}, uid = V().user.id;
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await V().sb.from('vps_prix').select('ean, prix, ancien_prix')
+        .eq('user_id', uid).order('ean').range(from, from + 999);
+      if (error) throw error;
+      for (const r of data || []) out[r.ean] = { price: r.prix == null ? null : +r.prix, oldPrice: r.ancien_prix == null ? null : +r.ancien_prix };
+      if (!data || data.length < 1000) break;
+    }
+    AFF.prix = out;
+    return out;
+  }
+
+  // prix renvoyés par l'outil : seuls ceux qui ont changé sont enregistrés
+  function recevoirPrix(prices) {
+    if (!AFF.prix) return;
+    for (const ean of Object.keys(prices)) {
+      const v = prices[ean] || {}, o = AFF.prix[ean];
+      const price = v.price == null ? null : +v.price, oldPrice = v.oldPrice == null ? null : +v.oldPrice;
+      if (o && o.price === price && o.oldPrice === oldPrice) continue;
+      AFF.prix[ean] = { price, oldPrice };
+      AFF.pending[ean] = { price, oldPrice };
+    }
+    if (!Object.keys(AFF.pending).length) return;
+    setSave('Enregistrement des prix…');
+    clearTimeout(AFF.timer);
+    AFF.timer = setTimeout(sauverPrix, 700);
+  }
+  async function sauverPrix() {
+    const lot = AFF.pending; AFF.pending = {};
+    const uid = V().user.id, now = new Date().toISOString();
+    const rows = Object.keys(lot).map(ean => ({ user_id: uid, ean, prix: lot[ean].price, ancien_prix: lot[ean].oldPrice, updated_at: now }));
+    if (!rows.length) return;
+    const { error } = await V().sb.from('vps_prix').upsert(rows);
+    if (error) {
+      // on retentera au prochain prix saisi
+      Object.assign(AFF.pending, lot);
+      setSave('⚠ Prix non sauvegardés : ' + error.message, 'bad');
+      return;
+    }
+    setSave('✓ Prix sauvegardés sur votre compte (' + dateHeure(now) + ')', 'ok');
+  }
+
+  async function envoyerListing() {
+    if (!AFF.ready || !S || !S.result || !isVp()) return;
+    const items = S.result.aGarder.map(p => ({ ean: p.ean, name: p.libelle, brand: p.marque, price: prixNum(p.prixRef) }));
+    const sig = items.map(i => i.ean).join(',');
+    if (sig === AFF.sentSig) return;
+    AFF.sentSig = sig;
+    setSave('Chargement du masque Vente Privée et de vos prix…');
+    let masks = [], prices = {}, alerte = '';
+    try { masks = await masqueVp(); } catch (e) { alerte = 'Masque Vente Privée illisible : ' + (e.message || e); }
+    try { prices = await chargerPrix(); } catch (e) { alerte = 'Prix sauvegardés inaccessibles : ' + (e.message || e); }
+    if (!masks.length && !alerte) alerte = 'Masque Vente Privée non publié : impression impossible, prévenez l\'administrateur.';
+    if (sig !== AFF.sentSig || !AFF.frame) return;   // listing changé entre-temps
+    AFF.frame.contentWindow.postMessage({ type: 'gefec:vp-load', masks, items, prices }, AFF.origin);
+    setSave(alerte ? '⚠ ' + alerte : '', alerte ? 'bad' : '');
+  }
+
+  function majAffiches() {
+    const on = isVp() && !!(S && S.result && S.result.aGarder.length);
+    $('affichesCard').classList.toggle('hide', !on);
+    if (!on) return;
+    $('stepAffiches').className = 'card_step is-done';
+    if (!AFF.frame) {
+      AFF.origin = new URL(V().cfg.ETIQUETTE_URL, location.href).origin;
+      const f = document.createElement('iframe');
+      f.className = 'affiches_frame';
+      f.title = 'Prix et affiches Vente Privée';
+      f.allow = 'clipboard-read; clipboard-write';
+      AFF.frame = f;
+      $('affichesWrap').appendChild(f);
+      f.src = V().cfg.ETIQUETTE_URL;
+    }
+    envoyerListing();
+  }
+
+  window.addEventListener('message', e => {
+    if (!AFF.frame || e.source !== AFF.frame.contentWindow || e.origin !== AFF.origin) return;
+    const d = e.data || {};
+    if (d.type === 'gefec:vp-ready') { AFF.ready = true; AFF.sentSig = ''; envoyerListing(); }
+    else if (d.type === 'gefec:vp-prices' && d.prices) recevoirPrix(d.prices);
+  });
 
   /* ── Historique ───────────────────────────────────────────── */
   function signature() {
@@ -510,7 +645,7 @@
         '<div class="histo_actions">' +
           '<button class="button is-small" data-histo="excel" data-id="' + h.id + '" type="button">Excel</button>' +
           '<button class="button is-small" data-histo="pdf" data-id="' + h.id + '" type="button">PDF</button>' +
-          '<button class="button is-small" data-histo="pdfEan" data-id="' + h.id + '" type="button">EAN</button>' +
+          (isVp() ? '' : '<button class="button is-small" data-histo="pdfEan" data-id="' + h.id + '" type="button">EAN</button>') +
           '<button class="button is-small is-danger" data-histo="suppr" data-id="' + h.id + '" type="button" title="Supprimer de l\'historique">✕</button>' +
         '</div>' +
       '</div>').join('') + '</div>';
@@ -584,6 +719,9 @@
     $('outilTitre').textContent = C.nom + ' — listing à intégrer';
     $('outilVisuel').src = C.visuel; $('outilVisuel').alt = C.nom;
     $('dlIntegration').href = V().cfg.INTEGRATION_EAN_URL;
+    $('integrationBox').classList.toggle('hide', C.id === 'vp');
+    if (AFF.uid !== V().user.id) { AFF.uid = V().user.id; AFF.prix = null; AFF.sentSig = ''; }
+    setSave('');
     $('adminPanel').classList.toggle('hide', V().user.role !== 'admin');
     $('adminCampNom').textContent = C.nom.toUpperCase();
     $('adminCheck').innerHTML = '';
