@@ -461,9 +461,11 @@
   /* ── 4. Ventes privées : prix & affiches ─────────────────────
      Promo Perso de la Boîte à Outils (cfg.ETIQUETTE_URL, mode op=vp) dans
      un cadre. Le site lui envoie le listing, le masque « Vente Privée » et
-     les prix déjà saisis ; il renvoie chaque prix saisi, sauvegardé dans
+     les prix déjà saisis. Rien n'est enregistré à chaque saisie : l'outil
+     signale seulement « modifié » ; le bouton « Enregistrer mes prix » lui
+     demande ses prix et enregistre en une fois ceux qui ont changé dans
      vps_prix (un prix par directeur et par EAN). */
-  const AFF = { frame: null, origin: '', ready: false, sentSig: '', masks: null, prix: null, uid: null, pending: {}, timer: null };
+  const AFF = { frame: null, origin: '', ready: false, sentSig: '', masks: null, prix: null, uid: null, dirty: false, attente: null };
   const isVp = () => !!(C && C.id === 'vp');
   // « 1 299,00 » -> 1299
   const prixNum = v => { const n = parseFloat(String(v || '').replace(/[\s  ]/g, '').replace(',', '.')); return n > 0 ? n : null; };
@@ -519,34 +521,46 @@
     return out;
   }
 
-  // prix renvoyés par l'outil : seuls ceux qui ont changé sont enregistrés
-  function recevoirPrix(prices) {
-    if (!AFF.prix) return;
-    for (const ean of Object.keys(prices)) {
-      const v = prices[ean] || {}, o = AFF.prix[ean];
-      const price = v.price == null ? null : +v.price, oldPrice = v.oldPrice == null ? null : +v.oldPrice;
-      if (o && o.price === price && o.oldPrice === oldPrice) continue;
-      AFF.prix[ean] = { price, oldPrice };
-      AFF.pending[ean] = { price, oldPrice };
-    }
-    if (!Object.keys(AFF.pending).length) return;
-    setSave('Enregistrement des prix…');
-    clearTimeout(AFF.timer);
-    AFF.timer = setTimeout(sauverPrix, 700);
+  function setDirty(v) {
+    AFF.dirty = v;
+    $('btnSavePrix').disabled = !AFF.ready;
+    $('btnSavePrix').classList.toggle('is-pulse', v);
+    if (v) setSave('Modifications non enregistrées', 'warn');
   }
-  async function sauverPrix() {
-    const lot = AFF.pending; AFF.pending = {};
-    const uid = V().user.id, now = new Date().toISOString();
-    const rows = Object.keys(lot).map(ean => ({ user_id: uid, ean, prix: lot[ean].price, ancien_prix: lot[ean].oldPrice, updated_at: now }));
-    if (!rows.length) return;
-    const { error } = await V().sb.from('vps_prix').upsert(rows);
-    if (error) {
-      // on retentera au prochain prix saisi
-      Object.assign(AFF.pending, lot);
-      setSave('⚠ Prix non sauvegardés : ' + error.message, 'bad');
-      return;
+
+  // bouton « Enregistrer mes prix » : on demande les prix à l'outil, puis on
+  // enregistre en une seule requête ceux qui ont changé
+  async function enregistrerPrix() {
+    if (!AFF.ready || !AFF.prix || AFF.attente) return;
+    const btn = $('btnSavePrix');
+    btn.disabled = true; btn.textContent = 'Enregistrement…';
+    try {
+      const prices = await new Promise((res, rej) => {
+        const t = setTimeout(() => { AFF.attente = null; rej(new Error('l\'outil ne répond pas')); }, 8000);
+        AFF.attente = p => { clearTimeout(t); AFF.attente = null; res(p); };
+        AFF.frame.contentWindow.postMessage({ type: 'gefec:vp-save-request' }, AFF.origin);
+      });
+      const uid = V().user.id, now = new Date().toISOString(), rows = [], maj = {};
+      for (const ean of Object.keys(prices)) {
+        const v = prices[ean] || {}, o = AFF.prix[ean];
+        const price = v.price == null ? null : +v.price, oldPrice = v.oldPrice == null ? null : +v.oldPrice;
+        if (o && o.price === price && o.oldPrice === oldPrice) continue;
+        rows.push({ user_id: uid, ean, prix: price, ancien_prix: oldPrice, updated_at: now });
+        maj[ean] = { price, oldPrice };
+      }
+      if (rows.length) {
+        const { error } = await V().sb.from('vps_prix').upsert(rows);
+        if (error) throw error;
+        Object.assign(AFF.prix, maj);
+      }
+      setDirty(false);
+      setSave('✓ ' + (rows.length ? rows.length + ' prix enregistré(s)' : 'Aucun changement') + ' — ' + dateHeure(now), 'ok');
+    } catch (e) {
+      setSave('⚠ Prix non enregistrés : ' + (e.message || e) + ' — réessayez.', 'bad');
+    } finally {
+      btn.textContent = '💾 Enregistrer mes prix';
+      btn.disabled = !AFF.ready;
     }
-    setSave('✓ Prix sauvegardés sur votre compte (' + dateHeure(now) + ')', 'ok');
   }
 
   async function envoyerListing() {
@@ -562,6 +576,7 @@
     if (!masks.length && !alerte) alerte = 'Masque Vente Privée non publié : impression impossible, prévenez l\'administrateur.';
     if (sig !== AFF.sentSig || !AFF.frame) return;   // listing changé entre-temps
     AFF.frame.contentWindow.postMessage({ type: 'gefec:vp-load', masks, items, prices }, AFF.origin);
+    AFF.dirty = false;
     setSave(alerte ? '⚠ ' + alerte : '', alerte ? 'bad' : '');
   }
 
@@ -586,9 +601,13 @@
   window.addEventListener('message', e => {
     if (!AFF.frame || e.source !== AFF.frame.contentWindow || e.origin !== AFF.origin) return;
     const d = e.data || {};
-    if (d.type === 'gefec:vp-ready') { AFF.ready = true; AFF.sentSig = ''; envoyerListing(); }
-    else if (d.type === 'gefec:vp-prices' && d.prices) recevoirPrix(d.prices);
+    if (d.type === 'gefec:vp-ready') { AFF.ready = true; AFF.sentSig = ''; $('btnSavePrix').disabled = false; envoyerListing(); }
+    else if (d.type === 'gefec:vp-dirty') setDirty(true);
+    else if (d.type === 'gefec:vp-prices' && d.prices && AFF.attente) AFF.attente(d.prices);
   });
+  $('btnSavePrix').addEventListener('click', enregistrerPrix);
+  // prix saisis mais pas enregistrés : on prévient avant de quitter la page
+  window.addEventListener('beforeunload', e => { if (AFF.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ── Historique ───────────────────────────────────────────── */
   function signature() {

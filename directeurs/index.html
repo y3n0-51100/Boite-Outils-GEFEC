@@ -147,8 +147,11 @@
           <!-- Étape 4 (Ventes privées) : prix et affiches sur le masque Vente Privée -->
           <div class="card_component hide" id="affichesCard">
             <div class="card_head"><div class="card_step" id="stepAffiches">4</div><div class="card_title">Vos prix Vente Privée &amp; vos affiches</div></div>
-            <p class="text-size-small text-color-secondary affiches_intro">Les remises Vente Privée ne s'intègrent pas dans NOSICA : saisissez ici le <b>prix Vente Privée</b> de chaque produit du listing, puis imprimez vos affiches en <b>A4 et/ou A5</b>, uniquement sur le masque <b>Vente Privée</b>. Vos prix sont sauvegardés sur votre compte.</p>
-            <div class="affiches_save text-size-small" id="affichesSave"></div>
+            <p class="text-size-small text-color-secondary affiches_intro">Les remises Vente Privée ne s'intègrent pas dans NOSICA : saisissez ici le <b>prix Vente Privée</b> de chaque produit du listing, puis imprimez vos affiches en <b>A4 et/ou A5</b>, uniquement sur le masque <b>Vente Privée</b>. Cliquez sur <b>Enregistrer mes prix</b> quand vous avez terminé : ils sont gardés sur votre compte.</p>
+            <div class="affiches_bar">
+              <button class="button is-primary" id="btnSavePrix" type="button" disabled>💾 Enregistrer mes prix</button>
+              <div class="affiches_save text-size-small" id="affichesSave"></div>
+            </div>
             <div class="affiches_frame-wrap" id="affichesWrap"></div>
           </div>
 

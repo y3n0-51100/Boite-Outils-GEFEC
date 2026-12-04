@@ -138,8 +138,12 @@ function serveur() {
   const prixInput = 'table.prod tbody tr:first-child td:nth-child(5) input';
   await fr.fill(prixInput, '99.90');
   await fr.press(prixInput, 'Tab');
+  await p.waitForFunction(() => /non enregistrées/.test(document.getElementById('affichesSave').textContent), null, { timeout: 5000 });
+  await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => !(window.__mock.db.tables.vps_prix || []).length), 'étape 4 : rien n\'est enregistré à chaque saisie (modifications signalées)');
+  await p.click('#btnSavePrix');
   await p.waitForFunction(() => (window.__mock.db.tables.vps_prix || []).some(r => r.prix === 99.9), null, { timeout: 5000 });
-  ok(true, 'étape 4 : prix Vente Privée sauvegardé sur le compte (vps_prix)');
+  ok(/prix enregistré/.test(await p.textContent('#affichesSave')), 'étape 4 : bouton « Enregistrer mes prix » → prix sauvegardé sur le compte (vps_prix)');
   await capture(p, '2b-affiches-vp');
 
   // rechargement : regroupements restaurés depuis la sauvegarde
