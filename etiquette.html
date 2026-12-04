@@ -209,7 +209,8 @@ table.prod input.cell.badv{border-color:var(--g-bad);background:var(--g-bad-soft
 .validity{font-size:11.5px;font-weight:700;color:var(--g-text-2);white-space:nowrap}
 .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
 .tag.eco-ok,.tag.ok{background:var(--g-ok-soft);color:var(--g-ok)}
-.tag.eco-no,.tag.bad{background:var(--g-bad-soft);color:var(--g-bad)}
+.tag.bad{background:var(--g-bad-soft);color:var(--g-bad)}
+.tag.eco-no{background:var(--g-surface-3,rgba(127,127,127,.15));color:var(--g-text-2,#8a93a6)}
 .tag.multi,.tag.warn{background:var(--g-warn-soft);color:var(--g-warn);cursor:help}
 .coef{font-family:var(--g-mono);font-size:12px;font-weight:700;white-space:nowrap}
 .tag.aff{background:var(--g-info-soft);color:var(--g-info);cursor:help}
@@ -1740,7 +1741,7 @@ function renderReport() {
   // éco-participation : obligatoire sur l'affiche des produits électriques ;
   // un produit absent de la base NOSICA ou sans montant est signalé ici
   const noEco = state.ecoMap.size ? state.plans[state.plan].promoProducts.filter(p => !state.ecoMap.has(p.key)) : [];
-  const ecoIssue = noEco.length ? [{ level: 'warn', text: `${noEco.length} produit(s) sans éco-participation dans la base NOSICA : l'affiche ne portera pas la mention « dont … d'éco-participation » (à saisir dans le tableau si le produit en a une). Ex. : ${[...new Set(noEco.map(p => p.name || p.ean))].slice(0, 6).join(', ')}.` }] : [];
+  const ecoIssue = noEco.length ? [{ level: 'info', text: `${noEco.length} produit(s) sans éco-participation dans la base NOSICA : l'affiche ne portera pas la mention « dont … d'éco-participation » (à saisir dans le tableau si le produit en a une). Ex. : ${[...new Set(noEco.map(p => p.name || p.ean))].slice(0, 6).join(', ')}.` }] : [];
   document.getElementById('reportIssues').innerHTML = ecoIssue.concat(r.issues).map(i => `<div class="issue ${i.level}">${esc(i.text)}</div>`).join('')
     || '<div class="issue info">Aucune anomalie : toutes les lignes ont un prix cohérent, une référence et des dates.</div>';
   const cols = (r.columns || []).filter(c => c.field);
@@ -2198,7 +2199,7 @@ function updProd(id, key, val) {
   }
   renderTable();
   renderPlanStatus();
-  if (VP_MODE && (key === 'price' || key === 'oldPrice')) vpSendPrices();
+  if (VP_MODE && (key === 'price' || key === 'oldPrice')) vpMarkDirty();
 }
 /* liste des produits au format tableur (séparateur « ; », Excel français) */
 function exportCsv() {
@@ -3304,8 +3305,7 @@ window.gefecBuildAuto = async function (opts) {
   if (noDates) alerts.push({ type: 'offres_sans_dates', n: noDates });
   if (blocked.length) alerts.push({ type: 'offres_a_verifier', n: blocked.length, items: blocked.slice(0, 20) });
   if (missed.length) alerts.push({ type: 'offres_non_envoyees', n: missed.length, items: missed });
-  const noEcoSent = groups.flatMap(g => g.list).filter(p => p.eco == null);
-  if (noEcoSent.length) alerts.push({ type: 'eco_absente', n: noEcoSent.length, items: noEcoSent.slice(0, 20).map(p => ({ ean: p.ean, name: p.name })) });
+  // une affiche sans éco-participation n'est pas une alerte : elle part telle quelle
 
   const empty = { files: [], items: [], pages: 0, products: 0, operations: [], alerts, refs: state.storeKeys.size };
   if (!groups.length) return empty;
@@ -3654,11 +3654,21 @@ function applySimpleMode() {
    Messages reçus de la page parente :
      { type:'gefec:vp-load', masks:[{id,name,calage,a4,a5}],
        items:[{ean,name,brand,price}], prices:{ean:{price,oldPrice}} }
+     { type:'gefec:vp-save-request' }            → bouton « Enregistrer » du site
    Messages envoyés :
      { type:'gefec:vp-ready' }                    → outil prêt à recevoir
-     { type:'gefec:vp-prices', prices:{...} }     → prix saisis (sauvegarde) */
+     { type:'gefec:vp-dirty' }                    → prix modifiés depuis le dernier enregistrement
+     { type:'gefec:vp-prices', prices:{...} }     → réponse à save-request : prix à enregistrer
+   Rien n'est enregistré à chaque saisie : le site enregistre sur demande. */
 let vpParentOrigin = null;
 let vpMaskId = null;
+let vpDirty = false;
+// un seul message par série de modifications (pas un par saisie)
+function vpMarkDirty() {
+  if (vpDirty || !vpParentOrigin) return;
+  vpDirty = true;
+  vpPost({ type: 'gefec:vp-dirty' });
+}
 function vpPost(msg) {
   if (!VP_MODE || window.parent === window) return;
   try { window.parent.postMessage(msg, vpParentOrigin || '*'); } catch (e) {}
@@ -3708,6 +3718,7 @@ async function vpLoad(d) {
       p.check = PLAN.checkLevel(p.flags);
     }
   }
+  vpDirty = false;
   renderTable(); renderPlanStatus(); renderPreview();
   const st = document.getElementById('vpStatus');
   if (st) st.innerHTML = `✅ <b>${added}</b> produit(s) du listing Vente Privée chargé(s)` +
@@ -3718,6 +3729,7 @@ async function vpLoad(d) {
 window.addEventListener('message', e => {
   if (!VP_MODE || e.source !== window.parent) return;
   const d = e.data;
+  if (d && d.type === 'gefec:vp-save-request') { vpDirty = false; vpSendPrices(); return; }
   if (!d || d.type !== 'gefec:vp-load') return;
   vpParentOrigin = e.origin && e.origin !== 'null' ? e.origin : '*';
   vpLoad(d).catch(err => toast('❌ Chargement du listing impossible : ' + (err.message || err)));
@@ -3778,12 +3790,9 @@ window.addEventListener('message', e => {
     }
     setBaseStatus(`✅ ${state.ecoMap.size} éco-participation(s) — base en ligne`);
     const fresh = window.BASE_CHECKED && (Date.now() - new Date(window.BASE_CHECKED).getTime()) < 48 * 36e5;
-    const photo = window.BASE_PHOTO ? new Date(window.BASE_PHOTO + 'T00:00:00') : null;
-    const ecoOld = photo && !isNaN(photo) && (Date.now() - photo.getTime()) / 864e5 > 45;
-    setChip('chipBase', fresh && !ecoOld ? 'ok' : 'warn', `Base NOSICA · ${state.baseInfo.size.toLocaleString('fr-FR')} réf.`,
-      !fresh ? 'Base article non vérifiée depuis plus de 48 h'
-        : ecoOld ? `Éco-participations datées du ${photo.toLocaleDateString('fr-FR')} : la base Excel n'est plus rafraîchie par le site source`
-        : 'Base article à jour');
+    // l'ancienneté des éco-participations n'est plus une alerte (jamais bloquante)
+    setChip('chipBase', fresh ? 'ok' : 'warn', `Base NOSICA · ${state.baseInfo.size.toLocaleString('fr-FR')} réf.`,
+      !fresh ? 'Base article non vérifiée depuis plus de 48 h' : 'Base article à jour');
   } else {
     try {
       const baseEco = await kvGet('baseEco');
