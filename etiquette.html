@@ -158,6 +158,9 @@ section.panel.active{display:block}
 }
 .toolbar input[type=search]::placeholder,.manualadd-row input[type=search]::placeholder{color:var(--g-text-3)}
 .toolbar input[type=search]:focus,.manualadd-row input[type=search]:focus{border-color:var(--but-red)}
+/* filtres du listing Vente Privée (marque / famille) : même allure que la recherche */
+#vpFilters select{padding:8px 12px;border:1.5px solid var(--g-border);border-radius:10px;font:inherit;font-size:13.5px;background:var(--g-surface);color:var(--g-text);outline:none;cursor:pointer}
+#vpFilters select:focus{border-color:var(--but-red)}
 .counter{font-size:12.5px;font-weight:700;color:var(--g-text-2);white-space:nowrap}
 .counter b{color:var(--but-red)}
 .filters{display:flex;gap:5px;flex-wrap:wrap}
@@ -209,7 +212,8 @@ table.prod input.cell.badv{border-color:var(--g-bad);background:var(--g-bad-soft
 .validity{font-size:11.5px;font-weight:700;color:var(--g-text-2);white-space:nowrap}
 .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
 .tag.eco-ok,.tag.ok{background:var(--g-ok-soft);color:var(--g-ok)}
-.tag.eco-no,.tag.bad{background:var(--g-bad-soft);color:var(--g-bad)}
+.tag.bad{background:var(--g-bad-soft);color:var(--g-bad)}
+.tag.eco-no{background:var(--g-surface-3,rgba(127,127,127,.15));color:var(--g-text-2,#8a93a6)}
 .tag.multi,.tag.warn{background:var(--g-warn-soft);color:var(--g-warn);cursor:help}
 .coef{font-family:var(--g-mono);font-size:12px;font-weight:700;white-space:nowrap}
 .tag.aff{background:var(--g-info-soft);color:var(--g-info);cursor:help}
@@ -675,7 +679,7 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
         <button class="btn ghost small" onclick="delChecked()">🗑 Supprimer les cochés</button>
         <button class="btn ghost small" onclick="delAll()">🗑 Tout supprimer</button>
       </span>
-      <button class="btn yellow small" onclick="toggleManualAdd()">＋ Ajouter un produit</button>
+      <button class="btn yellow small" id="btnManualAdd" onclick="toggleManualAdd()">＋ Ajouter un produit</button>
     </div>
     <div id="manualAdd" class="manualadd" style="display:none">
       <div class="manualadd-row">
@@ -853,6 +857,11 @@ let nextId = 1;
      propre carte sur l'accueil de la Boîte à Outils.
    Chacun ignore les onglets de l'autre : les deux espaces sont dissociés. */
 const PERSO_ONLY = /(?:^|[?&])plan=perso(?:&|$)/.test(location.search);
+/* Mode VENTE PRIVÉE (etiquette.html?plan=perso&op=vp) : Promo Perso ouvert
+   dans le site directeurs (vp-soldes-but), qui lui envoie par postMessage le
+   listing VP et le masque « Vente Privée ». Seuls ces produits et ce masque
+   sont proposés ; les prix saisis remontent au site pour être sauvegardés. */
+const VP_MODE = PERSO_ONLY && /(?:^|[?&])op=vp(?:&|$)/.test(location.search);
 
 /* Mode magasin (etiquette.html?mode=simple), servi par la coque aux comptes
    « magasin ». Tout ce qui n'est pas « je choisis mon affiche et j'imprime »
@@ -1263,7 +1272,7 @@ function renderPlanStatus() {
   if (tabPerso) tabPerso.classList.toggle('has-data', !!plPerso.products.length);
   const pl = state.plans[state.plan];
   const t2 = document.getElementById('step2Title');
-  if (t2) t2.textContent = `🛒 ${pl.icon} ${pl.label} — produits de votre magasin en offre`;
+  if (t2) t2.textContent = VP_MODE ? '🛍️ Vente Privée — saisissez le prix de chaque produit' : `🛒 ${pl.icon} ${pl.label} — produits de votre magasin en offre`;
 }
 /* Étape 1 : bloc « fichiers plan promo » (TV/PEM) contre bloc « recherche /
    import de codes EAN » (Promo Perso) — un seul est visible selon l'onglet. */
@@ -1280,6 +1289,11 @@ function renderStep1ForPlan() {
     : isStar ? '📂 Chargez le fichier Produits Star'
     : '📂 Chargez vos fichiers';
   if (isPerso) renderSistoSelectionStatus();
+  if (VP_MODE) {
+    document.getElementById('step1Title').textContent = '🛍️ Votre listing Vente Privée';
+    document.getElementById('step1Hint').innerHTML = "Les produits sont ceux de <b>votre listing Vente Privée</b> (produits en stock hors médias). Saisissez le <b>prix Vente Privée</b> de chacun à l'étape suivante : l'ancien prix (barré) est repris de la base article. Les affiches s'impriment uniquement sur le masque <b>Vente Privée</b>, en A4 et/ou A5.";
+    return;
+  }
   document.getElementById('step1Hint').innerHTML = isPerso
     ? "Recherchez un produit, importez une liste de codes EAN (PDF ou Excel) ou récupérez les EAN filtrés dans <b>SISTO Checker</b>. Il ne reste qu'à saisir le <b>prix promo</b> de chacun à l'étape suivante."
     : isStar
@@ -1730,7 +1744,7 @@ function renderReport() {
   // éco-participation : obligatoire sur l'affiche des produits électriques ;
   // un produit absent de la base NOSICA ou sans montant est signalé ici
   const noEco = state.ecoMap.size ? state.plans[state.plan].promoProducts.filter(p => !state.ecoMap.has(p.key)) : [];
-  const ecoIssue = noEco.length ? [{ level: 'warn', text: `${noEco.length} produit(s) sans éco-participation dans la base NOSICA : l'affiche ne portera pas la mention « dont … d'éco-participation » (à saisir dans le tableau si le produit en a une). Ex. : ${[...new Set(noEco.map(p => p.name || p.ean))].slice(0, 6).join(', ')}.` }] : [];
+  const ecoIssue = noEco.length ? [{ level: 'info', text: `${noEco.length} produit(s) sans éco-participation dans la base NOSICA : l'affiche ne portera pas la mention « dont … d'éco-participation » (à saisir dans le tableau si le produit en a une). Ex. : ${[...new Set(noEco.map(p => p.name || p.ean))].slice(0, 6).join(', ')}.` }] : [];
   document.getElementById('reportIssues').innerHTML = ecoIssue.concat(r.issues).map(i => `<div class="issue ${i.level}">${esc(i.text)}</div>`).join('')
     || '<div class="issue info">Aucune anomalie : toutes les lignes ont un prix cohérent, une référence et des dates.</div>';
   const cols = (r.columns || []).filter(c => c.field);
@@ -2064,6 +2078,7 @@ function visibleProducts() {
     if (state.filter === 'aff' && !afficheFor(p)) return false;
     if (state.filter === 'off' && p.selected) return false;
     if (q && !PLAN.stripAccents([p.ean, p.name, p.brand, p.cat].join(' ')).toLowerCase().includes(q)) return false;
+    if (VP_MODE && !vpMatch(p)) return false;
     return true;
   });
 }
@@ -2118,10 +2133,10 @@ function renderTable() {
   if (!list.length) { wrap.innerHTML = `<div class="empty"><div class="ic">🔍</div>Aucun produit ne correspond à ce filtre.</div>`; return; }
   const periodsByEan = {};
   for (const p of all) if (p.ean && p.from && p.to) (periodsByEan[p.ean] = periodsByEan[p.ean] || new Set()).add(p.from + '|' + p.to);
-  // Promo Perso : contrôle PADE / coefficient de vente
-  const isPerso = state.plan === 'perso';
+  // Promo Perso : contrôle PADE / coefficient de vente (sans objet en Vente Privée : pas de SISTO)
+  const isPerso = state.plan === 'perso' && !VP_MODE;
   let html = `<table class="prod"><thead><tr>
-    <th></th><th>Code (EAN)</th><th>Libellé produit</th><th>Marque</th>
+    <th></th><th>Code (EAN)</th><th>Libellé produit</th>${VP_MODE ? '<th>Famille</th>' : ''}<th>Marque</th>
     ${isPerso ? '<th>PADE €</th>' : ''}
     <th>Prix €</th>${isPerso ? '<th title="Prix promo / PADE">Coef. promo</th>' : ''}<th>Ancien prix €</th>${isPerso ? '<th title="Ancien prix / PADE">Coef. actuel</th>' : ''}<th>Éco-part €</th><th>Validité</th><th>État</th><th></th>
   </tr></thead><tbody>`;
@@ -2144,6 +2159,7 @@ function renderTable() {
       <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="updProd(${p.id},'selected',this.checked)" aria-label="Imprimer"></td>
       <td><input class="cell" style="width:128px;font-family:var(--g-mono);font-size:12px" value="${esc(p.ean)}" onchange="updProd(${p.id},'ean',this.value)"></td>
       <td><input class="cell" value="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
+      ${VP_MODE ? `<td><span class="validity" style="white-space:nowrap">${esc(p.famille || '')}</span></td>` : ''}
       <td><input class="cell" style="width:100px" value="${esc(p.brand)}" onchange="updProd(${p.id},'brand',this.value)"></td>
       ${isPerso ? `<td style="white-space:nowrap">${p.pade > 0 ? `<span class="coef">${money(p.pade)}</span>` : '<span class="tag bad" title="PADE non disponible dans le SISTO">✕ absent</span>'}</td>` : ''}
       <td><input class="cell num ${priceBad || coefLow ? 'badv' : priceWarn ? 'warnv' : ''}" value="${p.price != null ? p.price.toFixed(2) : ''}" placeholder="à saisir" title="${esc(checkTitle(p))}" onchange="updProd(${p.id},'price',this.value)"></td>
@@ -2188,6 +2204,7 @@ function updProd(id, key, val) {
   }
   renderTable();
   renderPlanStatus();
+  if (VP_MODE && (key === 'price' || key === 'oldPrice')) vpMarkDirty();
 }
 /* liste des produits au format tableur (séparateur « ; », Excel français) */
 function exportCsv() {
@@ -2672,6 +2689,7 @@ function renderPreview() {
 }
 
 async function doPrint() {
+  if (VP_MODE && !vpMaskId) { toast('⚠️ Masque Vente Privée introuvable : impression bloquée, prévenez l\'administrateur.', 7000); return; }
   const sheets = buildSheets();
   if (!sheets.length) { toast('⚠️ Aucun produit sélectionné'); return; }
   const affs = sheets.filter(s => s && s.affs).flatMap(s => s.affs);
@@ -2696,6 +2714,7 @@ async function doPrint() {
 /* Le même jeu d'affiches en un fichier PDF (affiches de la centrale
    conservées en vectoriel, à l'identique du fichier d'origine) */
 async function downloadPdf() {
+  if (VP_MODE && !vpMaskId) { toast('⚠️ Masque Vente Privée introuvable : impression bloquée, prévenez l\'administrateur.', 7000); return; }
   const sheets = buildSheets();
   if (!sheets.length) { toast('⚠️ Aucun produit sélectionné'); return; }
   const btn = document.getElementById('btnPdf'), bar = document.getElementById('pdfProgress');
@@ -3291,8 +3310,7 @@ window.gefecBuildAuto = async function (opts) {
   if (noDates) alerts.push({ type: 'offres_sans_dates', n: noDates });
   if (blocked.length) alerts.push({ type: 'offres_a_verifier', n: blocked.length, items: blocked.slice(0, 20) });
   if (missed.length) alerts.push({ type: 'offres_non_envoyees', n: missed.length, items: missed });
-  const noEcoSent = groups.flatMap(g => g.list).filter(p => p.eco == null);
-  if (noEcoSent.length) alerts.push({ type: 'eco_absente', n: noEcoSent.length, items: noEcoSent.slice(0, 20).map(p => ({ ean: p.ean, name: p.name })) });
+  // une affiche sans éco-participation n'est pas une alerte : elle part telle quelle
 
   const empty = { files: [], items: [], pages: 0, products: 0, operations: [], alerts, refs: state.storeKeys.size };
   if (!groups.length) return empty;
@@ -3636,6 +3654,163 @@ function applySimpleMode() {
 })();
 
 /* ============================================================
+   MODE VENTE PRIVÉE — piloté par le site directeurs (postMessage)
+   ============================================================
+   Messages reçus de la page parente :
+     { type:'gefec:vp-load', masks:[{id,name,calage,a4,a5}],
+       items:[{ean,name,brand,price}], prices:{ean:{price,oldPrice}} }
+     { type:'gefec:vp-save-request' }            → bouton « Enregistrer » du site
+   Messages envoyés :
+     { type:'gefec:vp-ready' }                    → outil prêt à recevoir
+     { type:'gefec:vp-dirty' }                    → prix modifiés depuis le dernier enregistrement
+     { type:'gefec:vp-prices', prices:{...} }     → réponse à save-request : prix à enregistrer
+   Rien n'est enregistré à chaque saisie : le site enregistre sur demande. */
+let vpParentOrigin = null;
+let vpMaskId = null;
+let vpDirty = false;
+/* Filtres du listing Vente Privée : libellé (texte), marque et famille (listes) */
+const vpFilter = { lib: '', marque: '', famille: '' };
+function vpMatch(p) {
+  if (vpFilter.lib && !PLAN.stripAccents(p.name || '').toLowerCase().includes(vpFilter.lib)) return false;
+  if (vpFilter.marque && (p.brand || '') !== vpFilter.marque) return false;
+  if (vpFilter.famille && (p.famille || '') !== vpFilter.famille) return false;
+  return true;
+}
+function vpFillFilters() {
+  const fill = (id, key, label) => {
+    const sel = document.getElementById(id); if (!sel) return;
+    const vals = [...new Set(state.products.map(p => p[key] || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const cur = vals.includes(sel.value) ? sel.value : '';
+    sel.innerHTML = `<option value="">${label} (toutes)</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    sel.value = cur;
+    vpFilter[id === 'vpMarque' ? 'marque' : 'famille'] = cur;
+  };
+  fill('vpMarque', 'brand', 'Marque');
+  fill('vpFamille', 'famille', 'Famille');
+}
+function vpSetFilter() {
+  vpFilter.lib = PLAN.stripAccents(document.getElementById('vpLib').value || '').toLowerCase().trim();
+  vpFilter.marque = document.getElementById('vpMarque').value;
+  vpFilter.famille = document.getElementById('vpFamille').value;
+  renderTable();
+}
+function vpResetFilter() {
+  document.getElementById('vpLib').value = '';
+  document.getElementById('vpMarque').value = '';
+  document.getElementById('vpFamille').value = '';
+  vpSetFilter();
+}
+// un seul message par série de modifications (pas un par saisie)
+function vpMarkDirty() {
+  if (vpDirty || !vpParentOrigin) return;
+  vpDirty = true;
+  vpPost({ type: 'gefec:vp-dirty' });
+}
+function vpPost(msg) {
+  if (!VP_MODE || window.parent === window) return;
+  try { window.parent.postMessage(msg, vpParentOrigin || '*'); } catch (e) {}
+}
+function vpSendPrices() {
+  if (!vpParentOrigin) return;
+  const prices = {};
+  for (const p of state.products) {
+    const k = normCode(p.ean);
+    if (p.price != null || p.oldPrice != null) prices[k] = { price: p.price, oldPrice: p.oldPrice };
+  }
+  vpPost({ type: 'gefec:vp-prices', prices });
+}
+// masque Vente Privée : seul choix d'affiche (A4 et/ou A5)
+function vpLockMask() {
+  ['chBonplan', 'chPromo'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
+  document.querySelectorAll('#tplChoices .choice[data-custom]').forEach(b => {
+    b.style.display = b.dataset.tpl === vpMaskId ? '' : 'none';
+  });
+  if (vpMaskId && state.tpl !== vpMaskId) setTpl(vpMaskId);
+}
+async function vpLoad(d) {
+  await baseReadyP;
+  // 1. masque Vente Privée
+  const masks = Array.isArray(d.masks) ? d.masks.filter(m => m && m.id && m.a4) : [];
+  if (masks.length) {
+    vpMaskId = masks[0].id;
+    window.applyCustomMasks(masks);
+  }
+  vpLockMask();
+  // 2. listing VP : il remplace entièrement la sélection
+  state.products = [];
+  const items = (Array.isArray(d.items) ? d.items : []).map(it => ({
+    ean: String(it.ean || ''), name: it.name || '', brand: it.brand || '',
+    price: it.price > 0 ? +it.price : null,
+  }));
+  const { added, notFound } = addPersoProducts(items);
+  const famByEan = new Map((d.items || []).map(it => [normCode(String(it.ean || '')), it.famille || '']));
+  for (const p of state.products) p.famille = famByEan.get(normCode(p.ean)) || '';
+  vpFillFilters();
+  // 3. prix déjà saisis par le directeur (sauvegardés sur son compte)
+  const saved = d.prices || {};
+  for (const p of state.products) {
+    const s = saved[normCode(p.ean)];
+    if (!s) continue;
+    if (s.oldPrice != null) p.oldPrice = +s.oldPrice;
+    if (s.price != null) {
+      p.price = +s.price;
+      p.flags = (p.flags || []).filter(f => !/^prix_/.test(f));
+      p.check = PLAN.checkLevel(p.flags);
+    }
+  }
+  vpDirty = false;
+  renderTable(); renderPlanStatus(); renderPreview();
+  const st = document.getElementById('vpStatus');
+  if (st) st.innerHTML = `✅ <b>${added}</b> produit(s) du listing Vente Privée chargé(s)` +
+    (notFound ? ` — ${notFound} sans libellé ni prix (non repris)` : '') +
+    (masks.length ? ` · masque <b>${esc(masks[0].name)}</b>` : ' · <b>⚠ masque Vente Privée introuvable</b> : prévenez l\'administrateur');
+  if (added) goStep(2);
+}
+window.addEventListener('message', e => {
+  if (!VP_MODE || e.source !== window.parent) return;
+  const d = e.data;
+  if (d && d.type === 'gefec:vp-save-request') { vpDirty = false; vpSendPrices(); return; }
+  if (!d || d.type !== 'gefec:vp-load') return;
+  vpParentOrigin = e.origin && e.origin !== 'null' ? e.origin : '*';
+  vpLoad(d).catch(err => toast('❌ Chargement du listing impossible : ' + (err.message || err)));
+});
+(function applyVpMode() {
+  if (!VP_MODE) return;
+  document.getElementById('appTitle').textContent = 'VENTE PRIVÉE';
+  document.getElementById('appSub').textContent =
+    'Votre listing Vente Privée → saisie des prix → affiches sur le masque Vente Privée';
+  document.title = 'Vente Privée — affiches prix';
+  const nav1 = document.getElementById('navStep1');
+  if (nav1) nav1.innerHTML = '<span class="n">1</span> Listing';
+  // la sélection = le listing VP, rien d'autre : pas d'import, pas de SISTO, pas de recherche
+  const pb = document.getElementById('personaBlock');
+  if (pb) {
+    // les blocs restent dans le document (le moteur y écrit) mais sont masqués
+    pb.querySelectorAll(':scope > .drops, :scope > .manualadd').forEach(x => { x.style.display = 'none'; });
+    const st = document.createElement('div');
+    st.className = 'status'; st.id = 'vpStatus'; st.style.fontSize = '14px';
+    st.textContent = '⏳ Réception du listing Vente Privée…';
+    pb.appendChild(st);
+  }
+  const nav4 = document.getElementById('navStep4');
+  if (nav4) nav4.style.display = 'none';
+  // filtres libellé / marque / famille, sous la recherche du tableau
+  const tb = document.getElementById('tableSearch');
+  if (tb && tb.parentNode) {
+    const bar = document.createElement('div');
+    bar.className = 'toolbar'; bar.id = 'vpFilters'; bar.style.marginTop = '0';
+    bar.innerHTML = '<input type="search" id="vpLib" autocomplete="off" placeholder="Libellé…" oninput="vpSetFilter()" style="max-width:220px">'
+      + '<select id="vpMarque" onchange="vpSetFilter()" style="max-width:220px"><option value="">Marque (toutes)</option></select>'
+      + '<select id="vpFamille" onchange="vpSetFilter()" style="max-width:260px"><option value="">Famille (toutes)</option></select>'
+      + '<button class="btn ghost small" onclick="vpResetFilter()">✕ Effacer les filtres</button>';
+    tb.parentNode.parentNode.insertBefore(bar, tb.parentNode.nextSibling);
+  }
+  // le listing VP est la seule source de produits
+  const add = document.getElementById('btnManualAdd');
+  if (add) add.style.display = 'none';
+})();
+
+/* ============================================================
    INITIALISATION — recharge les données mémorisées
    ============================================================ */
 (async function init() {
@@ -3666,12 +3841,9 @@ function applySimpleMode() {
     }
     setBaseStatus(`✅ ${state.ecoMap.size} éco-participation(s) — base en ligne`);
     const fresh = window.BASE_CHECKED && (Date.now() - new Date(window.BASE_CHECKED).getTime()) < 48 * 36e5;
-    const photo = window.BASE_PHOTO ? new Date(window.BASE_PHOTO + 'T00:00:00') : null;
-    const ecoOld = photo && !isNaN(photo) && (Date.now() - photo.getTime()) / 864e5 > 45;
-    setChip('chipBase', fresh && !ecoOld ? 'ok' : 'warn', `Base NOSICA · ${state.baseInfo.size.toLocaleString('fr-FR')} réf.`,
-      !fresh ? 'Base article non vérifiée depuis plus de 48 h'
-        : ecoOld ? `Éco-participations datées du ${photo.toLocaleDateString('fr-FR')} : la base Excel n'est plus rafraîchie par le site source`
-        : 'Base article à jour');
+    // l'ancienneté des éco-participations n'est plus une alerte (jamais bloquante)
+    setChip('chipBase', fresh ? 'ok' : 'warn', `Base NOSICA · ${state.baseInfo.size.toLocaleString('fr-FR')} réf.`,
+      !fresh ? 'Base article non vérifiée depuis plus de 48 h' : 'Base article à jour');
   } else {
     try {
       const baseEco = await kvGet('baseEco');
@@ -3692,6 +3864,7 @@ function applySimpleMode() {
   // mode magasin : l'écran d'impression est la page d'accueil de l'outil
   if (SIMPLE) renderPreview();
   exportReady();   // le moteur est prêt : l'export PDF peut démarrer
+  if (VP_MODE) vpPost({ type: 'gefec:vp-ready' });   // le site directeurs peut envoyer le listing
 })();
 </script>
 </body>
