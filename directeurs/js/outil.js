@@ -428,6 +428,9 @@
     if (!r) { card.classList.add('hide'); body.innerHTML = ''; return; }
     card.classList.remove('hide');
     const st = r.stats, dis = st.aGarder ? '' : ' disabled';
+    // deux PDF des EAN sans doublon : Verrou complet, Vieux stock hors Verrou
+    const lc = { lignes: r.aGarder }, nV = window.VpsExports.eansDe(lc, 'verrou').length, nA = window.VpsExports.eansDe(lc, 'vieux').length;
+    const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN ' + nom + ' (' + fmt(n) + ')</button>';
     const seul = !(S.slots.verrou && S.slots.vieux);
     body.innerHTML =
       (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
@@ -436,7 +439,7 @@
         '<div class="result_actions">' +
           '<button class="button is-primary" data-export="excel" type="button"' + dis + '>' + ICON_DL + 'Excel</button>' +
           '<button class="button is-primary" data-export="pdf" type="button"' + dis + '>' + ICON_DL + 'Listing PDF</button>' +
-          '<button class="button" data-export="pdfEan" type="button"' + dis + '>' + ICON_DL + 'PDF des EAN</button>' +
+          btnEan('verrou', 'Verrou', nV) + btnEan('vieux', 'Vieux stock', nA) +
         '</div>' +
       '</div>' +
       '<div class="result_chips">' +
@@ -445,13 +448,13 @@
         '<span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
         '<span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
       '</div>' +
-      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec le PDF des EAN — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
+      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements n\'est que dans le fichier <b>Verrou</b> : aucun EAN en double.</span>' +
         '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
       (st.aGarder ? tableHtml(r.aGarder) : '') +
       (r.centrale.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias</summary>' + tableHtml(r.centrale) + '</details>' : '') +
       (r.sansStock.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock) + '</details>' : '');
     body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
-      window.VpsExports[b.dataset.export](listingCourant());
+      window.VpsExports[b.dataset.export](listingCourant(), b.dataset.part);
     }));
   }
 
@@ -510,13 +513,14 @@
         '<div class="histo_actions">' +
           '<button class="button is-small" data-histo="excel" data-id="' + h.id + '" type="button">Excel</button>' +
           '<button class="button is-small" data-histo="pdf" data-id="' + h.id + '" type="button">PDF</button>' +
-          '<button class="button is-small" data-histo="pdfEan" data-id="' + h.id + '" type="button">EAN</button>' +
+          '<button class="button is-small" data-histo="pdfEan" data-part="verrou" data-id="' + h.id + '" type="button">EAN Verrou</button>' +
+          '<button class="button is-small" data-histo="pdfEan" data-part="vieux" data-id="' + h.id + '" type="button">EAN Vieux stock</button>' +
           '<button class="button is-small is-danger" data-histo="suppr" data-id="' + h.id + '" type="button" title="Supprimer de l\'historique">✕</button>' +
         '</div>' +
       '</div>').join('') + '</div>';
   }
 
-  async function actionHisto(action, id) {
+  async function actionHisto(action, id, part) {
     const sb = V().sb;
     if (action === 'suppr') {
       if (!confirm('Supprimer ce listing de l\'historique ?')) return;
@@ -530,7 +534,7 @@
     window.VpsExports[action]({
       campagne: data.campagne, campNom: V().CAMPAGNES[data.campagne].nom, magasin: data.magasin, date: data.created_at,
       lignes: data.lignes || [], stats: data.stats || {}, medias: data.medias || [], regroupements: data.regroupements || [],
-    });
+    }, part);
   }
 
   /* ── Branchements (une seule fois) ────────────────────────── */
@@ -566,7 +570,7 @@
     });
     $('histoBody').addEventListener('click', e => {
       const b = e.target.closest('[data-histo]');
-      if (b) actionHisto(b.dataset.histo, b.dataset.id);
+      if (b) actionHisto(b.dataset.histo, b.dataset.id, b.dataset.part);
     });
     $('adminChoisir').addEventListener('click', () => $('adminInput').click());
     $('adminInput').addEventListener('change', e => {

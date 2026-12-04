@@ -111,8 +111,16 @@ function serveur() {
   ok(rows.length === 4 && rows[1][0] === F.EAN.C && typeof rows[1][0] === 'string', 'Excel : 3 lignes, EAN en texte (' + dl.suggestedFilename() + ')');
   const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdf"]')]);
   ok(/\.pdf$/.test(dlPdf.suggestedFilename()) && fs.statSync(await dlPdf.path()).size > 1000, 'listing PDF téléchargé (' + dlPdf.suggestedFilename() + ')');
-  const [dlEan] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"]')]);
-  ok(/^ean-ventes-privees-142-/.test(dlEan.suggestedFilename()), 'PDF des EAN téléchargé');
+  // deux PDF des EAN : Verrou (C, D) et Vieux stock hors Verrou (E) — aucun doublon
+  const eansPdf = async part => {
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"][data-part="' + part + '"]')]);
+    const txt = fs.readFileSync(await d.path(), 'latin1');
+    return { nom: d.suggestedFilename(), eans: Object.values(F.EAN).filter(e => txt.includes(e)) };
+  };
+  const eV = await eansPdf('verrou'), eA = await eansPdf('vieux');
+  ok(/^ean-verrou-ventes-privees-142-/.test(eV.nom) && /^ean-vieux-stock-ventes-privees-142-/.test(eA.nom), 'deux PDF des EAN : ' + eV.nom + ' / ' + eA.nom);
+  ok(JSON.stringify(eV.eans) === JSON.stringify([F.EAN.C, F.EAN.D]), 'EAN Verrou : C (aussi dans Vieux stock) et D — ' + eV.eans.join(','));
+  ok(JSON.stringify(eA.eans) === JSON.stringify([F.EAN.E]), 'EAN Vieux stock : E seul, sans le doublon C — ' + eA.eans.join(','));
 
   // rechargement : regroupements restaurés depuis la sauvegarde
   await p.reload();
