@@ -1892,7 +1892,7 @@ function addPersoProducts(items) {
       // PADE transmis par SISTO Checker (null = absent du SISTO)
       pade: alt.pade > 0 ? +alt.pade : null,
       eco: state.ecoMap.has(code) ? state.ecoMap.get(code) : null,
-      from: null, to: null, selected: true,
+      from: null, to: null, selected: false,   // décoché par défaut : coché dès qu'un prix est saisi
     });
     already.add(code);
     added++;
@@ -2030,10 +2030,10 @@ function doMatch() {
       oldPrice: p.oldPrice != null && !NO_CROSSED_PLANS.includes(state.plan) ? p.oldPrice : null,
       eco: state.ecoMap.has(p.key) ? state.ecoMap.get(p.key) : null,
       from: p.from, to: p.to,
-      // diagnostic de lecture : un prix illisible ou douteux n'est PAS coché
       flags: (p.flags || []).slice(), check: p.check || 'ok',
       altPrice: p.altPrice != null ? p.altPrice : null, basePrice: p.basePrice != null ? p.basePrice : null,
-      selected: p.check !== 'bloquant',
+      // listing décoché par défaut : on coche à la main, ou en saisissant un prix
+      selected: false,
     }));
   state.products = logicalSort(state.products);
 }
@@ -2192,7 +2192,8 @@ function updProd(id, key, val) {
       p.flags = (p.flags || []).filter(f => !/^prix_/.test(f));
       if (key === 'price' && p.price == null) p.flags.push('prix_absent');
       p.check = PLAN.checkLevel(p.flags);
-      if (key === 'price' && p.price != null && p.check !== 'bloquant') p.selected = true;
+      // un prix renseigné coche la ligne tout seul
+      if (key === 'price' && p.price != null) p.selected = true;
     }
     // Promo Perso : alerte vente à perte (l'étiquette reste imprimable)
     if (key === 'price' && state.plan === 'perso') {
@@ -2362,7 +2363,7 @@ function addFromBase(code) {
     name, brand: '',
     price: null, oldPrice: v.price > 0 && !NO_CROSSED_PLANS.includes(state.plan) ? v.price : null,
     eco: state.ecoMap.has(k) ? state.ecoMap.get(k) : null,
-    from: null, to: null, selected: true,
+    from: null, to: null, selected: false,   // décoché par défaut : coché dès qu'un prix est saisi
   });
   renderTable(); renderPlanStatus(); searchManual(); searchPersona();
   toast('✅ Produit ajouté : ' + (name || padCode(code)) + (v.price != null ? ' — renseignez le prix promo (ancien prix repris : ' + v.price.toFixed(2) + ' €)' : ''), 5000);
@@ -2374,7 +2375,7 @@ function addBlank() {
     id: nextId++, ean, name: 'Nouveau produit', brand: '',
     price: null, oldPrice: null,
     eco: ean && state.ecoMap.has(normCode(ean)) ? state.ecoMap.get(normCode(ean)) : null,
-    from: null, to: null, selected: true,
+    from: null, to: null, selected: false,   // décoché par défaut : coché dès qu'un prix est saisi
   });
   renderTable(); closeManualAdd();
   toast('➕ Ligne vierge ajoutée — complétez-la dans le tableau');
@@ -3102,6 +3103,7 @@ window.gefecBuildCampagne = async function (opts) {
     withPlan(t, doMatch);
     skipped += pl.products.filter(p => p.check === 'bloquant').length;
     pl.products = pl.products.filter(p => p.check !== 'bloquant');
+    pl.products.forEach(p => { p.selected = true; });   // envoi automatique : pas de listing à cocher
     if (pl.products.length) matched.push({ id: t, label: pl.label, n: pl.products.length });
   }
   if (!promoTotal) throw new Error('aucun plan promo publié à croiser');
@@ -3764,6 +3766,9 @@ async function vpLoad(d) {
     if (s.oldPrice != null) p.oldPrice = +s.oldPrice;
     if (s.price != null) {
       p.price = +s.price;
+      // prix saisi par le directeur (différent du prix réf. du listing) : ligne cochée
+      const ref = (infoByEan.get(normCode(p.ean)) || {}).price;
+      if (!(ref > 0 && Math.abs(+ref - p.price) < 0.005)) p.selected = true;
       p.flags = (p.flags || []).filter(f => !/^prix_/.test(f));
       p.check = PLAN.checkLevel(p.flags);
     }
