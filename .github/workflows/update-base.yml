@@ -104,15 +104,34 @@ jobs:
             echo "::warning::depliant.json indisponible (HTTP $code) — base construite sans le dépliant."
           fi
 
+      - name: Téléchargement de la page du site source (grille simulateur)
+        # Sert uniquement à compter les lignes du simulateur affichées dans la
+        # barre de l'outil, comme sur le site source. Facultatif.
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          BASE_USER: ${{ secrets.BASE_USER }}
+          BASE_PASS: ${{ secrets.BASE_PASS }}
+          BASE_JSON_URL: ${{ secrets.BASE_JSON_URL }}
+        run: |
+          JSON_URL="${BASE_JSON_URL:-${BASE_URL%/*}/products.json}"
+          WEB_URL="${JSON_URL%/data/*}/webapp-ilv.html"
+          code=$(curl -sSL --retry 3 --retry-delay 10 --retry-all-errors -w '%{http_code}' \
+            --user "$BASE_USER:$BASE_PASS" "$WEB_URL" -o webapp-ilv.html || true)
+          if [ "$code" != "200" ]; then
+            rm -f webapp-ilv.html
+            echo "::warning::page du site source indisponible (HTTP $code) — lignes simulateur non comptées."
+          fi
+
       - name: Installation de SheetJS
         run: npm install xlsx@0.18.5 --no-save
 
       - name: Conversion en base-eco.js
         run: |
-          # arguments positionnels : products.json puis depliant.json (vide = absent)
+          # arguments positionnels : products.json, depliant.json, webapp-ilv.html (vide = absent)
           node scripts/build-base.js base.xlsx base-eco.js base-checked.js \
             "$( [ -f products.json ] && echo products.json )" \
-            "$( [ -f depliant.json ] && echo depliant.json )"
+            "$( [ -f depliant.json ] && echo depliant.json )" \
+            "$( [ -f webapp-ilv.html ] && echo webapp-ilv.html )"
 
       - name: Commit & push si la base a changé
         run: |

@@ -2602,7 +2602,14 @@ function updateBaseStatus(){
     const etat=pb.length
       ?`<span class="sr-warn" title="${pb.join(' · ')} — prévenir l'administrateur">⚠ ${pb.join(' · ')}</span>`
       :`<span title="Base Excel et produits JSON à jour">✅ OK</span>`;
-    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${eco.toLocaleString('fr-FR')} portent une éco-participation">${n.toLocaleString('fr-FR')} références</span><span class="sr-sep">·</span>${etat}</div>`;
+    // mêmes chiffres que la barre du site source : lignes de chaque fichier
+    const c=window.BASE_COUNTS||{};
+    const nb=v=>Number(v).toLocaleString('fr-FR');
+    const chiffres=c.products!=null
+      ?[`${nb(c.products)} produits chargés`, c.simulateur!=null?`${nb(c.simulateur)} lignes simulateur`:'', c.depliant!=null?`${nb(c.depliant)} produits dépliant`:'']
+        .filter(Boolean).join('<span class="sr-sep">·</span>')
+      :`${n.toLocaleString('fr-FR')} références`;
+    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${n.toLocaleString('fr-FR')} codes EAN différents recherchables · ${eco.toLocaleString('fr-FR')} portent une éco-participation">${chiffres}</span><span class="sr-sep">·</span>${etat}</div>`;
   }catch(e){
     slot.innerHTML=`<div class="sr-chip"><span class="sr-dot never"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span>non chargée — contacter Rémi SCHAFFHAUSER</span></div>`;
   }
