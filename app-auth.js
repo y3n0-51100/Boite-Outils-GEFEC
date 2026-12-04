@@ -1942,8 +1942,11 @@
     const pb = [];
     if (!xlsx) pb.push('base Excel non lue');
     if (!json) pb.push('produits (JSON) non lus');
+    // dépliant : false = téléchargé mais illisible / indisponible (null = ancienne base sans cette source)
+    const depliant = !!(ok && ok.depliant);
+    if (ok && ok.depliant === false) pb.push('dépliant (JSON) non lu');
     if (!fresh) pb.push('mise à jour automatique en panne');
-    return { ok: !pb.length, xlsx, json, pb };
+    return { ok: !pb.length, xlsx, json, depliant, pb };
   }
   window.gefecBaseHealth = baseHealth;
   function showBaseCurrent(remote) {
@@ -1953,7 +1956,7 @@
     const box = el('baseCurrent');
     box.className = 'gmsg ' + (h.ok ? 'ok' : 'err');
     box.textContent = b
-      ? `${h.ok ? '✅ OK' : '⚠️ ' + h.pb.join(' · ')} — ${n.toLocaleString('fr-FR')} références · base Excel ${h.xlsx ? '✅' : '❌'} · produits JSON ${h.json ? '✅' : '❌'}`
+      ? `${h.ok ? '✅ OK' : '⚠️ ' + h.pb.join(' · ')} — ${n.toLocaleString('fr-FR')} références · base Excel ${h.xlsx ? '✅' : '❌'} · produits JSON ${h.json ? '✅' : '❌'} · dépliant JSON ${h.depliant ? '✅' : '❌'}`
       : 'Base non chargée.';
   }
   async function refreshBaseStatus() {

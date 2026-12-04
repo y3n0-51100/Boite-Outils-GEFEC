@@ -81,11 +81,38 @@ jobs:
             echo "::warning::products.json indisponible (HTTP $code) — libellés et prix de la base Excel conservés."
           fi
 
+      - name: Téléchargement du dépliant en cours (depliant.json)
+        # Produits du dépliant (dont des EAN absents de products.json), même
+        # site et mêmes identifiants. Facultatif : en cas d'échec, la base est
+        # construite sans le dépliant et l'accueil affiche un avertissement.
+        env:
+          BASE_URL: ${{ secrets.BASE_URL }}
+          BASE_USER: ${{ secrets.BASE_USER }}
+          BASE_PASS: ${{ secrets.BASE_PASS }}
+          BASE_JSON_URL: ${{ secrets.BASE_JSON_URL }}
+          BASE_DEPLIANT_URL: ${{ secrets.BASE_DEPLIANT_URL }}
+        run: |
+          JSON_URL="${BASE_JSON_URL:-${BASE_URL%/*}/products.json}"
+          DEP_URL="${BASE_DEPLIANT_URL:-${JSON_URL%/*}/depliant.json}"
+          code=$(curl -sSL --retry 3 --retry-delay 10 --retry-all-errors -w '%{http_code}' \
+            --user "$BASE_USER:$BASE_PASS" "$DEP_URL" -o depliant.new.json || true)
+          if [ "$code" = "200" ] && [ "$(head -c 1 depliant.new.json)" = "[" ]; then
+            mv depliant.new.json depliant.json
+            echo "depliant.json téléchargé : $(stat -c%s depliant.json) octets"
+          else
+            rm -f depliant.new.json
+            echo "::warning::depliant.json indisponible (HTTP $code) — base construite sans le dépliant."
+          fi
+
       - name: Installation de SheetJS
         run: npm install xlsx@0.18.5 --no-save
 
       - name: Conversion en base-eco.js
-        run: node scripts/build-base.js base.xlsx base-eco.js base-checked.js $( [ -f products.json ] && echo products.json )
+        run: |
+          # arguments positionnels : products.json puis depliant.json (vide = absent)
+          node scripts/build-base.js base.xlsx base-eco.js base-checked.js \
+            "$( [ -f products.json ] && echo products.json )" \
+            "$( [ -f depliant.json ] && echo depliant.json )"
 
       - name: Commit & push si la base a changé
         run: |
