@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"></script>
+<script src="col-resize.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
@@ -2158,7 +2159,7 @@ function renderTable() {
     html += `<tr class="${p.selected ? 'sel' : ''} chk-${chk}">
       <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="updProd(${p.id},'selected',this.checked)" aria-label="Imprimer"></td>
       <td><input class="cell" style="width:128px;font-family:var(--g-mono);font-size:12px" value="${esc(p.ean)}" onchange="updProd(${p.id},'ean',this.value)"></td>
-      <td><input class="cell" value="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
+      <td><input class="cell" value="${esc(p.name)}" title="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
       ${VP_MODE ? `<td><span class="validity" style="white-space:nowrap">${esc(p.famille || '')}</span></td>` : ''}
       <td><input class="cell" style="width:100px" value="${esc(p.brand)}" onchange="updProd(${p.id},'brand',this.value)"></td>
       ${isPerso ? `<td style="white-space:nowrap">${p.pade > 0 ? `<span class="coef">${money(p.pade)}</span>` : '<span class="tag bad" title="PADE non disponible dans le SISTO">✕ absent</span>'}</td>` : ''}
