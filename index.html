@@ -2433,7 +2433,7 @@ function renderResult() {
       '<div><div class="solde_count">' + fmt(st.aGarder) + '</div><div class="solde_count-label">produits en stock à intégrer</div></div>' +
       '<div class="solde_actions">' +
         '<button class="button is-primary" id="btnPdf" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'Listing PDF</button>' +
-        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'PDF des EAN</button>' +
+        '<button class="button is-primary" id="btnTxt" type="button"' + (st.aGarder ? '' : ' disabled') + '>' + ICON_DL + 'PDF des EAN Nosica</button>' +
       '</div>' +
     '</div>' +
     '<div class="solde_chips">' +
@@ -2442,7 +2442,7 @@ function renderResult() {
       '<span class="solde_chip"><b>' + fmt(st.centrale) + '</b> déjà dans le fichier de la centrale</span>' +
       '<span class="solde_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
     '</div>' +
-    '<div class="solde_next solde_next-row"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec votre fichier — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
+    '<div class="solde_next solde_next-row"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec votre PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica.</span>' +
       '<a class="button is-small" href="' + esc($('dlIntegration').href) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Télécharger l\'outil Intégration EAN</a></div>' +
     (st.aGarder ? tableHtml(r.aGarder, true) : '') +
     (r.centrale.length ? '<details class="solde_details"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans le fichier de la centrale</summary>' + tableHtml(r.centrale, true) + '</details>' : '') +
@@ -2453,7 +2453,7 @@ function renderResult() {
   if (t) t.addEventListener('click', downloadEanPdf);
 }
 
-/* ── PDF des EAN : un EAN-13 par ligne, rien d'autre (texte lu par Intégration EAN) ── */
+/* ── PDF des EAN Nosica : un EAN-13 par ligne, rien d'autre (texte lu par Intégration EAN) ── */
 function downloadEanPdf() {
   const r = S.result; if (!r) return;
   const { jsPDF } = window.jspdf;
@@ -2462,7 +2462,7 @@ function downloadEanPdf() {
   const magasin = (Object.keys(SLOTS).map(k => S.slots[k]).find(g => g && g.meta.magasin) || { meta: {} }).meta.magasin || '';
   const titre = () => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40);
-    doc.text(pdfTxt('EAN SOLDES - ' + magasin + ' - ' + r.aGarder.length + ' EAN - ' + new Date().toLocaleDateString('fr-FR')), M, M);
+    doc.text(pdfTxt('EAN NOSICA - SOLDES - ' + magasin + ' - ' + r.aGarder.length + ' EAN - ' + new Date().toLocaleDateString('fr-FR')), M, M);
     doc.setFont('courier', 'normal'); doc.setFontSize(11);
     return M + 8;
   };
@@ -2473,7 +2473,7 @@ function downloadEanPdf() {
     y += LH;
   }
   const code = (magasin.match(/^\s*(\d+)/) || [])[1];
-  doc.save('ean-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
+  doc.save('ean-nosica-soldes' + (code ? '-' + code : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf');
 }
 
 /* ── Listing PDF (texte sélectionnable, lu par Intégration EAN) ── */
