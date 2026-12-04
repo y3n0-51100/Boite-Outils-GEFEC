@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+/* Test du site directeurs (Ventes privées & Soldes) dans Chromium, sans réseau :
+   Supabase est remplacé par tests/directeurs-mock-supabase.js.
+   Parcours : création de compte → médias publiés affichés → dépôt des deux
+   regroupements → listing (doublon Verrou/Vieux fusionné, média et sans-stock
+   exclus) → exports Excel/PDF → rechargement (sauvegarde restaurée, pas de
+   doublon d'historique) → admin : publication des médias.
+   `node tests/directeurs.js` (Playwright requis). */
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const XLSX = require('../vendor/xlsx.full.min.js');
+const F = require('./fixtures-soldes.js');
+
+const ROOT = path.join(__dirname, '..');
+const MOCK = fs.readFileSync(path.join(__dirname, 'directeurs-mock-supabase.js'), 'utf8');
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+
+let pass = 0, fail = 0;
+// VPS_CAPTURES=/dossier : captures d'écran des étapes (contrôle visuel)
+const CAP = process.env.VPS_CAPTURES;
+const capture = async (p, nom) => { if (CAP) await p.screenshot({ path: path.join(CAP, nom + '.png'), fullPage: true }); };
+function ok(c, label) { if (c) { pass++; console.log('  ✓ ' + label); } else { fail++; console.log('  ✗ ' + label); } }
+
+function serveur() {
+  return new Promise(res => {
+    const s = http.createServer((req, rep) => {
+      const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0].split('#')[0]));
+      if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { rep.writeHead(404); rep.end(); return; }
+      rep.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+      fs.createReadStream(p).pipe(rep);
+    });
+    s.listen(0, '127.0.0.1', () => res(s));
+  });
+}
+
+(async () => {
+  // l'engine du site doit être la copie exacte de celui de la Boîte à Outils
+  ok(fs.readFileSync(path.join(ROOT, 'solde-engine.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'directeurs/js/solde-engine.js'), 'utf8'),
+    'directeurs/js/solde-engine.js identique à solde-engine.js');
+
+  const j = await F.jeu();
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'vps-'));
+  const fichier = (n, b) => { const p = path.join(tmp, n); fs.writeFileSync(p, b); return p; };
+  const fVerrou = fichier('verrou.pdf', j.verrou), fVieux = fichier('vieux.pdf', j.vieux), fSoldes = fichier('media-soldes.pdf', j.mediaSoldes);
+  const seed = {
+    users: [{ id: 'admin-1', email: 'admin@gefec.local', password: 'adminpass' }],
+    tables: {
+      profiles: [{ user_id: 'admin-1', username: 'admin', role: 'admin', display_name: 'Administrateur' }],
+      shared_docs: [{ id: 'medias-vp', file_path: 'medias-vp/', file_name: '1 fichier(s)', updated_at: '2026-12-03T17:12:00.000Z' },
+                    { id: 'medias-soldes', file_path: '', file_name: '', updated_at: null }],
+    },
+    files: { 'shared::medias-vp/00_media-vp.pdf': { b64: j.mediaVp.toString('base64'), type: 'application/pdf' } },
+    session: null,
+  };
+
+  const srv = await serveur();
+  const base = 'http://127.0.0.1:' + srv.address().port + '/directeurs/index.html';
+  const browser = await chromium.launch();
+
+  async function page(campagnes) {
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    await ctx.addInitScript('window.__MOCK_SEED = () => (' + JSON.stringify(seed) + ');');
+    await ctx.route('**/directeurs/vendor/supabase.js', r => r.fulfill({ contentType: 'application/javascript', body: MOCK }));
+    if (campagnes) {
+      await ctx.route('**/directeurs/js/config.js', async r => {
+        const src = fs.readFileSync(path.join(ROOT, 'directeurs/js/config.js'), 'utf8').replace(/CAMPAGNES:\s*\[[^\]]*\]/, 'CAMPAGNES: ' + JSON.stringify(campagnes));
+        r.fulfill({ contentType: 'application/javascript', body: src });
+      });
+    }
+    const p = await ctx.newPage();
+    const erreurs = [];
+    p.on('pageerror', e => erreurs.push(e.message));
+    p.on('dialog', d => d.accept());
+    await p.goto(base);
+    return { p, ctx, erreurs };
+  }
+
+  /* ── 1. Directeur, site Ventes privées ───────────────────── */
+  console.log('\nDirecteur — Ventes privées');
+  const { p, ctx, erreurs } = await page(['vp']);
+  await p.waitForSelector('#ecranAuth:not(.hide)');
+  await capture(p, '1-connexion-vp');
+  await p.click('[data-auth-tab="signup"]');
+  await p.fill('#signupId', 'BUT Reims');
+  await p.fill('#signupPass', 'motdepasse1');
+  await p.fill('#signupPass2', 'motdepasse1');
+  await p.click('#signupBtn');
+  await p.waitForSelector('#ecranOutil:not(.hide)');
+  ok(await p.getAttribute('body', 'data-campagne') === 'vp', 'thème Ventes privées appliqué');
+  await p.waitForSelector('.medias_notice.is-ok', { timeout: 20000 });
+  const medias = await p.textContent('#mediasBody');
+  ok(/déjà publiés par l'administrateur/.test(medias) && /S51\/26 - DECO - VP/.test(medias) && /99941028/.test(medias), 'médias publiés annoncés (titre + n° de média)');
+
+  await p.setInputFiles('#rgInput', [fVerrou, fVieux]);
+  await p.waitForSelector('.result_count', { timeout: 20000 });
+  await p.waitForFunction(() => document.querySelectorAll('.slot_saved').length === 2 && !/Sauvegarde…/.test(document.querySelector('.slot_grid').textContent));
+  ok(await p.textContent('.result_count') === '3', 'listing : 3 produits en stock hors médias');
+  ok(/présents dans Verrou ET Vieux stock/.test(await p.textContent('.result_chips')), 'doublon Verrou / Vieux stock signalé et compté une fois');
+  const eans = await p.$$eval('#resultBody > .table_wrap .is-ean', t => t.map(x => x.textContent));
+  ok(JSON.stringify(eans) === JSON.stringify([F.EAN.C, F.EAN.D, F.EAN.E]), 'EAN attendus (C, D, E) : ' + eans.join(','));
+  await p.waitForSelector('.histo_item');
+  ok(await p.$$eval('.histo_item', x => x.length) === 1, 'listing gardé dans l\'historique');
+  await capture(p, '2-outil-vp');
+
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="excel"]')]);
+  const wb = XLSX.read(fs.readFileSync(await dl.path()));
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets['A intégrer'], { header: 1 });
+  ok(rows.length === 4 && rows[1][0] === F.EAN.C && typeof rows[1][0] === 'string', 'Excel : 3 lignes, EAN en texte (' + dl.suggestedFilename() + ')');
+  const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdf"]')]);
+  ok(/\.pdf$/.test(dlPdf.suggestedFilename()) && fs.statSync(await dlPdf.path()).size > 1000, 'listing PDF téléchargé (' + dlPdf.suggestedFilename() + ')');
+  const [dlEan] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"]')]);
+  ok(/^ean-ventes-privees-142-/.test(dlEan.suggestedFilename()), 'PDF des EAN téléchargé');
+
+  // rechargement : regroupements restaurés depuis la sauvegarde
+  await p.reload();
+  await p.waitForSelector('.result_count', { timeout: 20000 });
+  await p.waitForSelector('.histo_item');
+  ok(await p.$$eval('.slot_component.is-filled', x => x.length) === 2, 'après rechargement : les deux regroupements sont restaurés');
+  ok(await p.textContent('.result_count') === '3', 'après rechargement : même listing');
+  await p.waitForTimeout(400);
+  ok(await p.$$eval('.histo_item', x => x.length) === 1, 'pas de doublon dans l\'historique');
+  const [dlH] = await Promise.all([p.waitForEvent('download'), p.click('[data-histo="excel"]')]);
+  const rowsH = XLSX.utils.sheet_to_json(XLSX.read(fs.readFileSync(await dlH.path())).Sheets['A intégrer'], { header: 1 });
+  ok(rowsH.length === 4, 'historique : Excel re-téléchargé à l\'identique');
+
+  // retrait du Verrou : seul le Vieux stock reste (C, E)
+  await p.click('[data-remove="verrou"]');
+  await p.waitForFunction(() => document.querySelector('.result_count') && document.querySelector('.result_count').textContent === '2');
+  ok(true, 'retrait du Verrou : 2 produits restants');
+  ok(await p.evaluate(() => !window.__mock.db.tables.vps_regroupements.some(r => r.slot === 'verrou')), 'retrait : sauvegarde du Verrou effacée');
+  ok(!erreurs.length, 'aucune erreur JavaScript' + (erreurs.length ? ' : ' + erreurs.join(' | ') : ''));
+  await ctx.close();
+
+  /* ── 2. Site complet : choix VP / Soldes, puis admin ─────── */
+  console.log('\nSite complet — choix de l\'opération, administrateur');
+  const s2 = await page(['vp', 'soldes']);
+  await s2.p.waitForSelector('#ecranAuth:not(.hide)');
+  ok(await s2.p.$$eval('.auth_visual', x => x.length) === 2, 'connexion : les deux visuels');
+  await s2.p.fill('#loginId', 'admin');
+  await s2.p.fill('#loginPass', 'adminpass');
+  await s2.p.click('#loginBtn');
+  await s2.p.waitForSelector('#ecranChoix:not(.hide)');
+  await s2.p.waitForFunction(() => /publiés/.test(document.getElementById('statut-vp').textContent) && /pas encore/.test(document.getElementById('statut-soldes').textContent));
+  ok(true, 'choix : statut des médias VP (publiés) et Soldes (pas encore) affiché');
+  await capture(s2.p, '3-choix');
+  await s2.p.click('[data-choix="soldes"]');
+  await s2.p.waitForSelector('.medias_notice.is-wait', { timeout: 20000 });
+  ok(await s2.p.getAttribute('body', 'data-campagne') === 'soldes', 'thème Soldes appliqué');
+  ok(await s2.p.isVisible('#adminPanel'), 'admin : panneau de publication visible');
+  await s2.p.setInputFiles('#adminInput', [fSoldes]);
+  await s2.p.waitForSelector('.medias_notice.is-ok', { timeout: 20000 });
+  await capture(s2.p, '4-outil-soldes-admin');
+  ok(/S02\/27 - SOLDES - MEUBLE/.test(await s2.p.textContent('#mediasBody')), 'admin : médias Soldes publiés et relus');
+  ok(await s2.p.evaluate(() => window.__mock.db.tables.shared_docs.find(d => d.id === 'medias-soldes').file_path === 'medias-soldes/'), 'admin : rangement identique à la Boîte à Outils (medias-soldes/)');
+  await s2.p.click('#btnRetourChoix');
+  await s2.p.waitForSelector('#ecranChoix:not(.hide)');
+  ok(true, 'retour au choix de l\'opération');
+  ok(!s2.erreurs.length, 'aucune erreur JavaScript' + (s2.erreurs.length ? ' : ' + s2.erreurs.join(' | ') : ''));
+
+  await s2.ctx.close();
+
+  await browser.close();
+  srv.close();
+  console.log('\n' + pass + ' réussi(s), ' + fail + ' échec(s)');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

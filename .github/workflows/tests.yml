@@ -34,3 +34,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Outil complet dans le navigateur
         run: node tests/browser.js
+      - name: Site directeurs (Ventes privées & Soldes)
+        run: node tests/directeurs.js

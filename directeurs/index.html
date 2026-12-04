@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUT — Ventes privées & Soldes · Directeurs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css">
+<script src="vendor/supabase.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/solde-engine.js"></script>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- Barre de navigation -->
+  <nav class="nav_component">
+    <div class="nav_container">
+      <div class="nav_brand">
+        <img class="nav_brand-logo" src="favicon.svg" alt="">
+        <div>
+          <div id="navTitre">Espace directeurs</div>
+          <div class="nav_brand-sub" id="navSous"></div>
+        </div>
+      </div>
+      <div class="nav_user hide" id="navUser">
+        <button class="button is-small hide" id="btnRetourChoix" type="button">← Changer d'opération</button>
+        <span class="nav_user-name" id="navNom"></span>
+        <span class="nav_user-role" id="navRole"></span>
+        <button class="button is-small" id="btnDeconnexion" type="button">Déconnexion</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+
+    <!-- ═══ 1. Connexion / création de compte ═══ -->
+    <section class="section_auth hide" id="ecranAuth">
+      <div class="padding-global padding-section-medium">
+        <div class="container-small">
+          <div class="auth_card">
+            <div class="auth_visuals" id="authVisuels"></div>
+            <h1 class="auth_title" id="authTitre">Espace directeurs</h1>
+            <p class="text-color-secondary text-size-small" id="authSousTitre"></p>
+
+            <div class="auth_tabs" role="tablist">
+              <button class="auth_tab is-active" data-auth-tab="login" type="button" role="tab">Se connecter</button>
+              <button class="auth_tab" data-auth-tab="signup" type="button" role="tab">Créer un compte</button>
+            </div>
+
+            <form id="formLogin" autocomplete="on">
+              <div class="form_error hide" id="loginErr"></div>
+              <label class="form_field"><span class="form_label">Identifiant</span>
+                <input class="form_input" id="loginId" autocomplete="username" required placeholder="ex : BUT Reims"></label>
+              <label class="form_field"><span class="form_label">Mot de passe</span>
+                <input class="form_input" id="loginPass" type="password" autocomplete="current-password" required></label>
+              <button class="button is-primary is-full" id="loginBtn" type="submit">Se connecter</button>
+            </form>
+
+            <form id="formSignup" class="hide" autocomplete="off">
+              <div class="form_error hide" id="signupErr"></div>
+              <label class="form_field"><span class="form_label">Identifiant</span>
+                <input class="form_input" id="signupId" required placeholder="ex : BUT Reims">
+                <span class="form_hint">Le nom de votre magasin de préférence. Il servira à vous connecter.</span></label>
+              <label class="form_field"><span class="form_label">Mot de passe</span>
+                <input class="form_input" id="signupPass" type="password" autocomplete="new-password" required minlength="8">
+                <span class="form_hint">8 caractères minimum.</span></label>
+              <label class="form_field"><span class="form_label">Confirmer le mot de passe</span>
+                <input class="form_input" id="signupPass2" type="password" autocomplete="new-password" required minlength="8"></label>
+              <button class="button is-primary is-full" id="signupBtn" type="submit">Créer mon compte</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 2. Choix de l'opération ═══ -->
+    <section class="section_choix hide" id="ecranChoix">
+      <div class="padding-global padding-section-medium">
+        <div class="container-medium">
+          <h1 class="choix_title">Quelle opération préparez-vous ?</h1>
+          <p class="text-color-secondary">Les médias de la centrale sont publiés par l'administrateur : vous ne déposez que vos deux regroupements.</p>
+          <div class="choix_grid" id="choixGrille"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 3. Outil ═══ -->
+    <section class="section_outil hide" id="ecranOutil">
+      <div class="padding-global padding-section-small">
+        <div class="container-medium">
+
+          <div class="outil_banner"><img class="outil_banner-img" id="outilVisuel" alt=""></div>
+
+          <header class="outil_header">
+            <div>
+              <h1 class="outil_title" id="outilTitre"></h1>
+              <p class="outil_subtitle">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans les médias de la centrale. Un produit présent dans les deux regroupements n'est compté qu'une fois.</p>
+            </div>
+            <div class="outil_header-actions">
+              <a class="button" id="dlIntegration" download="IntegrationEAN.exe" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Outil Intégration EAN
+              </a>
+              <div class="outil_tool-note">Application Windows</div>
+            </div>
+          </header>
+
+          <!-- Étape 1 : médias publiés par l'administrateur -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step" id="stepMedias">1</div><div class="card_title" id="mediasTitre">Médias de la centrale</div></div>
+            <div id="mediasBody"></div>
+            <div class="admin_panel hide" id="adminPanel">
+              <div class="admin_title">Administrateur — publier les médias <span id="adminCampNom"></span></div>
+              <div class="text-size-small text-color-secondary">ZIP ou PDF « Liste des prix de vente magasin pour un dépliant ». Les fichiers sont contrôlés avant publication, puis servis à tous les directeurs (et à la Boîte à Outils).</div>
+              <input type="file" id="adminInput" class="hide" multiple accept=".pdf,.zip">
+              <div class="admin_actions">
+                <button class="button is-small is-primary" id="adminChoisir" type="button">Choisir les fichiers…</button>
+                <button class="button is-small is-danger" id="adminRetirer" type="button">Retirer les médias publiés</button>
+              </div>
+              <div class="admin_check" id="adminCheck"></div>
+            </div>
+          </div>
+
+          <!-- Étape 2 : regroupements -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step" id="stepRg">2</div><div class="card_title">Vos deux regroupements</div></div>
+            <div class="slot_grid">
+              <div class="slot_component" data-slot="verrou" tabindex="0" role="button" aria-label="Déposer le regroupement Verrou"></div>
+              <div class="slot_component" data-slot="vieux" tabindex="0" role="button" aria-label="Déposer le regroupement Vieux stock"></div>
+            </div>
+            <input type="file" id="rgInput" class="hide" multiple accept=".pdf,.zip">
+            <div class="slot_tip">Vous pouvez glisser les deux PDF d'un coup : chacun se range tout seul à sa place. Ils sont sauvegardés sur votre compte.</div>
+            <div id="rgAlertes"></div>
+          </div>
+
+          <!-- Étape 3 : résultat -->
+          <div class="card_component hide" id="resultCard">
+            <div class="card_head"><div class="card_step is-done">3</div><div class="card_title">Votre listing</div></div>
+            <div id="resultBody"></div>
+          </div>
+
+          <!-- Historique -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step">⟲</div><div class="card_title">Historique de vos listings</div></div>
+            <div id="histoBody"></div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- chargement initial -->
+    <section id="ecranChargement">
+      <div class="padding-global padding-section-medium"><div class="container-small"><div class="busy_component"><div class="busy_spinner"></div>Chargement…</div></div></div>
+    </section>
+  </main>
+
+  <footer class="footer_component">BUT · Espace directeurs — Ventes privées & Soldes</footer>
+</div>
+
+<div class="toast_component hide" id="toast"></div>
+
+<script src="js/exports.js"></script>
+<script src="js/outil.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

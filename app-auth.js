@@ -8,7 +8,7 @@
   'use strict';
 
   const cfg = window.GEFEC_CONFIG || {};
-  const ROLE_LABEL = { admin: 'Administrateur', director: 'Directeur régional', store: 'Magasin' };
+  const ROLE_LABEL = { admin: 'Administrateur', director: 'Directeur régional', store: 'Magasin', vps_director: 'Directeur VP / Soldes' };
   let sb = null;
   let CURRENT = null; // { userId, role, storeId, name }
 
@@ -651,6 +651,12 @@
       el('agErr').classList.add('show');
       await sb.auth.signOut(); showGate(); return;
     }
+    // compte du site directeurs « Ventes privées & Soldes » : aucun accès ici
+    if (prof.role === 'vps_director') {
+      el('agErr').textContent = "Ce compte sert uniquement au site Ventes privées & Soldes (vp-soldes-but.pages.dev).";
+      el('agErr').classList.add('show');
+      await sb.auth.signOut(); showGate(); return;
+    }
     CURRENT = { userId: user.id, role: prof.role, storeId: prof.store_id, name: prof.display_name || user.email };
     window.GEFEC_ROLE = prof.role;   // lu par les outils (réglages réservés à l'administrateur)
 
@@ -930,7 +936,7 @@
     // (la pastille « Valorisation » ne concernait que le magasin, qui ne voit
     //  plus le ruban : son état lui est rappelé par le portail de dépôt)
 
-    const labels = { 'plan-promo-tv': 'Plan promo TV', 'plan-promo-pem': 'Plan promo PEM', 'plan-promo-star': 'Produits Star', 'affiches-cetelem': 'CETELEM', 'medias-soldes': 'Soldes' };
+    const labels = { 'plan-promo-tv': 'Plan promo TV', 'plan-promo-pem': 'Plan promo PEM', 'plan-promo-star': 'Produits Star', 'affiches-cetelem': 'CETELEM', 'medias-soldes': 'Soldes', 'medias-vp': 'Ventes privées' };
     for (const id of Object.keys(SHARED)) {
       if (!labels[id]) continue; // document hérité : pas de pastille dédiée
       const meta = await fetchSharedMeta(id);
@@ -1063,7 +1069,10 @@
     'plan-promo-star':  { name: 'Plan Produits Star (fichier Excel)', check: 'star', accept: '.xlsx,.xls,.csv', frameSel: '.tool-frame[data-src="etiquette.html"]', input: 'filePromoStar' },
     'plan-promo':       { name: 'Plan promo (ancien format unique)', accept: 'application/pdf,.pdf', frameSel: '.tool-frame[data-src="etiquette.html"]', input: 'filePromo', multi: true, legacy: true },
     'affiches-cetelem': { name: 'Affiches CETELEM (dépliant PDF ou ZIP)', accept: '.pdf,application/pdf,.zip,application/zip', frameSel: '.tool-frame[data-tpl="tool-match"]', input: 'file2', multi: true, hasMediaNum: true },
-    'medias-soldes':    { name: 'Soldes — fichier centrale (ZIP)', accept: '.pdf,.zip',           frameSel: '.tool-frame[data-tpl="tool-solde"]',    input: 'mc-input', multi: true },
+    'medias-soldes':    { name: 'Médias SOLDES — fichier centrale (ZIP)', hint: "Uniquement les médias des Soldes. Utilisé par l'outil Soldes et par le site directeurs (case Soldes).", accept: '.pdf,.zip', frameSel: '.tool-frame[data-tpl="tool-solde"]', input: 'mc-input', multi: true },
+    // Médias VENTES PRIVÉES : servis au seul site directeurs (vp-soldes-but),
+    // jamais téléchargés par la Boîte à Outils (noInject)
+    'medias-vp':        { name: 'Médias VENTES PRIVÉES — fichier centrale (ZIP)', hint: 'Uniquement les médias des Ventes privées. Utilisé par le site directeurs (case Vente privée).', accept: '.pdf,.zip', frameSel: '.tool-frame[data-tpl="tool-vp-aucun"]', input: 'mc-input', multi: true, noInject: true },
   };
   const MODULE_DOC = { etiquette: ['plan-promo-tv', 'plan-promo-pem', 'plan-promo-star'], match: 'affiches-cetelem', solde: 'medias-soldes' };
   const sharedFiles = {};      // id -> [File, ...] chargés (1 pour les docs simples, N pour multi)
@@ -1197,6 +1206,7 @@
     const hasNewPlans = ['plan-promo-tv', 'plan-promo-pem'].some(id => metas[id] && metas[id].file_path);
     for (const id of Object.keys(SHARED)) {
       if (SHARED[id].legacy && hasNewPlans) continue;
+      if (SHARED[id].noInject) continue;
       if (metas[id]) await ensureSharedLoaded(id, metas[id]);
     }
   }

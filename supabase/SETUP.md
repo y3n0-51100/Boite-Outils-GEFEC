@@ -251,6 +251,25 @@ Le bouton relance le workflow GitHub `update-base.yml` via la fonction Edge
 
 ---
 
+## 11. Site directeurs « Ventes privées & Soldes » (vp-soldes-but)
+
+1. SQL Editor → coller [`add-vp-soldes-directeurs.sql`](./add-vp-soldes-directeurs.sql) → **Run**
+   (rôle `vps_director`, tables `vps_regroupements` / `vps_listings`, bucket
+   `vps-regroupements`, fiche `medias-vp`).
+2. Edge Functions → déployer [`functions/vps-signup/index.ts`](./functions/vps-signup/index.ts)
+   sous le nom `vps-signup`, **sans vérification JWT** :
+   `supabase functions deploy vps-signup --no-verify-jwt --project-ref <ref>`.
+3. Cloudflare → **Workers & Pages → Create → Pages → Connect to Git** → dépôt
+   **Boite-Outils-GEFEC** :
+   - Project name : `vp-soldes-but` (→ `vp-soldes-but.pages.dev`)
+   - Production branch : `VP-SOLDES-DIRECTEUR`
+   - Framework preset : *None* · Build command : *(vide)* · Build output directory : `directeurs`
+4. Médias : l'administrateur publie séparément les médias **VENTES PRIVÉES**
+   (`medias-vp`) et **SOLDES** (`medias-soldes`), depuis ⚙️ Documents de la
+   Boîte à Outils ou depuis le site directeurs (connexion `admin`).
+
+---
+
 ## Ce que vous me transmettez ensuite
 - **Project URL**
 - **anon public key**

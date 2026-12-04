@@ -239,6 +239,23 @@ où son offre démarre**, sur le masque de l'opération commerciale en cours, et
 
 Mise en place : étape 8 de [`supabase/SETUP.md`](./supabase/SETUP.md).
 
+## Site directeurs « Ventes privées & Soldes » (`directeurs/`)
+
+Site autonome (servi tel quel par Cloudflare Pages, dossier `directeurs/`),
+réservé aux directeurs de magasin : le même outil que l'onglet Soldes, pour
+les **Ventes privées** et pour les **Soldes**.
+
+| Sujet | Fonctionnement |
+| --- | --- |
+| Comptes | Identifiant + mot de passe, créés par le directeur (fonction Edge `vps-signup`, rôle `vps_director`, `<identifiant>@vps.gefec.local`). Ces comptes n'ouvrent pas la Boîte à Outils. L'administrateur se connecte avec son compte habituel. |
+| Médias | Publiés par l'administrateur, **séparément** : `medias-vp` (Ventes privées) et `medias-soldes` (Soldes), depuis ⚙️ Documents ou depuis le site. Le directeur voit d'emblée quels médias sont publiés, et quand. |
+| Regroupements | Verrou + Vieux stock (« Liste des produits soldes » Nosica). Un produit présent dans les deux est compté une fois. Sauvegardés sur le compte (`vps_regroupements` + bucket `vps-regroupements`) et rechargés à la connexion. |
+| Listing | Produits **en stock** absents de tous les médias publiés : Excel, PDF, PDF des EAN (Intégration EAN). Chaque listing complet est gardé dans l'historique (`vps_listings`) et re-téléchargeable. |
+| Branches | `VP-DIRECTEUR` (Ventes privées seules), `SOLDES-DIRECTEUR` (Soldes seules), `VP-SOLDES-DIRECTEUR` (les deux, écran de choix — déployée sur `vp-soldes-but.pages.dev`). Seul `directeurs/js/config.js` (`CAMPAGNES`) change de l'une à l'autre. |
+| Moteur | `directeurs/js/solde-engine.js` est la copie exacte de `solde-engine.js` (contrôlé par `node tests/directeurs.js`). |
+
+Mise en place : étape 11 de [`supabase/SETUP.md`](./supabase/SETUP.md).
+
 ## Documentation
 
 | Document | Public | Régénération |
