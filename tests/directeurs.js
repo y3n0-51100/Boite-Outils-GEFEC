@@ -132,10 +132,23 @@ function serveur() {
   const fr = await (await p.$('#affichesCard iframe')).contentFrame();
   await fr.waitForFunction(() => /3<\/b> produit/.test((document.getElementById('vpStatus') || {}).innerHTML || ''), null, { timeout: 30000 });
   ok(true, 'étape 4 : les 3 produits du listing sont chargés dans Promo Perso');
+  // filtres libellé / marque / famille + colonne Famille
+  ok(await fr.$$eval('table.prod thead th', t => t.some(x => x.textContent === 'Famille')), 'étape 4 : colonne Famille dans le tableau');
+  const fams = await fr.$$eval('#vpFamille option', o => o.map(x => x.value).filter(Boolean));
+  ok(fams.length >= 1, 'étape 4 : filtre Famille rempli (' + fams.join(', ') + ')');
+  await fr.fill('#vpLib', 'canape d');
+  ok(await fr.$$eval('table.prod tbody tr', r => r.length) === 1, 'étape 4 : filtre Libellé (1 produit)');
+  await fr.fill('#vpLib', 'zzz');
+  ok(await fr.$$eval('table.prod tbody tr', r => r.length) === 0, 'étape 4 : filtre Libellé sans résultat');
+  await fr.click('#vpFilters button');
+  await fr.selectOption('#vpMarque', { index: 1 });
+  ok(await fr.$$eval('table.prod tbody tr', r => r.length) >= 1, 'étape 4 : filtre Marque');
+  await fr.click('#vpFilters button');
+  ok(await fr.$$eval('table.prod tbody tr', r => r.length) === 3, 'étape 4 : filtres effacés (3 produits)');
   const masques = await fr.$$eval('#tplChoices .choice', bs => bs.filter(b => b.style.display !== 'none').map(b => b.dataset.tpl));
   ok(JSON.stringify(masques) === '["vente-prive"]', 'étape 4 : seul le masque Vente Privée est proposé (' + masques.join(',') + ')');
   ok(await fr.evaluate(() => state.tpl === 'vente-prive' && !document.getElementById('chA5').disabled), 'étape 4 : masque Vente Privée actif, A4 et A5 disponibles');
-  const prixInput = 'table.prod tbody tr:first-child td:nth-child(5) input';
+  const prixInput = 'table.prod tbody tr:first-child td:nth-child(6) input';
   await fr.fill(prixInput, '99.90');
   await fr.press(prixInput, 'Tab');
   await p.waitForFunction(() => /non enregistrées/.test(document.getElementById('affichesSave').textContent), null, { timeout: 5000 });
@@ -149,6 +162,8 @@ function serveur() {
   // rechargement : regroupements restaurés depuis la sauvegarde
   await p.reload();
   await p.waitForSelector('.result_count', { timeout: 20000 });
+  // les deux regroupements sont restaurés l'un après l'autre : on attend le second
+  await p.waitForFunction(() => document.querySelectorAll('.slot_component.is-filled').length === 2, null, { timeout: 20000 }).catch(() => {});
   await p.waitForSelector('.histo_item');
   ok(await p.$$eval('.slot_component.is-filled', x => x.length) === 2, 'après rechargement : les deux regroupements sont restaurés');
   ok(await p.textContent('.result_count') === '3', 'après rechargement : même listing');
