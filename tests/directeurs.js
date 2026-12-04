@@ -194,8 +194,10 @@ function serveur() {
   ok(JSON.stringify(masques) === '["vente-prive"]', 'étape 4 : seul le masque Vente Privée est proposé (' + masques.join(',') + ')');
   ok(await fr.evaluate(() => state.tpl === 'vente-prive' && !document.getElementById('chA5').disabled), 'étape 4 : masque Vente Privée actif, A4 et A5 disponibles');
   const prixInput = 'table.prod tbody tr:first-child td:nth-child(7) input';
+  ok(await fr.evaluate(() => state.products.every(x => !x.selected)), 'étape 4 : listing décoché par défaut');
   await fr.fill(prixInput, '99.90');
   await fr.press(prixInput, 'Tab');
+  ok(await fr.$eval('table.prod tbody tr:first-child td:first-child input', c => c.checked), 'étape 4 : prix saisi → ligne cochée toute seule');
   await p.waitForFunction(() => /non enregistrées/.test(document.getElementById('affichesSave').textContent), null, { timeout: 5000 });
   await p.waitForTimeout(1500);
   ok(await p.evaluate(() => !(window.__mock.db.tables.vps_prix || []).length), 'étape 4 : rien n\'est enregistré à chaque saisie (modifications signalées)');
@@ -221,6 +223,7 @@ function serveur() {
   const fr2 = await (await p.waitForSelector('#affichesCard:not(.hide) iframe')).contentFrame();
   await fr2.waitForFunction(() => state.products.some(x => x.price === 99.9), null, { timeout: 30000 });
   ok(true, 'après rechargement : le prix Vente Privée saisi est restauré');
+  ok(await fr2.evaluate(() => state.products.filter(x => x.selected).map(x => x.price).join()) === '99.9', 'après rechargement : seule la ligne au prix saisi est cochée');
 
   // retrait du Verrou : seul le Vieux stock reste (C, E)
   await p.click('[data-remove="verrou"]');
