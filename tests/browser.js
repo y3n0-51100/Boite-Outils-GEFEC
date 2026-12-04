@@ -125,6 +125,7 @@ async function buildInputs() {
       check: +document.getElementById('fCheck').textContent,
     }));
     eq(t.rows, F.PEM.length - 1 + 10, 'lignes du tableau');
+    eq(await p.evaluate(() => state.products.filter(x => x.selected).length), 0, 'listing décoché par défaut');
     eq(t.aff, 6, 'produits couverts par une affiche centrale');
     await p.evaluate(() => setFilter('aff'));
     eq(await p.evaluate(() => document.querySelectorAll('#tableWrap tbody tr').length), 6, 'filtre « affiche centrale »');
@@ -138,7 +139,8 @@ async function buildInputs() {
       updProd(x.id, 'price', '89,90');
       return [x.price, x.check, x.selected];
     });
-    eq(JSON.stringify(fixed), JSON.stringify([89.9, 'ok', true]), 'prix corrigé à la main');
+    eq(JSON.stringify(fixed), JSON.stringify([89.9, 'ok', true]), 'prix saisi : la ligne se coche toute seule');
+    await p.evaluate(() => toggleAll(true));
     await shot(p, '02-produits');
 
     section('Affiches : aperçu, impression, PDF');
