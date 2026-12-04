@@ -128,7 +128,28 @@ function serveur() {
   ok(rows.length === 4 && rows[1][0] === F.EAN.C && typeof rows[1][0] === 'string', 'Excel : 3 lignes, EAN en texte (' + dl.suggestedFilename() + ')');
   const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdf"]')]);
   ok(/\.pdf$/.test(dlPdf.suggestedFilename()) && fs.statSync(await dlPdf.path()).size > 1000, 'listing PDF téléchargé (' + dlPdf.suggestedFilename() + ')');
-  ok(!(await p.$('[data-export="pdfEan"]')) && !(await p.isVisible('#dlIntegration')), 'VP : ni PDF des EAN ni Intégration EAN (remises interdites dans NOSICA)');
+  // VP : deux PDF des EAN Nosica (C est un doublon → fichier Vieux stock) + outil Intégration EAN
+  const eansPdfVp = async part => {
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"][data-part="' + part + '"]')]);
+    const txt = fs.readFileSync(await d.path(), 'latin1');
+    return { nom: d.suggestedFilename(), eans: Object.values(F.EAN).filter(x => txt.includes(x)) };
+  };
+  const vV = await eansPdfVp('verrou'), vA = await eansPdfVp('vieux');
+  ok(/^ean-nosica-verrou-ventes-privees-142-/.test(vV.nom) && /^ean-nosica-vieux-stock-ventes-privees-142-/.test(vA.nom), 'VP : deux PDF des EAN Nosica (' + vV.nom + ' / ' + vA.nom + ')');
+  ok(JSON.stringify(vV.eans) === JSON.stringify([F.EAN.D]) && JSON.stringify(vA.eans) === JSON.stringify([F.EAN.C, F.EAN.E]), 'VP : EAN Verrou D — Vieux stock C (doublon), E');
+  ok(/EAN Nosica Verrou/.test(await p.textContent('#resultBody')) && await p.isVisible('#dlIntegration') && await p.isVisible('#resultBody .result_next a[download]'), 'VP : boutons « EAN Nosica » + téléchargement de l\'outil Intégration EAN');
+  ok(await p.$$eval('.histo_item [data-histo="pdfEan"]', b => b.length) === 2, 'VP : PDF des EAN Nosica re-téléchargeables depuis l\'historique');
+  // étape 3 : listing complètement filtrable
+  const visibles = () => p.$$eval('#listTable tbody tr:not(.table_sect):not(.hide) .is-ean', t => t.map(x => x.textContent).join());
+  await p.selectOption('#listFiltres [data-f="regroupement"]', 'Doublon (Verrou + Vieux stock)');
+  ok(await visibles() === F.EAN.C && /^1 \/ 3/.test(await p.textContent('#listFiltresCount')), 'étape 3 : filtre Regroupement (doublon → C)');
+  await p.click('#listFiltres [data-f-reset]');
+  await p.fill('#listFiltres [data-f="q"]', 'canape d');
+  ok(await visibles() === F.EAN.D, 'étape 3 : recherche libellé');
+  await p.fill('#listFiltres [data-f="q"]', F.EAN.E);
+  ok(await visibles() === F.EAN.E, 'étape 3 : recherche EAN');
+  await p.click('#listFiltres [data-f-reset]');
+  ok((await visibles()).split(',').length === 3 && await p.$$eval('#listFiltres select', s => s.length) === 5, 'étape 3 : filtres secteur, famille, marque, regroupement, expo — effacés (3 produits)');
 
   // étape 4 : Promo Perso en mode Vente Privée, listing + masque VP + prix sauvegardés
   await p.waitForSelector('#affichesCard:not(.hide) iframe');
@@ -136,7 +157,12 @@ function serveur() {
   await fr.waitForFunction(() => /3<\/b> produit/.test((document.getElementById('vpStatus') || {}).innerHTML || ''), null, { timeout: 30000 });
   ok(true, 'étape 4 : les 3 produits du listing sont chargés dans Promo Perso');
   // filtres libellé / marque / famille + colonne Famille
-  ok(await fr.$$eval('table.prod thead th', t => t.some(x => x.textContent === 'Famille')), 'étape 4 : colonne Famille dans le tableau');
+  ok(await fr.$$eval('table.prod thead th', t => t.some(x => x.textContent === 'Famille') && t.some(x => x.textContent === 'Regroupement')), 'étape 4 : colonnes Famille et Regroupement dans le tableau');
+  const regs = await fr.$$eval('#vpRegroup option', o => o.map(x => x.value).filter(Boolean));
+  ok(regs.includes('Doublon (Verrou + Vieux stock)') && regs.includes('Vieux stock') && regs.includes('Verrou'), 'étape 4 : regroupement de chaque produit (' + regs.join(', ') + ')');
+  await fr.selectOption('#vpRegroup', 'Doublon (Verrou + Vieux stock)');
+  ok(await fr.$$eval('table.prod tbody tr', r => r.length) === 1, 'étape 4 : filtre Regroupement (1 doublon)');
+  await fr.selectOption('#vpRegroup', '');
   // colonnes redimensionnables : on élargit « Libellé produit » de 150 px
   const thLib = await fr.$('table.prod thead th:nth-child(3)');
   await thLib.scrollIntoViewIfNeeded();
@@ -167,7 +193,7 @@ function serveur() {
   const masques = await fr.$$eval('#tplChoices .choice', bs => bs.filter(b => b.style.display !== 'none').map(b => b.dataset.tpl));
   ok(JSON.stringify(masques) === '["vente-prive"]', 'étape 4 : seul le masque Vente Privée est proposé (' + masques.join(',') + ')');
   ok(await fr.evaluate(() => state.tpl === 'vente-prive' && !document.getElementById('chA5').disabled), 'étape 4 : masque Vente Privée actif, A4 et A5 disponibles');
-  const prixInput = 'table.prod tbody tr:first-child td:nth-child(6) input';
+  const prixInput = 'table.prod tbody tr:first-child td:nth-child(7) input';
   await fr.fill(prixInput, '99.90');
   await fr.press(prixInput, 'Tab');
   await p.waitForFunction(() => /non enregistrées/.test(document.getElementById('affichesSave').textContent), null, { timeout: 5000 });
@@ -191,7 +217,7 @@ function serveur() {
   const [dlH] = await Promise.all([p.waitForEvent('download'), p.click('[data-histo="excel"]')]);
   const rowsH = XLSX.utils.sheet_to_json(XLSX.read(fs.readFileSync(await dlH.path())).Sheets['A intégrer'], { header: 1 });
   ok(rowsH.length === 4, 'historique : Excel re-téléchargé à l\'identique');
-  ok(!(await p.$('[data-histo="pdfEan"]')), 'historique VP : pas de bouton EAN');
+  ok(await p.$$eval('[data-histo="pdfEan"]', b => b.map(x => x.textContent).join()) === 'EAN Nosica Verrou,EAN Nosica Vieux stock', 'historique VP : boutons EAN Nosica Verrou / Vieux stock');
   const fr2 = await (await p.waitForSelector('#affichesCard:not(.hide) iframe')).contentFrame();
   await fr2.waitForFunction(() => state.products.some(x => x.price === 99.9), null, { timeout: 30000 });
   ok(true, 'après rechargement : le prix Vente Privée saisi est restauré');
@@ -233,14 +259,14 @@ function serveur() {
     return { nom: d.suggestedFilename(), eans: Object.values(F.EAN).filter(x => txt.includes(x)) };
   };
   const eV = await eansPdf('verrou'), eA = await eansPdf('vieux');
-  ok(/^ean-verrou-soldes-142-/.test(eV.nom) && /^ean-vieux-stock-soldes-142-/.test(eA.nom), 'Soldes : deux PDF des EAN (' + eV.nom + ' / ' + eA.nom + ')');
+  ok(/^ean-nosica-verrou-soldes-142-/.test(eV.nom) && /^ean-nosica-vieux-stock-soldes-142-/.test(eA.nom), 'Soldes : deux PDF des EAN Nosica (' + eV.nom + ' / ' + eA.nom + ')');
   ok(JSON.stringify(eV.eans) === JSON.stringify([F.EAN.A, F.EAN.D]) && JSON.stringify(eA.eans) === JSON.stringify([F.EAN.E]), 'Soldes : EAN Verrou A, D — Vieux stock E');
-  // un produit des deux regroupements ne va que dans le fichier Verrou
+  // un produit des deux regroupements ne va que dans le fichier Vieux stock
   const rep = await s2.p.evaluate(() => {
     const l = { lignes: [{ ean: '1', sources: ['Verrou', 'Vieux stock'] }, { ean: '2', sources: ['Verrou'] }, { ean: '3', sources: ['Vieux stock'] }] };
     return [VpsExports.eansDe(l, 'verrou').map(x => x.ean).join(), VpsExports.eansDe(l, 'vieux').map(x => x.ean).join()];
   });
-  ok(rep[0] === '1,2' && rep[1] === '3', 'doublon Verrou + Vieux stock : uniquement dans le fichier Verrou (' + rep.join(' / ') + ')');
+  ok(rep[0] === '2' && rep[1] === '1,3', 'doublon Verrou + Vieux stock : uniquement dans le fichier Vieux stock (' + rep.join(' / ') + ')');
   ok(await s2.p.evaluate(() => window.__mock.db.tables.shared_docs.find(d => d.id === 'medias-soldes').file_path === 'medias-soldes/'), 'admin : rangement identique à la Boîte à Outils (medias-soldes/)');
   await s2.p.click('#btnRetourChoix');
   await s2.p.waitForSelector('#ecranChoix:not(.hide)');

@@ -409,16 +409,61 @@
     };
   }
 
-  function tableHtml(list) {
+  // regroupement d'origine d'un produit : Verrou, Vieux stock ou doublon (les deux)
+  const regLabel = p => (p.sources || []).length > 1 ? 'Doublon (Verrou + Vieux stock)' : ((p.sources || [])[0] || '');
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  /* Barre de filtres du listing (Ventes privées) : recherche EAN / libellé,
+     secteur, famille, marque, regroupement et expo. Le filtrage masque les
+     lignes du tableau (et les titres de secteur vidés) sans le redessiner. */
+  function filtresHtml(list) {
+    const opts = (cle, label) => {
+      const vals = [...new Set(list.map(p => (cle === 'regroupement' ? regLabel(p) : p[cle]) || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+      return '<select class="form_input listf_select" data-f="' + cle + '"><option value="">' + label + '</option>' +
+        vals.map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('') + '</select>';
+    };
+    return '<div class="listf_bar" id="listFiltres">' +
+      '<input class="form_input listf_search" data-f="q" type="search" autocomplete="off" placeholder="EAN ou libellé…">' +
+      opts('secteur', 'Secteur (tous)') + opts('famille', 'Famille (toutes)') + opts('marque', 'Marque (toutes)') + opts('regroupement', 'Regroupement (tous)') +
+      '<select class="form_input listf_select" data-f="expo"><option value="">Expo (toutes)</option><option value="oui">Avec expo</option><option value="non">Sans expo</option></select>' +
+      '<button class="button is-small" data-f-reset type="button">✕ Effacer</button>' +
+      '<span class="listf_count" id="listFiltresCount">' + fmt(list.length) + ' / ' + fmt(list.length) + ' produits</span>' +
+    '</div>';
+  }
+  function filtrerListing() {
+    const bar = $('listFiltres'); if (!bar) return;
+    const f = {};
+    bar.querySelectorAll('[data-f]').forEach(el => { f[el.dataset.f] = el.value; });
+    const q = norm(f.q).trim();
+    const rows = $('listTable').querySelectorAll('tbody tr');
+    let n = 0, total = 0, sectRow = null, sectVus = 0;
+    const fermer = () => { if (sectRow) sectRow.classList.toggle('hide', !sectVus); };
+    rows.forEach(tr => {
+      if (tr.classList.contains('table_sect')) { fermer(); sectRow = tr; sectVus = 0; return; }
+      total++;
+      const d = tr.dataset;
+      const ok = (!q || d.q.includes(q)) && (!f.secteur || d.secteur === f.secteur) && (!f.famille || d.famille === f.famille) &&
+        (!f.marque || d.marque === f.marque) && (!f.regroupement || d.reg === f.regroupement) &&
+        (!f.expo || (f.expo === 'oui') === (d.expo === '1'));
+      tr.classList.toggle('hide', !ok);
+      if (ok) { n++; sectVus++; }
+    });
+    fermer();
+    $('listFiltresCount').textContent = fmt(n) + ' / ' + fmt(total) + ' produits';
+  }
+
+  function tableHtml(list, filtrable) {
     let rows = '', sect = null;
     for (const p of list) {
       if (p.secteur !== sect) { sect = p.secteur; rows += '<tr class="table_sect"><td colspan="8">' + esc(sect || 'SANS SECTEUR') + '</td></tr>'; }
       const deux = p.sources.length > 1 ? '<span class="table_badge" title="Présent dans les deux regroupements, compté une fois">×2</span>' : '';
-      rows += '<tr><td class="is-ean">' + esc(p.ean) + '</td><td>' + esc(p.libelle) + '</td><td>' + esc(p.famille) + '</td><td>' + esc(p.marque) + '</td>' +
+      const data = filtrable ? ' data-q="' + esc(norm(p.ean + ' ' + p.libelle)) + '" data-secteur="' + esc(p.secteur || '') + '" data-famille="' + esc(p.famille || '') +
+        '" data-marque="' + esc(p.marque || '') + '" data-reg="' + esc(regLabel(p)) + '" data-expo="' + (p.expo > 0 ? '1' : '0') + '"' : '';
+      rows += '<tr' + data + '><td class="is-ean">' + esc(p.ean) + '</td><td>' + esc(p.libelle) + '</td><td>' + esc(p.famille) + '</td><td>' + esc(p.marque) + '</td>' +
         '<td>' + esc(p.sources.join(' + ')) + deux + '</td>' +
         '<td class="is-num">' + (p.expo === null ? '' : p.expo) + '</td><td class="is-num"><b>' + (p.ttl === null ? '?' : p.ttl) + '</b></td><td class="is-num">' + esc(p.prixRef) + '</td></tr>';
     }
-    return '<div class="table_wrap"><table class="table_component"><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
+    return (filtrable ? filtresHtml(list) : '') + '<div class="table_wrap"><table class="table_component"' + (filtrable ? ' id="listTable"' : '') + '><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
       '<th class="is-num">Expo</th><th class="is-num">Stock total</th><th class="is-num">Prix réf. TTC</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
@@ -428,9 +473,9 @@
     if (!r) { card.classList.add('hide'); body.innerHTML = ''; majAffiches(); return; }
     card.classList.remove('hide');
     const st = r.stats, dis = st.aGarder ? '' : ' disabled';
-    // deux PDF des EAN sans doublon : Verrou complet, Vieux stock hors Verrou
+    // deux PDF des EAN Nosica sans doublon : Vieux stock complet (doublons compris), Verrou hors Vieux stock
     const lc = { lignes: r.aGarder }, nV = window.VpsExports.eansDe(lc, 'verrou').length, nA = window.VpsExports.eansDe(lc, 'vieux').length;
-    const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN ' + nom + ' (' + fmt(n) + ')</button>';
+    const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN Nosica ' + nom + ' (' + fmt(n) + ')</button>';
     const seul = !(S.slots.verrou && S.slots.vieux);
     body.innerHTML =
       (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
@@ -439,7 +484,7 @@
         '<div class="result_actions">' +
           '<button class="button is-primary" data-export="excel" type="button"' + dis + '>' + ICON_DL + 'Excel</button>' +
           '<button class="button is-primary" data-export="pdf" type="button"' + dis + '>' + ICON_DL + 'Listing PDF</button>' +
-          (isVp() ? '' : btnEan('verrou', 'Verrou', nV) + btnEan('vieux', 'Vieux stock', nA)) +
+          btnEan('verrou', 'Verrou', nV) + btnEan('vieux', 'Vieux stock', nA) +
         '</div>' +
       '</div>' +
       '<div class="result_chips">' +
@@ -448,16 +493,24 @@
         '<span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
         '<span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
       '</div>' +
-      (isVp()
-        ? '<div class="result_next"><span>Ensuite : saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).</span></div>'
-        : '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements n\'est que dans le fichier <b>Verrou</b> : aucun EAN en double.</span>' +
-          '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>') +
-      (st.aGarder ? tableHtml(r.aGarder) : '') +
+      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Vieux stock</b> : aucun EAN en double.' +
+        (isVp() ? ' Puis saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).' : '') + '</span>' +
+        '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
+      (st.aGarder ? tableHtml(r.aGarder, isVp()) : '') +
       (r.centrale.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias</summary>' + tableHtml(r.centrale) + '</details>' : '') +
       (r.sansStock.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock) + '</details>' : '');
     body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
       window.VpsExports[b.dataset.export](listingCourant(), b.dataset.part);
     }));
+    const bar = $('listFiltres');
+    if (bar) {
+      bar.addEventListener('input', filtrerListing);
+      bar.addEventListener('change', filtrerListing);
+      bar.querySelector('[data-f-reset]').addEventListener('click', () => {
+        bar.querySelectorAll('[data-f]').forEach(el => { el.value = ''; });
+        filtrerListing();
+      });
+    }
     majAffiches();
   }
 
@@ -568,7 +621,7 @@
 
   async function envoyerListing() {
     if (!AFF.ready || !S || !S.result || !isVp()) return;
-    const items = S.result.aGarder.map(p => ({ ean: p.ean, name: p.libelle, brand: p.marque, famille: p.famille, price: prixNum(p.prixRef) }));
+    const items = S.result.aGarder.map(p => ({ ean: p.ean, name: p.libelle, brand: p.marque, famille: p.famille, regroupement: regLabel(p), price: prixNum(p.prixRef) }));
     const sig = items.map(i => i.ean).join(',');
     if (sig === AFF.sentSig) return;
     AFF.sentSig = sig;
@@ -667,8 +720,8 @@
         '<div class="histo_actions">' +
           '<button class="button is-small" data-histo="excel" data-id="' + h.id + '" type="button">Excel</button>' +
           '<button class="button is-small" data-histo="pdf" data-id="' + h.id + '" type="button">PDF</button>' +
-          (isVp() ? '' : '<button class="button is-small" data-histo="pdfEan" data-part="verrou" data-id="' + h.id + '" type="button">EAN Verrou</button>' +
-            '<button class="button is-small" data-histo="pdfEan" data-part="vieux" data-id="' + h.id + '" type="button">EAN Vieux stock</button>') +
+          '<button class="button is-small" data-histo="pdfEan" data-part="verrou" data-id="' + h.id + '" type="button">EAN Nosica Verrou</button>' +
+          '<button class="button is-small" data-histo="pdfEan" data-part="vieux" data-id="' + h.id + '" type="button">EAN Nosica Vieux stock</button>' +
           '<button class="button is-small is-danger" data-histo="suppr" data-id="' + h.id + '" type="button" title="Supprimer de l\'historique">✕</button>' +
         '</div>' +
       '</div>').join('') + '</div>';
@@ -742,7 +795,6 @@
     $('outilTitre').textContent = C.nom + ' — listing à intégrer';
     $('outilVisuel').src = C.visuel; $('outilVisuel').alt = C.nom;
     $('dlIntegration').href = V().cfg.INTEGRATION_EAN_URL;
-    $('integrationBox').classList.toggle('hide', C.id === 'vp');
     if (AFF.uid !== V().user.id) { AFF.uid = V().user.id; AFF.prix = null; AFF.sentSig = ''; }
     setSave('');
     $('adminPanel').classList.toggle('hide', V().user.role !== 'admin');

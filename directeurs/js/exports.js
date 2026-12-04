@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════
-   EXPORTS — Excel, listing PDF, PDF des EAN (lu par Intégration EAN).
+   EXPORTS — Excel, listing PDF, PDF des EAN Nosica (lu par Intégration EAN).
    Chaque export prend un « listing » autonome, le même que celui gardé
    dans l'historique (table vps_listings) : un ancien listing se
    re-télécharge à l'identique, sans rien redéposer.
@@ -146,18 +146,18 @@
     doc.save(nomFichier(listing, 'listing', 'pdf'));
   }
 
-  /* ── Répartition des EAN en deux fichiers, sans doublon ──────
-     Verrou      : tous les produits vus dans le regroupement Verrou
-                   (y compris ceux AUSSI présents dans Vieux stock) ;
-     Vieux stock : seulement ceux qui ne sont PAS dans Verrou.
+  /* ── Répartition des EAN Nosica en deux fichiers, sans doublon ──
+     Vieux stock : tous les produits vus dans le regroupement Vieux stock
+                   (y compris les doublons, AUSSI présents dans Verrou) ;
+     Verrou      : seulement ceux qui ne sont PAS dans Vieux stock.
      Les deux fichiers réunis = le listing complet, chaque EAN une seule fois. */
   const PARTS = {
-    verrou: { nom: 'Verrou',      fichier: 'verrou',      garde: p => (p.sources || []).includes('Verrou') },
-    vieux:  { nom: 'Vieux stock', fichier: 'vieux-stock', garde: p => !(p.sources || []).includes('Verrou') },
+    verrou: { nom: 'Verrou',      fichier: 'verrou',      garde: p => !(p.sources || []).includes('Vieux stock') },
+    vieux:  { nom: 'Vieux stock', fichier: 'vieux-stock', garde: p => (p.sources || []).includes('Vieux stock') },
   };
   const eansDe = (listing, part) => listing.lignes.filter(PARTS[part].garde);
 
-  /* ── PDF des EAN : un EAN-13 par ligne (texte lu par Intégration EAN) ── */
+  /* ── PDF des EAN Nosica : un EAN-13 par ligne (texte lu par Intégration EAN) ── */
   function pdfEan(listing, part) {
     const P = PARTS[part];
     const lignes = eansDe(listing, part);
@@ -166,7 +166,7 @@
     const H = 297, M = 15, LH = 5;
     const titre = () => {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40);
-      doc.text(pdfTxt('EAN ' + listing.campNom.toUpperCase() + ' - ' + P.nom.toUpperCase() + ' - ' + (listing.magasin || '') + ' - ' + lignes.length + ' EAN - ' + jour(listing.date)), M, M);
+      doc.text(pdfTxt('EAN NOSICA - ' + listing.campNom.toUpperCase() + ' - ' + P.nom.toUpperCase() + ' - ' + (listing.magasin || '') + ' - ' + lignes.length + ' EAN - ' + jour(listing.date)), M, M);
       doc.setFont('courier', 'normal'); doc.setFontSize(11);
       return M + 8;
     };
@@ -176,7 +176,7 @@
       doc.text(p.ean, M, y);
       y += LH;
     }
-    doc.save(nomFichier(listing, 'ean-' + P.fichier, 'pdf'));
+    doc.save(nomFichier(listing, 'ean-nosica-' + P.fichier, 'pdf'));
   }
 
   window.VpsExports = { excel, pdf, pdfEan, eansDe, slugFichier };
