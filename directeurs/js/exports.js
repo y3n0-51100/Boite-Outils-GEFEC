@@ -146,25 +146,38 @@
     doc.save(nomFichier(listing, 'listing', 'pdf'));
   }
 
+  /* ── Répartition des EAN en deux fichiers, sans doublon ──────
+     Verrou      : tous les produits vus dans le regroupement Verrou
+                   (y compris ceux AUSSI présents dans Vieux stock) ;
+     Vieux stock : seulement ceux qui ne sont PAS dans Verrou.
+     Les deux fichiers réunis = le listing complet, chaque EAN une seule fois. */
+  const PARTS = {
+    verrou: { nom: 'Verrou',      fichier: 'verrou',      garde: p => (p.sources || []).includes('Verrou') },
+    vieux:  { nom: 'Vieux stock', fichier: 'vieux-stock', garde: p => !(p.sources || []).includes('Verrou') },
+  };
+  const eansDe = (listing, part) => listing.lignes.filter(PARTS[part].garde);
+
   /* ── PDF des EAN : un EAN-13 par ligne (texte lu par Intégration EAN) ── */
-  function pdfEan(listing) {
+  function pdfEan(listing, part) {
+    const P = PARTS[part];
+    const lignes = eansDe(listing, part);
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const H = 297, M = 15, LH = 5;
     const titre = () => {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(16, 24, 40);
-      doc.text(pdfTxt('EAN ' + listing.campNom.toUpperCase() + ' - ' + (listing.magasin || '') + ' - ' + listing.lignes.length + ' EAN - ' + jour(listing.date)), M, M);
+      doc.text(pdfTxt('EAN ' + listing.campNom.toUpperCase() + ' - ' + P.nom.toUpperCase() + ' - ' + (listing.magasin || '') + ' - ' + lignes.length + ' EAN - ' + jour(listing.date)), M, M);
       doc.setFont('courier', 'normal'); doc.setFontSize(11);
       return M + 8;
     };
     let y = titre();
-    for (const p of listing.lignes) {
+    for (const p of lignes) {
       if (y > H - M) { doc.addPage(); y = titre(); }
       doc.text(p.ean, M, y);
       y += LH;
     }
-    doc.save(nomFichier(listing, 'ean', 'pdf'));
+    doc.save(nomFichier(listing, 'ean-' + P.fichier, 'pdf'));
   }
 
-  window.VpsExports = { excel, pdf, pdfEan, slugFichier };
+  window.VpsExports = { excel, pdf, pdfEan, eansDe, slugFichier };
 })();
