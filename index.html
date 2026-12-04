@@ -2592,16 +2592,21 @@ function updateBaseStatus(){
     const pb=[];
     if(!ok.xlsx) pb.push('base Excel non lue');
     if(!ok.json) pb.push('produits (JSON) non lus');
+    if(ok.depliant===false) pb.push('dépliant (JSON) non lu');
     if(!fresh) pb.push('mise à jour automatique en panne');
-    // éco-participations : la base Excel peut être téléchargée chaque nuit sans
-    // que le site source ne la rafraîchisse (date de photo DT_PHOTO)
-    const photo=window.BASE_PHOTO?new Date(window.BASE_PHOTO+'T00:00:00'):null;
-    const photoDays=photo&&!isNaN(photo)?Math.floor((Date.now()-photo.getTime())/864e5):null;
-    if(photoDays!=null&&photoDays>45) pb.push(`éco-participations du ${photo.toLocaleDateString('fr-FR')} (base Excel non rafraîchie par le site source)`);
+    // éco-participations : aucune alerte (une éco absente n'est jamais bloquante,
+    // elle reste signalée produit par produit dans les outils)
     const etat=pb.length
       ?`<span class="sr-warn" title="${pb.join(' · ')} — prévenir l'administrateur">⚠ ${pb.join(' · ')}</span>`
       :`<span title="Base Excel et produits JSON à jour">✅ OK</span>`;
-    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${eco.toLocaleString('fr-FR')} portent une éco-participation">${n.toLocaleString('fr-FR')} références</span><span class="sr-sep">·</span>${etat}</div>`;
+    // mêmes chiffres que la barre du site source : lignes de chaque fichier
+    const c=window.BASE_COUNTS||{};
+    const nb=v=>Number(v).toLocaleString('fr-FR');
+    const chiffres=c.products!=null
+      ?[`${nb(c.products)} produits chargés`, c.simulateur!=null?`${nb(c.simulateur)} lignes simulateur`:'', c.depliant!=null?`${nb(c.depliant)} produits dépliant`:'']
+        .filter(Boolean).join('<span class="sr-sep">·</span>')
+      :`${n.toLocaleString('fr-FR')} références`;
+    slot.innerHTML=`<div class="sr-chip"><span class="sr-dot ${pb.length?'late':'ok'}"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span title="${n.toLocaleString('fr-FR')} codes EAN différents recherchables · ${eco.toLocaleString('fr-FR')} portent une éco-participation">${chiffres}</span><span class="sr-sep">·</span>${etat}</div>`;
   }catch(e){
     slot.innerHTML=`<div class="sr-chip"><span class="sr-dot never"></span><span class="sr-name">Base NOSICA</span><span class="sr-sep">·</span><span>non chargée — contacter Rémi SCHAFFHAUSER</span></div>`;
   }

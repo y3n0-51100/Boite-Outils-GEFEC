@@ -13,7 +13,11 @@
  *   - base.xlsx      (argument 1) : éco-participations DEA + DEEE (seule source),
  *                                   libellés et prix en repli ;
  *   - products.json  (argument 4, facultatif) : libellés et prix fond de rayon
- *                                   à jour, publiés par le site sous forme JSON.
+ *                                   à jour, publiés par le site sous forme JSON ;
+ *   - depliant.json  (argument 5, facultatif) : produits du dépliant en cours
+ *                                   (dont des EAN absents de products.json) :
+ *                                   ils complètent la base, prix fond de rayon
+ *                                   (pvFdr, jamais le prix pub). 
  * base-checked.js note si chaque source a été lue correctement (BASE_OK).
  */
 const fs = require('fs');
@@ -23,6 +27,12 @@ const SRC = process.argv[2] || 'base.xlsx';
 const OUT = process.argv[3] || 'base-eco.js';
 const CHECKED = process.argv[4] || 'base-checked.js';
 const JSON_SRC = process.argv[5] || '';
+const DEPLIANT_SRC = process.argv[6] || '';
+const WEBAPP_SRC = process.argv[7] || '';   // page webapp-ilv.html du site source (grille simulateur)
+
+// Compteurs affichés dans la barre de l'outil, calculés comme sur le site
+// source : nombre de LIGNES de chaque fichier (pas d'EAN distincts).
+const COUNTS = { products: null, depliant: null, simulateur: null };
 
 const normCode = s => String(s).replace(/^0+/, '');
 function parsePrice(s) {
@@ -160,6 +170,7 @@ if (JSON_SRC) {
   try {
     const list = JSON.parse(fs.readFileSync(JSON_SRC, 'utf8'));
     if (!Array.isArray(list) || list.length < 1000) throw new Error('liste de produits vide ou incomplète');
+    COUNTS.products = list.length;
     let n = 0;
     for (const p of list) {
       const code = String(p && p.ean != null ? p.ean : '').trim();
@@ -182,6 +193,56 @@ if (JSON_SRC) {
   console.log('⚠️ products.json absent — libellés et prix du classeur conservés.');
 }
 
+// depliant.json : complète la base (EAN du dépliant absents de products.json,
+// libellé ou prix manquant). Le prix retenu est le prix fond de rayon (pvFdr) :
+// le prix pub (pvPub) est un prix promo, il ne doit jamais devenir l'ancien prix.
+let depliantOk = null;            // null = source non fournie
+if (DEPLIANT_SRC) {
+  depliantOk = false;
+  try {
+    const list = JSON.parse(fs.readFileSync(DEPLIANT_SRC, 'utf8'));
+    if (!Array.isArray(list) || !list.length) throw new Error('liste du dépliant vide');
+    COUNTS.depliant = list.length;
+    let lus = 0, ajoutes = 0, completes = 0;
+    for (const p of list) {
+      const code = String(p && p.ean != null ? p.ean : '').trim();
+      if (!/^\d{8,13}$/.test(code)) continue;
+      const raw = p.pvFdr != null ? p.pvFdr : p.prixFdr;
+      const price = typeof raw === 'number' ? raw : parsePrice(raw);
+      const name = String(p.designation || '').trim().slice(0, 90);
+      if (!name && price == null) continue;
+      lus++;
+      const k = normCode(code);
+      const cur = info.get(k);
+      if (!cur) { info.set(k, { name, price: price != null ? price : null }); ajoutes++; continue; }
+      let touche = false;
+      if (!cur.name && name) { cur.name = name; touche = true; }
+      if (cur.price == null && price != null) { cur.price = price; touche = true; }
+      if (touche) completes++;
+    }
+    if (!lus) throw new Error('aucun produit exploitable');
+    depliantOk = true;
+    console.log(`✓ depliant.json : ${lus} produits lus, ${ajoutes} EAN ajoutés à la base, ${completes} fiches complétées.`);
+  } catch (e) {
+    console.log('⚠️ depliant.json illisible — base construite sans le dépliant : ' + e.message);
+  }
+} else {
+  console.log('⚠️ depliant.json absent — base construite sans le dépliant.');
+}
+
+// simulateur : lignes du tableau SIM_RAW embarqué dans la page du site source
+if (WEBAPP_SRC) {
+  try {
+    const m = fs.readFileSync(WEBAPP_SRC, 'utf8').match(/SIM_RAW\s*=\s*\[([\s\S]*?)\n\];/);
+    const n = m ? (m[1].match(/\[\s*"/g) || []).length : 0;
+    if (!n) throw new Error('grille SIM_RAW introuvable');
+    COUNTS.simulateur = n;
+    console.log(`✓ simulateur : ${n} lignes.`);
+  } catch (e) {
+    console.log('⚠️ simulateur non compté : ' + e.message);
+  }
+}
+
 const prev = readExisting();
 const now = new Date().toISOString();
 
@@ -202,7 +263,9 @@ fs.writeFileSync(CHECKED,
   // vraie date des données : la photo de la base (colonne DT_PHOTO du classeur)
   + 'window.BASE_PHOTO = ' + JSON.stringify(photo) + ';\n'
   // état des deux sources lors de ce passage (logo OK de l'accueil)
-  + 'window.BASE_OK = ' + JSON.stringify({ xlsx: true, json: jsonOk }) + ';\n');
+  + 'window.BASE_OK = ' + JSON.stringify({ xlsx: true, json: jsonOk, depliant: depliantOk }) + ';\n'
+  // mêmes chiffres que la barre du site source (lignes de chaque fichier)
+  + 'window.BASE_COUNTS = ' + JSON.stringify(COUNTS) + ';\n');
 
 if (sameData) {
   console.log(`✓ Données identiques (${eco.size} éco, ${info.size} libellés/prix) — base-eco.js inchangé, ${CHECKED} mis à jour.`);

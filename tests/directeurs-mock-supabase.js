@@ -12,18 +12,19 @@
   save();
   window.__mock = { get db() { return DB; }, save };
   const uuid = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
-  const PK = { shared_docs: ['id'], profiles: ['user_id'], vps_regroupements: ['user_id', 'campagne', 'slot'], vps_listings: ['id'] };
+  const PK = { shared_docs: ['id'], profiles: ['user_id'], vps_regroupements: ['user_id', 'campagne', 'slot'], vps_listings: ['id'], vps_prix: ['user_id', 'ean'] };
   const same = (t, a, b) => (PK[t] || ['id']).every(k => a[k] === b[k]);
 
   function from(t) {
     const rows = () => (DB.tables[t] = DB.tables[t] || []);
-    const filt = []; let op = 'select', payload = null, single = 0, order = null, lim = null, ret = false;
+    const filt = []; let op = 'select', payload = null, single = 0, order = null, lim = null, rng = null, ret = false;
     const match = r => filt.every(([k, v]) => r[k] === v);
     const q = {
       select() { if (op !== 'select') ret = true; return q; },
       eq(k, v) { filt.push([k, v]); return q; },
       order(k, o) { order = [k, !!(o && o.ascending === false)]; return q; },
       limit(n) { lim = n; return q; },
+      range(a, b) { rng = [a, b]; return q; },
       insert(p) { op = 'insert'; payload = p; return q; },
       upsert(p) { op = 'upsert'; payload = p; return q; },
       update(p) { op = 'update'; payload = p; return q; },
@@ -43,6 +44,7 @@
         res = rows().filter(match);
         if (order) res.sort((a, b) => (a[order[0]] < b[order[0]] ? -1 : 1) * (order[1] ? -1 : 1));
         if (lim) res = res.slice(0, lim);
+        if (rng) res = res.slice(rng[0], rng[1] + 1);
         res = JSON.parse(JSON.stringify(res));
       } else if (op === 'insert' || op === 'upsert') {
         for (const p0 of [].concat(payload)) {
