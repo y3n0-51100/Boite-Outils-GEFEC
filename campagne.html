@@ -193,6 +193,10 @@ textarea.form_input{resize:vertical;line-height:1.55;min-height:150px}
 .store_status{grid-column:1/-1;font-size:12px;font-weight:700}
 .store_status:empty{display:none}
 .store_status.is-run{color:var(--warn)} .store_status.is-ok{color:var(--ok)} .store_status.is-ko{color:var(--ko)}
+.store_item.is-pick{grid-template-columns:auto auto minmax(170px,1fr)}
+.store_item.is-pick.is-off .store_main{opacity:.55}
+.store_check{width:18px;height:18px;accent-color:var(--mail);cursor:pointer}
+.store_check:disabled{cursor:not-allowed}
 .progress_bar{grid-column:1/-1;height:4px;border-radius:999px;background:var(--surface-3);overflow:hidden}
 .progress_bar i{display:block;height:100%;width:0;background:var(--mail);transition:width .2s}
 
@@ -237,6 +241,7 @@ textarea.form_input{resize:vertical;line-height:1.55;min-height:150px}
   <nav class="tabs_menu" id="tabs" role="tablist" hidden>
     <button class="tabs_link is-active" data-tab="ops" role="tab" type="button">📅 Opérations <span class="tabs_count" id="cntOps">0</span></button>
     <button class="tabs_link" data-tab="envois" role="tab" type="button">📬 Envois programmés <span class="tabs_count" id="cntDays">0</span></button>
+    <button class="tabs_link" data-tab="tout" role="tab" type="button">🗂 Toutes les affiches <span class="tabs_count" id="cntAll">0</span></button>
     <button class="tabs_link" data-tab="histo" role="tab" type="button">🕘 Historique</button>
   </nav>
 
@@ -385,7 +390,57 @@ textarea.form_input{resize:vertical;line-height:1.55;min-height:150px}
     </details>
   </section>
 
-  <!-- ═════════════ ONGLET 3 · HISTORIQUE ═════════════ -->
+  <!-- ═════════════ ONGLET 3 · TOUTES LES AFFICHES ═════════════ -->
+  <section class="tabs_pane" data-pane="tout" hidden>
+
+    <div class="card_component">
+      <div class="card_head">
+        <div>
+          <div class="card_title">Affiches en cours et à venir</div>
+          <div class="card_desc">Toutes les offres des plans TV et PEM publiés qui ne sont pas terminées, quelle que soit leur date de démarrage et même si elles ont déjà été envoyées. Chaque magasin ne reçoit que les références de sa valorisation.</div>
+        </div>
+      </div>
+      <div class="pills" id="allPills"></div>
+    </div>
+
+    <div class="card_component">
+      <div class="card_head">
+        <div>
+          <div class="card_title">Magasins destinataires</div>
+          <div class="card_desc">Seuls les magasins avec une valorisation de moins de 20 jours, une adresse e-mail et la réception des mails active peuvent être cochés.</div>
+        </div>
+        <div class="card_tools">
+          <button class="button is-small" id="allPickAll" type="button">Tout cocher</button>
+          <button class="button is-small" id="allPickNone" type="button">Tout décocher</button>
+        </div>
+      </div>
+      <div class="store_list" id="allStores"><div class="empty">Chargement…</div></div>
+    </div>
+
+    <div class="card_component">
+      <div class="card_head">
+        <div>
+          <div class="card_title">Mail envoyé</div>
+          <div class="card_desc">Au-delà de 20 Mo de pièces jointes, le magasin reçoit un mail par plan.</div>
+        </div>
+      </div>
+      <div class="form_grid">
+        <label class="form_field is-full">Objet
+          <input class="form_input" type="text" id="allSubject"></label>
+        <label class="form_field is-full">Message
+          <textarea class="form_input" id="allMessage" rows="9"></textarea></label>
+      </div>
+      <div class="form_hint">Champs remplacés : <code>{magasin}</code> <code>{code}</code> <code>{operations}</code>
+        <code>{plans}</code> <code>{affiches}</code> <code>{pages}</code> <code>{date}</code></div>
+      <div class="form_actions">
+        <button class="button is-primary" id="btnAllSend" type="button" disabled>🗂 Envoyer toutes les affiches</button>
+        <button class="button" id="allReset" type="button">Rétablir le texte par défaut</button>
+        <span class="msg" id="allMsg"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════ ONGLET 4 · HISTORIQUE ═════════════ -->
   <section class="tabs_pane" data-pane="histo" hidden>
     <div class="card_component">
       <div class="card_head">

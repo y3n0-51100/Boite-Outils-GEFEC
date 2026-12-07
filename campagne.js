@@ -7,6 +7,8 @@
      · Envois programmés — calendrier des offres TV / PEM par jour de
                            démarrage, magasins (aperçu, envoi immédiat,
                            campagne complète « ancien mode ») ;
+     · Toutes les affiches — envoi groupé, aux magasins cochés, de toutes
+                           les affiches TV / PEM en cours et à venir ;
      · Historique        — tournées (auto_runs) et derniers mails.
    Le travail réel (génération, envoi, mémorisation) est fait par
    auto-engine.js, le même moteur que la tournée quotidienne de 6 h.
@@ -268,6 +270,8 @@
       setMsg('planMsg', 'err', 'Plans promo : ' + e.message);
     }
     renderSchedule();
+    renderAllPills();
+    syncAllSend();
   }
 
   /* Envoi des affiches d'un magasin ; au-delà de 20 Mo de pièces jointes,
@@ -283,7 +287,9 @@
     "Pensez à vérifier les dates de chaque offre avant de les poser en rayon.", '', 'Bonne vente,',
   ].join('\n');
   async function deliverSplit(s, date, res) {
-    const settings = { ...SETTINGS, subject: ALL_SUBJECT, message: ALL_MESSAGE };
+    const settings = { ...SETTINGS,
+      subject: el('allSubject').value.trim() || ALL_SUBJECT,
+      message: el('allMessage').value.trim() || ALL_MESSAGE };
     try { return [await E.deliver(s, date, res, { settings })]; }
     catch (e) {
       // pièces jointes > 20 Mo : un mail par plan
@@ -307,19 +313,102 @@
     if (!await saveEmail(s, list.join(','))) return;
     if (s.mail_enabled === false) { setStatus(s, 'ko', 'Le magasin a désactivé la réception des mails.'); return; }
     if (!confirm(`Envoyer à ${s.name || s.id} TOUTES les affiches TV et PEM en cours et à venir présentes dans sa valorisation ?`)) return;
-    const today = E.parisDate();
-    lock(true); setBar(s, 0);
+    lock(true);
     try {
-      const res = await E.buildStore(s, today, { onStep: stepper(s), operations: OPS, settings: SETTINGS, all: true, ignoreSent: true });
-      setBar(s, null);
-      if (!res.files.length) { setStatus(s, 'ok', 'Aucune offre TV ou PEM en cours ou à venir dans sa valorisation : aucun mail.'); return; }
-      setStatus(s, 'run', `envoi du mail à ${list.join(', ')}…`);
-      const d = await deliverSplit(s, today, res);
-      setStatus(s, 'ok', `Toutes les affiches envoyées à ${d[0].to} — ${res.products} affiche(s), ${res.pages} page(s)${d.length > 1 ? ` en ${d.length} mails` : ''} ✓`);
-      toast(`Toutes les affiches envoyées à ${s.name || s.id} ✓`);
+      const n = await mailAllCore(s, list);
+      if (n) toast(`Toutes les affiches envoyées à ${s.name || s.id} ✓`);
     } catch (e) {
       setBar(s, null); setStatus(s, 'ko', 'Échec : ' + e.message); toast('Échec : ' + e.message, true);
     } finally { lock(false); }
+  }
+  /* génère et envoie ; -> nombre d'affiches envoyées (0 = rien à envoyer) */
+  async function mailAllCore(s, list) {
+    const today = E.parisDate();
+    setBar(s, 0);
+    const res = await E.buildStore(s, today, { onStep: stepper(s), operations: OPS, settings: SETTINGS, all: true, ignoreSent: true });
+    setBar(s, null);
+    if (!res.files.length) { setStatus(s, 'ok', 'Aucune offre TV ou PEM en cours ou à venir dans sa valorisation : aucun mail.'); return 0; }
+    setStatus(s, 'run', `envoi du mail à ${list.join(', ')}…`);
+    const d = await deliverSplit(s, today, res);
+    setStatus(s, 'ok', `Toutes les affiches envoyées à ${d[0].to} — ${res.products} affiche(s), ${res.pages} page(s)${d.length > 1 ? ` en ${d.length} mails` : ''} ✓`);
+    return res.products;
+  }
+
+  /* ════════════════════════ TOUTES LES AFFICHES (envoi groupé) ════════════════════════ */
+  // pourquoi un magasin ne peut pas recevoir l'envoi groupé ('' = il peut)
+  function allBlock(s) {
+    if (s.valo !== 'ok') return s.valo === 'late' ? `valorisation périmée (${s.ageDays} j)` : 'aucune valorisation';
+    if (s.mail_enabled === false) return 'réception des mails désactivée';
+    if (!(s.emails || []).length) return 'aucune adresse e-mail';
+    return '';
+  }
+  const allPicked = () => [...el('allStores').querySelectorAll('[data-pick]:checked')]
+    .map(c => STORES.find(x => String(x.id) === c.closest('.store_item').dataset.id)).filter(Boolean);
+  function renderAllPills() {
+    if (!E) return;
+    const today = E.parisDate();
+    const live = OFFERS.filter(o => o.to && o.to >= today && o.check !== 'bloquant');
+    const cur = live.filter(o => o.from && o.from <= today), next = live.length - cur.length;
+    const n = (l, p) => l.filter(o => o.plan === p).length;
+    const blocked = OFFERS.filter(o => o.to && o.to >= today && o.check === 'bloquant').length;
+    el('cntAll').textContent = live.length;
+    el('allPills').innerHTML = !OFFERS.length
+      ? '<div class="empty">Publiez les plans TV et PEM dans ⚙️ Réglages pour pouvoir les envoyer.</div>'
+      : `<span class="pill is-ok">En cours<b>${cur.length}</b></span>
+        <span class="pill">À venir<b>${next}</b></span>
+        <span class="pill">TV<b>${n(live, 'tv')}</b></span>
+        <span class="pill">PEM<b>${n(live, 'pem')}</b></span>
+        ${blocked ? `<span class="pill is-ko">Bloquées (prix à corriger)<b>${blocked}</b></span>` : ''}`;
+  }
+  function renderAllStores() {
+    const host = el('allStores');
+    if (!STORES.length) { host.innerHTML = '<div class="empty">Aucun magasin enregistré.</div>'; syncAllSend(); return; }
+    // magasins prêts d'abord
+    const list = [...STORES].sort((a, b) => !!allBlock(a) - !!allBlock(b) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    host.innerHTML = list.map(s => {
+      const why = allBlock(s);
+      const sub = [s.id, s.region, why || (s.emails || []).join(', ')].filter(Boolean).join(' · ');
+      return `<div class="store_item is-pick${why ? ' is-off' : ''}" data-id="${esc(s.id)}">
+        <input class="store_check" type="checkbox" data-pick${why ? ' disabled' : ' checked'} aria-label="Envoyer à ${esc(s.name || s.id)}">
+        ${s.valo === 'ok' ? '<span class="tag is-ok">Prêt</span>' : s.valo === 'late' ? '<span class="tag is-warn">Périmée</span>' : '<span class="tag is-ko">Sans valo</span>'}
+        <div class="store_main">
+          <div class="store_name">${esc(s.name || s.id)}</div>
+          <div class="store_sub">${esc(sub)}</div>
+        </div>
+        <div class="progress_bar" hidden><i></i></div>
+        <div class="store_status"></div>
+      </div>`;
+    }).join('');
+    host.querySelectorAll('[data-pick]').forEach(c => c.addEventListener('change', syncAllSend));
+    syncAllSend();
+  }
+  function syncAllSend() {
+    const n = allPicked().length;
+    el('btnAllSend').textContent = `🗂 Envoyer toutes les affiches à ${n} magasin(s)`;
+    el('btnAllSend').disabled = busy || !n || !OFFERS.length;
+  }
+  function pickAll(on) {
+    el('allStores').querySelectorAll('[data-pick]:not(:disabled)').forEach(c => { c.checked = on; });
+    syncAllSend();
+  }
+  async function sendAllBulk() {
+    const targets = allPicked();
+    if (busy || !targets.length) return;
+    if (!confirm(`Envoyer TOUTES les affiches TV et PEM en cours et à venir à ${targets.length} magasin(s) ?\nChaque magasin ne reçoit que les références de sa valorisation.`)) return;
+    lock(true);
+    setMsg('allMsg', '', '');
+    let ok = 0, none = 0, ko = 0, aff = 0;
+    for (const s of targets) {
+      try {
+        const n = await mailAllCore(s, s.emails || []);
+        if (n) { ok++; aff += n; } else none++;
+      } catch (e) { ko++; setBar(s, null); setStatus(s, 'ko', 'Échec : ' + e.message); }
+    }
+    lock(false);
+    const txt = `${ok} magasin(s) servi(s), ${aff} affiche(s)${none ? ` · ${none} sans affiche` : ''}${ko ? ` · ${ko} échec(s)` : ''}`;
+    setMsg('allMsg', ko ? (ok ? 'warn' : 'err') : 'ok', txt);
+    toast(txt, !ok && ko);
+    loadStores();
   }
   function renderSchedule() {
     const host = el('schedule');
@@ -406,6 +495,7 @@
       } catch (e) {}
       STORES.forEach(s => { s.last = lastBy[s.id] || null; });
       renderStores();
+      renderAllStores();
     } catch (e) {
       host.innerHTML = `<div class="empty">Erreur : ${esc(e.message || e)}</div>`;
     }
@@ -469,16 +559,20 @@
     syncLegacyBulk();
   }
   const rowOf = (s) => el('stores').querySelector(`.store_item[data-id="${CSS.escape(String(s.id))}"]`);
+  // la ligne du magasin dans « Envois programmés » et dans « Toutes les affiches »
+  const rowsOf = (s) => document.querySelectorAll(`#stores .store_item[data-id="${CSS.escape(String(s.id))}"], #allStores .store_item[data-id="${CSS.escape(String(s.id))}"]`);
   function setStatus(s, cls, txt) {
-    const row = rowOf(s); if (!row) return;
-    const st = row.querySelector('.store_status');
-    st.className = 'store_status' + (cls ? ' is-' + cls : ''); st.textContent = txt || '';
+    rowsOf(s).forEach(row => {
+      const st = row.querySelector('.store_status');
+      st.className = 'store_status' + (cls ? ' is-' + cls : ''); st.textContent = txt || '';
+    });
   }
   function setBar(s, pct) {
-    const row = rowOf(s); if (!row) return;
-    const bar = row.querySelector('.progress_bar');
-    bar.hidden = pct == null;
-    bar.querySelector('i').style.width = (pct || 0) + '%';
+    rowsOf(s).forEach(row => {
+      const bar = row.querySelector('.progress_bar');
+      bar.hidden = pct == null;
+      bar.querySelector('i').style.width = (pct || 0) + '%';
+    });
   }
   const PHASE = { libs: 'préparation du générateur…', valo: 'lecture de la valorisation…', plans: 'lecture des plans promo…', match: 'croisement plan × valorisation…' };
   const stepper = (s) => (phase, i, n) => {
@@ -493,7 +587,13 @@
       const s = STORES.find(x => String(x.id) === b.closest('.store_item').dataset.id);
       b.disabled = on || (!b.hasAttribute('data-remind') && (!s || s.valo !== 'ok'));
     });
+    el('allStores').querySelectorAll('[data-pick]').forEach(c => {
+      const s = STORES.find(x => String(x.id) === c.closest('.store_item').dataset.id);
+      c.disabled = on || !s || !!allBlock(s);
+    });
+    el('allPickAll').disabled = on; el('allPickNone').disabled = on;
     syncLegacyBulk();
+    syncAllSend();
   }
 
   // « a@x.fr, b@y.fr » -> ['a@x.fr', 'b@y.fr'] (dédoublonné)
@@ -509,6 +609,7 @@
     if (error) { setStatus(s, 'ko', 'Adresses non mémorisées : ' + error.message); return false; }
     s.emails = emails; s.recipients = emails;
     s.auto = s.mail_enabled !== false && emails.length > 0;
+    if (!busy) renderAllStores();
     setStatus(s, 'ok', emails.length ? `Adresse(s) mémorisée(s) ✓${s.auto ? ' — magasin inscrit à l’envoi automatique' : ''}` : 'Adresses retirées.');
     renderPills();
     return true;
@@ -835,6 +936,11 @@
     el('setSave').addEventListener('click', saveSettingsUI);
     el('btnRunNow').addEventListener('click', runNow);
     el('btnAllLegacy').addEventListener('click', legacyAll);
+    el('btnAllSend').addEventListener('click', sendAllBulk);
+    el('allPickAll').addEventListener('click', () => pickAll(true));
+    el('allPickNone').addEventListener('click', () => pickAll(false));
+    el('allReset').addEventListener('click', () => { el('allSubject').value = ALL_SUBJECT; el('allMessage').value = ALL_MESSAGE; });
+    el('allSubject').value = ALL_SUBJECT; el('allMessage').value = ALL_MESSAGE;
 
     sb = getSb();
     if (!sb) { guard('<b>Configuration Supabase manquante.</b><br>Vérifiez <code>app-config.js</code>.'); return; }
@@ -853,7 +959,7 @@
     el('tabs').hidden = false;
     let tab = 'ops';
     try { tab = localStorage.getItem('gefec_campagne_tab') || 'ops'; } catch (e) {}
-    showTab(['ops', 'envois', 'histo'].includes(tab) ? tab : 'ops');
+    showTab(['ops', 'envois', 'tout', 'histo'].includes(tab) ? tab : 'ops');
     el('previewDate').value = E.parisDate();
     resetOpForm();
 
