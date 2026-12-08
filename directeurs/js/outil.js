@@ -541,11 +541,21 @@
           btnEan('verrou', 'Verrou', nV) + btnEan('vieux', 'Vieux stock', nA) +
         '</div>' +
       '</div>' +
-      '<div class="result_chips">' +
-        '<span class="result_chip"><b>' + fmt(st.uniques) + '</b> produits différents lus</span>' +
-        (st.doublons ? '<span class="result_chip"><b>' + fmt(st.doublons) + '</b> présents dans Verrou ET Vieux stock (comptés une fois)</span>' : '') +
-        '<span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
-        '<span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
+      // le calcul détaillé, étape par étape, jusqu'au nombre à intégrer
+      '<div class="result_calc">' +
+        '<div class="result_calc-row">' +
+          (S.slots.verrou ? '<span class="result_chip"><b>' + fmt(S.slots.verrou.products.length) + '</b> verrouillés</span>' : '') +
+          (S.slots.verrou && S.slots.vieux ? '<span class="result_op">+</span>' : '') +
+          (S.slots.vieux ? '<span class="result_chip"><b>' + fmt(S.slots.vieux.products.length) + '</b> vieux stock</span>' : '') +
+          (st.doublons ? '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.doublons) + '</b> en double (verrouillés ET vieux stock, comptés une fois)</span>' : '') +
+          '<span class="result_op">=</span><span class="result_chip is-total"><b>' + fmt(st.uniques) + '</b> produits différents</span>' +
+        '</div>' +
+        '<div class="result_calc-row">' +
+          '<span class="result_chip is-total"><b>' + fmt(st.uniques) + '</b> produits différents</span>' +
+          '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
+          '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
+          '<span class="result_op">=</span><span class="result_chip is-total"><b>' + fmt(st.aGarder) + '</b> à intégrer</span>' +
+        '</div>' +
       '</div>' +
       '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Vieux stock</b> : aucun EAN en double.' +
         (isVp() ? ' Puis saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).' : '') + '</span>' +

@@ -114,7 +114,7 @@ function serveur() {
   await p.waitForSelector('.result_count', { timeout: 20000 });
   await p.waitForFunction(() => document.querySelectorAll('.slot_saved').length === 2 && !/Sauvegarde…/.test(document.querySelector('.slot_grid').textContent));
   ok(await p.textContent('.result_count') === '3', 'listing : 3 produits en stock hors médias');
-  ok(/présents dans Verrou ET Vieux stock/.test(await p.textContent('.result_chips')), 'doublon Verrou / Vieux stock signalé et compté une fois');
+  ok(/en double \(verrouillés ET vieux stock/.test(await p.textContent('.result_calc')), 'doublon Verrou / Vieux stock signalé et compté une fois');
   const eans = await p.$$eval('#resultBody > .table_wrap .is-ean', t => t.map(x => x.textContent));
   ok(JSON.stringify(eans) === JSON.stringify([F.EAN.C, F.EAN.D, F.EAN.E]), 'EAN attendus (C, D, E) : ' + eans.join(','));
   await p.waitForSelector('.histo_item');
