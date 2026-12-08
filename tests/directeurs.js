@@ -271,7 +271,11 @@ function serveur() {
   const rEan = await visS();
   await s2.p.fill('#listFiltres [data-f="q"]', '3000 0000 0005');
   const rPart = await visS();
+  await s2.p.fill('#listFiltres [data-f="q"]', F.EAN.C.slice(-6));
+  const rMed = await s2.p.$$eval('details[open] table[data-liste="centrale"] tbody tr:not(.table_sect):not(.hide) .is-ean', t => t.map(x => x.textContent).join());
+  ok(rMed === F.EAN.C && (await visS()) === '' && /1 résultat/.test(await s2.p.$eval('table[data-liste="centrale"]', t => t.closest('details').querySelector('summary').textContent)), 'Soldes : recherche aussi dans « déjà dans les médias » (C, liste ouverte toute seule)');
   await s2.p.fill('#listFiltres [data-f="q"]', '');
+  ok(!(await s2.p.$eval('table[data-liste="centrale"]', t => t.closest('details').open)), 'Soldes : recherche effacée → liste « déjà dans les médias » refermée');
   ok(rEan === F.EAN.D && rPart === F.EAN.E && (await visS()).split(',').length === 3, 'Soldes : recherche par EAN complet (D), partiel avec espaces (E), puis effacée');
   // un produit des deux regroupements ne va que dans le fichier Vieux stock
   const rep = await s2.p.evaluate(() => {
