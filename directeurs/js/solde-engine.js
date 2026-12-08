@@ -73,6 +73,8 @@
   function detectKind(items) {
     const head = norm(items.slice(0, 400).map(i => i.text).join(' '));
     if (/liste des produits soldes/.test(head) && /regroupement/.test(head)) return 'regroupement';
+    if (/valorisation stock ancien/.test(head)) return 'ancien';
+    if (/valorisation du stock/.test(head) && /code produit/.test(head)) return 'valorisation';
     if (/liste des prix de vente magasin/.test(head) || /media n/.test(head)) return 'centrale';
     return 'inconnu';
   }
@@ -247,5 +249,126 @@
     };
   }
 
-  return { eanKey, ean13, extractItems, detectKind, parseCentrale, parseRegroupement, compare };
+  /* ── Valorisation complète du stock (Nosica « VALORISATION DU STOCK ») ──
+     Tout le stock du magasin, une ligne par produit : V (verrouillé) · Code
+     produit · Libellé · Stock dépôts sélectionnés (total) · Stock expo · PAMPU…
+     Renvoie tous les produits (pour le stock du vieux stock) et, en products,
+     les seuls VERROUILLÉS (sigle V dans la première colonne). */
+  const ENTIER = /^-?\d{1,3}(?: \d{3})*$|^-?\d+$/;
+  const entier = t => parseInt(String(t).replace(/\s/g, ''), 10);
+
+  function parseValorisation(items, fileName) {
+    const meta = { fileName: fileName || '', magasin: '', regroupement: 'Valorisation du stock', dateSolde: '', type: 'verrou', label: 'Verrou' };
+    const tous = [], issues = [];
+    let secteur = '';
+    for (const pageItems of byPage(items)) {
+      // colonnes recalées sur les en-têtes de LA page lue (positions relevées en filet)
+      const code = pageItems.find(i => /^code produit$/i.test(i.text));
+      const sd = pageItems.find(i => /^stock d[ée]p[oô]ts$/i.test(i.text));
+      const se = pageItems.find(i => /^stock$/i.test(i.text) && (!sd || Math.abs(i.y - sd.y) < 6));
+      const pampu = pageItems.find(i => /^pampu$/i.test(i.text) && (!sd || Math.abs(i.y - sd.y) < 6));
+      const L = {
+        lib: code ? code.x + code.w + 10 : 100,
+        depMin: sd ? sd.x - 5 : 293,
+        expMin: se ? se.x - 5 : 345,
+        numMax: pampu ? pampu.x - 5 : 390,
+        headerCut: code ? code.y - 12 : Infinity,
+      };
+      for (const row of rowsOfPage(pageItems)) {
+        const txt = row.items.map(i => i.text).join(' ');
+        let m;
+        if (!meta.magasin && (m = txt.match(/^Magasin\s*:\s*(.+)$/i))) meta.magasin = m[1].trim();
+        if (!meta.dateSolde && (m = txt.match(/^Date\s*:\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i))) meta.dateSolde = m[1];
+        if (row.y >= L.headerCut) continue;
+        if (/^sous-total|^total/i.test(txt.trim())) continue;
+        if ((m = txt.match(/^secteur\s*:\s*(.+)$/i))) { secteur = m[1].trim(); continue; }
+        const codeIt = row.items.find(i => i.x < L.lib && EAN_RE.test(i.text));
+        if (!codeIt) continue;
+        const verrou = row.items.some(i => i.x < codeIt.x && /^V$/i.test(i.text));
+        const lib = [];
+        let ttl = null, expo = null;
+        for (const it of row.items) {
+          if (it === codeIt || it.x < codeIt.x) continue;
+          if (it.x < L.depMin) { lib.push(it.text); continue; }
+          if (!ENTIER.test(it.text)) continue;
+          if (it.x < L.expMin) { if (ttl === null) ttl = entier(it.text); }
+          else if (it.x < L.numMax) { if (expo === null) expo = entier(it.text); }
+        }
+        if (ttl === null) issues.push({ ean: ean13(codeIt.text), libelle: lib.join(' '), raison: 'stock illisible' });
+        tous.push({
+          ean: ean13(codeIt.text), key: eanKey(codeIt.text), secteur, libelle: lib.join(' ').replace(/\s+/g, ' ').trim(),
+          famille: '', marque: '', origine: verrou ? 'VER' : '', prixRef: '',
+          hexp: ttl !== null && expo !== null ? ttl - expo : null, expo, ttl, page: codeIt.page, verrou,
+        });
+      }
+    }
+    return { meta, products: tous.filter(p => p.verrou), tous, issues };
+  }
+
+  /* ── Stock ancien (Bi4BUT « Détails de la valorisation Stock Ancien ») ──
+     Tableau large coupé sur trois pages qui se suivent, lignes alignées :
+       A : enseigne · magasin · DOMAINE · RAYON …
+       B : FAMILLE · SOUS FAMILLE · Ean13 · libellé (tronqué)
+       C : Libellé PRODUIT (complet) · Valorisation stock ancien (€)
+     Le fichier ne donne AUCUNE quantité : le stock vient de la valorisation
+     complète (lierStock). */
+  function parseStockAncien(items, fileName) {
+    const meta = { fileName: fileName || '', magasin: '', regroupement: 'Stock ancien (+ 1 an)', dateSolde: '', type: 'vieux', label: 'Vieux stock' };
+    const pages = byPage(items);
+    const parNum = new Map(pages.map(p => [p[0].page, p]));
+    const aDesEan = pg => !!pg && pg.some(i => /^\d{13}$/.test(i.text));
+    const products = [], vus = new Set();
+    const MONTANT = /^-?[\d ]*,\d+$/;
+    for (const pg of pages) {
+      for (const row of rowsOfPage(pg)) {
+        const txt = row.items.map(i => i.text).join(' ');
+        let m;
+        if (!meta.magasin && (m = txt.match(/^Domaine Organisation\s+(.+)$/i))) meta.magasin = m[1].trim();
+        if (!meta.dateSolde && (m = txt.match(/^Date\s+(\d{1,2}\/\d{1,2}\/\d{2,4})$/i))) meta.dateSolde = m[1];
+      }
+      if (!aDesEan(pg)) continue;
+      const n = pg[0].page, avant = parNum.get(n - 1), apres = parNum.get(n + 1);
+      for (const e of pg.filter(i => /^\d{13}$/.test(i.text))) {
+        const key = eanKey(e.text);
+        if (vus.has(key)) continue;
+        vus.add(key);
+        const memeLigne = it => Math.abs(it.y - e.y) <= 2;
+        const ligne = pg.filter(memeLigne).sort((a, b) => a.x - b.x);
+        const gauche = ligne.filter(i => i.x < e.x);
+        let libelle = ligne.filter(i => i.x > e.x).map(i => i.text).join(' ');
+        let valeur = '', domaine = '';
+        if (apres && !aDesEan(apres)) {
+          // valeur = dernière colonne (la plus à droite) ; le reste = libellé
+          // complet, parfois coupé en plusieurs morceaux (« CREP » + « 791 »)
+          const r = apres.filter(memeLigne).sort((x, y) => x.x - y.x);
+          const der = r[r.length - 1];
+          if (der && r.length > 1 && (MONTANT.test(der.text) || /^-?\d{1,3}(?: \d{3})*$/.test(der.text))) { valeur = der.text; r.pop(); }
+          if (r.length) libelle = r.map(i => i.text).join(' ');
+        }
+        if (avant && !aDesEan(avant)) {
+          const r = avant.filter(memeLigne).sort((a, b) => a.x - b.x);
+          if (r[2]) domaine = r[2].text;      // enseigne · magasin · DOMAINE
+        }
+        products.push({
+          ean: ean13(e.text), key, secteur: domaine, libelle: libelle.trim(),
+          famille: gauche[0] ? gauche[0].text : '', sousFamille: gauche[1] ? gauche[1].text : '',
+          marque: '', origine: 'ANC', prixRef: '', valeur, hexp: null, expo: null, ttl: null, page: e.page,
+        });
+      }
+    }
+    return { meta, products, issues: [] };
+  }
+
+  // Stock du vieux stock : pris dans la valorisation complète (même EAN).
+  // Absent de la valorisation = plus en stock (0). Renvoie de nouveaux objets.
+  function lierStock(ancienProducts, valoTous) {
+    const parCle = new Map((valoTous || []).map(p => [p.key, p]));
+    return ancienProducts.map(p => {
+      const v = parCle.get(p.key);
+      if (!v) return Object.assign({}, p, { hexp: 0, expo: 0, ttl: 0, horsValo: true });
+      return Object.assign({}, p, { secteur: v.secteur || p.secteur, libelle: v.libelle || p.libelle, hexp: v.hexp, expo: v.expo, ttl: v.ttl, horsValo: false });
+    });
+  }
+
+  return { eanKey, ean13, extractItems, detectKind, parseCentrale, parseRegroupement, parseValorisation, parseStockAncien, lierStock, compare };
 }));

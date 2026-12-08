@@ -17,6 +17,12 @@
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 
   const SLOTS = { verrou: 'Verrou', vieux: 'Vieux stock' };
+  // fichiers déposés par le directeur (la place garde son nom Verrou / Vieux stock
+  // dans le listing, les doublons et les deux PDF des EAN)
+  const SLOT_UI = {
+    verrou: { titre: 'Valorisation complète', aide: 'PDF Nosica « Valorisation du stock » : les produits verrouillés (sigle V) sont détectés tout seuls' },
+    vieux:  { titre: 'Stock ancien (+ 1 an)', aide: 'PDF Bi4BUT « Détails de la valorisation Stock Ancien »' },
+  };
   const BUCKET_RG = 'vps-regroupements';
   const $ = id => document.getElementById(id);
   const V = () => window.VPS;
@@ -241,21 +247,39 @@
     const out = S.alertes.slice();
     const a = S.slots.verrou, b = S.slots.vieux;
     if (a && b && a.meta.magasin && b.meta.magasin && a.meta.magasin !== b.meta.magasin)
-      out.push({ kind: 'warn', msg: 'Attention : les deux regroupements ne viennent pas du même magasin (' + a.meta.magasin + ' / ' + b.meta.magasin + ').' });
+      out.push({ kind: 'warn', msg: 'Attention : les deux fichiers ne viennent pas du même magasin (' + a.meta.magasin + ' / ' + b.meta.magasin + ').' });
+    if (b && b.ancien && !(a && a.tous))
+      out.push({ kind: 'warn', msg: 'Le stock ancien ne donne pas de quantités : le stock de ces produits est lu dans la valorisation complète. Déposez-la pour les voir en stock.' });
     $('rgAlertes').innerHTML = out.map(x => '<div class="alert_component is-' + x.kind + '">' + esc(x.msg) + '</div>').join('');
   }
 
-  // lit un regroupement ; null + alerte si ce n'en est pas un
+  // lit un fichier du directeur ; null + alerte si ce n'est pas un format attendu
+  //   · valorisation complète Nosica → place Verrou (seuls les produits V)
+  //   · stock ancien Bi4BUT          → place Vieux stock (stock lu dans la valorisation)
+  //   · ancien format « Liste des produits soldes » toujours accepté
   async function parserRegroupement(f) {
     const items = await readItems(f);
     const kind = E.detectKind(items);
     if (kind === 'centrale') {
-      addAlerte('bad', '« ' + f.name + ' » est un média de la centrale, pas un regroupement : les médias sont déjà publiés par l\'administrateur. Déposez vos regroupements Verrou et Vieux stock.');
+      addAlerte('bad', '« ' + f.name + ' » est un média de la centrale : les médias sont déjà publiés par l\'administrateur. Déposez votre valorisation complète et votre stock ancien.');
       return null;
+    }
+    if (kind === 'valorisation') {
+      const v = E.parseValorisation(items, f.name);
+      if (!v.tous.length) { addAlerte('bad', 'Aucun produit lu dans la valorisation « ' + f.name + ' ».'); return null; }
+      if (!v.products.length) addAlerte('warn', 'Aucun produit verrouillé (sigle V) dans « ' + f.name + ' ».');
+      if (v.issues.length) addAlerte('warn', v.issues.length + ' produit(s) de « ' + f.name + ' » ont un stock illisible : ils sont comptés sans stock.');
+      return v;
+    }
+    if (kind === 'ancien') {
+      const a = E.parseStockAncien(items, f.name);
+      if (!a.products.length) { addAlerte('bad', 'Aucun produit lu dans le stock ancien « ' + f.name + ' ».'); return null; }
+      a.ancien = a.products;
+      return a;
     }
     const g = E.parseRegroupement(items, f.name);
     // même édition Nosica pour tous : si l'intitulé diffère, on accepte tant que des produits sont lus
-    if (kind !== 'regroupement' && !g.products.length) { addAlerte('bad', '« ' + f.name + ' » n\'est pas un regroupement Nosica (« Liste des produits soldes »).'); return null; }
+    if (kind !== 'regroupement' && !g.products.length) { addAlerte('bad', '« ' + f.name + ' » n\'est ni une valorisation complète Nosica (« Valorisation du stock ») ni un stock ancien Bi4BUT (« Détails de la valorisation Stock Ancien »).'); return null; }
     if (!g.products.length) { addAlerte('bad', 'Aucun produit lu dans « ' + f.name + ' ».'); return null; }
     if (g.issues.length) addAlerte('warn', g.issues.length + ' produit(s) de « ' + f.name + ' » ont un stock illisible : ils sont comptés sans stock.');
     return g;
@@ -267,7 +291,7 @@
     let pdfs;
     try { pdfs = await flattenPdfs(files); }
     catch (e) { addAlerte('bad', 'ZIP illisible : ' + (e.message || e)); return; }
-    if (!pdfs.length) { addAlerte('bad', 'Déposez les PDF de vos regroupements (« Liste des produits soldes » de Nosica).'); return; }
+    if (!pdfs.length) { addAlerte('bad', 'Déposez vos deux PDF : la valorisation complète et le stock ancien.'); return; }
     for (const f of pdfs) {
       const temp = slotVise && !etat.slots[slotVise] ? slotVise : (!etat.slots.verrou ? 'verrou' : !etat.slots.vieux ? 'vieux' : slotVise || 'verrou');
       etat.busy[temp] = true; renderSlots();
@@ -278,8 +302,8 @@
         const slot = g.meta.type === 'verrou' || g.meta.type === 'vieux' ? g.meta.type : temp;
         g.meta.label = SLOTS[slot];
         if (etat.slots[slot] && etat.slots[slot].file.name !== f.name)
-          addAlerte('warn', 'Le regroupement ' + SLOTS[slot] + ' a été remplacé par « ' + f.name + ' ».');
-        etat.slots[slot] = { file: f, meta: g.meta, products: g.products, savedAt: null, saving: true };
+          addAlerte('warn', SLOT_UI[slot].titre + ' remplacé(e) par « ' + f.name + ' ».');
+        etat.slots[slot] = { file: f, meta: g.meta, products: g.products, tous: g.tous, ancien: g.ancien, savedAt: null, saving: true };
         sauverSlot(etat, slot);
       } catch (e) {
         addAlerte('bad', '« ' + f.name + ' » illisible : ' + (e.message || e));
@@ -307,7 +331,7 @@
       if (e2) throw e2;
       g.savedAt = now;
     } catch (e) {
-      if (etat === S) addAlerte('warn', 'Sauvegarde du regroupement ' + SLOTS[slot] + ' impossible : ' + (e.message || e) + '. Le listing reste utilisable.');
+      if (etat === S) addAlerte('warn', 'Sauvegarde du fichier ' + SLOT_UI[slot].titre + ' impossible : ' + (e.message || e) + '. Le listing reste utilisable.');
     } finally {
       g.saving = false;
       if (etat === S) renderSlots();
@@ -344,9 +368,9 @@
         const g = await parserRegroupement(f);
         if (etat !== S || !g || etat.slots[row.slot]) continue;
         g.meta.label = SLOTS[row.slot];
-        etat.slots[row.slot] = { file: f, meta: g.meta, products: g.products, savedAt: row.updated_at, saving: false, restaure: true };
+        etat.slots[row.slot] = { file: f, meta: g.meta, products: g.products, tous: g.tous, ancien: g.ancien, savedAt: row.updated_at, saving: false, restaure: true };
       } catch (e) {
-        if (etat === S) addAlerte('warn', 'Le regroupement ' + SLOTS[row.slot] + ' sauvegardé n\'a pas pu être rechargé : déposez-le à nouveau.');
+        if (etat === S) addAlerte('warn', 'Le fichier ' + SLOT_UI[row.slot].titre + ' sauvegardé n\'a pas pu être rechargé : déposez-le à nouveau.');
       } finally {
         etat.busy[row.slot] = false;
       }
@@ -355,29 +379,43 @@
     renderSlots(); maybeRun();
   }
 
+  // stock ancien : quantités prises dans la valorisation complète (même EAN)
+  function lierVieux() {
+    const a = S.slots.vieux, v = S.slots.verrou;
+    if (!a || !a.ancien) return;
+    a.products = v && v.tous ? E.lierStock(a.ancien, v.tous) : a.ancien.map(p => Object.assign({}, p));
+  }
+
   function renderSlots() {
+    lierVieux();
     document.querySelectorAll('.slot_component').forEach(el => {
       const k = el.dataset.slot, g = S.slots[k];
       el.classList.toggle('is-filled', !!g);
       el.classList.toggle('is-busy', S.busy[k]);
       if (S.busy[k]) {
-        el.innerHTML = '<div class="busy_component"><div class="busy_spinner"></div>Lecture du regroupement…</div>';
+        el.innerHTML = '<div class="busy_component"><div class="busy_spinner"></div>Lecture du fichier…</div>';
       } else if (g) {
         const n = g.products.length, enStock = g.products.filter(p => p.ttl > 0).length;
+        const lignes = g.tous
+          ? fmt(g.tous.length) + ' produits en stock · <b>' + fmt(n) + ' verrouillés</b>'
+          : g.ancien
+            ? fmt(n) + ' produits de plus d\'un an · ' + (S.slots.verrou && S.slots.verrou.tous ? fmt(enStock) + ' encore en stock' : 'stock lu dans la valorisation')
+            : fmt(n) + ' produits · ' + fmt(enStock) + ' en stock';
         const sauve = g.saving ? '<span class="slot_saved" style="color:var(--c-text-3)">Sauvegarde…</span>'
           : g.savedAt ? '<span class="slot_saved">✓ Sauvegardé le ' + esc(dateHeure(g.savedAt)) + '</span>' : '';
         el.innerHTML =
           '<div class="slot_icon">' + ICON_OK + '</div>' +
-          '<div class="slot_label">' + SLOTS[k] + '</div>' +
+          '<div class="slot_label">' + (g.tous || g.ancien ? SLOT_UI[k].titre : SLOTS[k]) + '</div>' +
           '<div class="slot_meta"><b>' + esc(g.meta.regroupement || g.file.name) + '</b><br>' +
             (g.meta.magasin ? esc(g.meta.magasin) + '<br>' : '') +
             (g.meta.dateSolde ? 'Date : ' + esc(g.meta.dateSolde) + '<br>' : '') +
-            fmt(n) + ' produits · ' + fmt(enStock) + ' en stock<br>' + sauve + '</div>' +
+            lignes + '<br>' + sauve + '</div>' +
           '<button class="button is-link slot_remove" type="button" data-remove="' + k + '" title="Retirer ce fichier">✕ Retirer</button>';
       } else {
         el.innerHTML =
           '<div class="slot_icon">' + ICON_FILE + '</div>' +
-          '<div class="slot_label">Regroupement ' + SLOTS[k] + '</div>' +
+          '<div class="slot_label">' + SLOT_UI[k].titre + '</div>' +
+          '<div class="slot_hint">' + SLOT_UI[k].aide + '</div>' +
           '<div class="slot_hint">Glissez le PDF ici ou cliquez pour le choisir</div>';
       }
     });
@@ -389,6 +427,7 @@
   const alleger = p => ({ ean: p.ean, libelle: p.libelle, famille: p.famille, marque: p.marque, secteur: p.secteur, sources: p.sources, hexp: p.hexp, expo: p.expo, ttl: p.ttl, prixRef: p.prixRef });
 
   function maybeRun() {
+    lierVieux();
     const gs = groupes();
     if (!S.medias || !gs.length || S.mediasBusy) { S.result = null; renderResult(); return; }
     S.result = E.compare(S.medias.keys, gs);
@@ -478,7 +517,7 @@
     const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN Nosica ' + nom + ' (' + fmt(n) + ')</button>';
     const seul = !(S.slots.verrou && S.slots.vieux);
     body.innerHTML =
-      (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
+      (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul fichier déposé : ajoutez le second pour un listing complet.</div>' : '') +
       '<div class="result_top">' +
         '<div><div class="result_count">' + fmt(st.aGarder) + '</div><div class="result_count-label">produits en stock absents des médias ' + esc(C.nom) + '</div></div>' +
         '<div class="result_actions">' +
