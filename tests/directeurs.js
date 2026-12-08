@@ -264,6 +264,15 @@ function serveur() {
   const eV = await eansPdf('verrou'), eA = await eansPdf('vieux');
   ok(/^ean-nosica-verrou-soldes-142-/.test(eV.nom) && /^ean-nosica-vieux-stock-soldes-142-/.test(eA.nom), 'Soldes : deux PDF des EAN Nosica (' + eV.nom + ' / ' + eA.nom + ')');
   ok(JSON.stringify(eV.eans) === JSON.stringify([F.EAN.A, F.EAN.D]) && JSON.stringify(eA.eans) === JSON.stringify([F.EAN.E]), 'Soldes : EAN Verrou A, D — Vieux stock E');
+  // Soldes : recherche dynamique EAN complet / partiel / référence
+  const visS = () => s2.p.$$eval('#listTable tbody tr:not(.table_sect):not(.hide) .is-ean', t => t.map(x => x.textContent).join());
+  ok(await s2.p.$$eval('#listFiltres select', x => x.length) === 0, 'Soldes : barre de recherche seule (sans filtres VP)');
+  await s2.p.fill('#listFiltres [data-f="q"]', F.EAN.D);
+  const rEan = await visS();
+  await s2.p.fill('#listFiltres [data-f="q"]', '3000 0000 0005');
+  const rPart = await visS();
+  await s2.p.fill('#listFiltres [data-f="q"]', '');
+  ok(rEan === F.EAN.D && rPart === F.EAN.E && (await visS()).split(',').length === 3, 'Soldes : recherche par EAN complet (D), partiel avec espaces (E), puis effacée');
   // un produit des deux regroupements ne va que dans le fichier Vieux stock
   const rep = await s2.p.evaluate(() => {
     const l = { lignes: [{ ean: '1', sources: ['Verrou', 'Vieux stock'] }, { ean: '2', sources: ['Verrou'] }, { ean: '3', sources: ['Vieux stock'] }] };
