@@ -452,22 +452,24 @@
   const regLabel = p => (p.sources || []).length > 1 ? 'Doublon (Verrou + Vieux stock)' : ((p.sources || [])[0] || '');
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  /* Barre de filtres du listing : recherche dynamique par EAN (complet ou
-     partiel) ou référence / libellé ; en Ventes privées, s'ajoutent secteur,
-     famille, marque, regroupement et expo. Le filtrage masque les lignes du
-     tableau (et les titres de secteur vidés) sans le redessiner. */
-  function filtresHtml(list, complet) {
+  /* Barre de recherche de l'étape 3 : recherche dynamique par EAN (complet
+     ou partiel) ou référence / libellé, dans TOUTES les listes (à intégrer,
+     déjà dans les médias, sans stock) ; en Ventes privées, s'ajoutent
+     secteur, famille, marque, regroupement et expo. Le filtrage masque les
+     lignes (et les titres de secteur vidés) sans redessiner les tableaux ;
+     une liste repliée qui contient des résultats s'ouvre toute seule. */
+  function filtresHtml(list, complet, nListing) {
     const opts = (cle, label) => {
       const vals = [...new Set(list.map(p => (cle === 'regroupement' ? regLabel(p) : p[cle]) || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
       return '<select class="form_input listf_select" data-f="' + cle + '"><option value="">' + label + '</option>' +
         vals.map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('') + '</select>';
     };
     return '<div class="listf_bar" id="listFiltres">' +
-      '<input class="form_input listf_search" data-f="q" type="search" autocomplete="off" placeholder="EAN (complet ou partiel) ou référence…">' +
+      '<input class="form_input listf_search" data-f="q" type="search" autocomplete="off" placeholder="Rechercher partout : EAN (complet ou partiel) ou référence…">' +
       (complet ? opts('secteur', 'Secteur (tous)') + opts('famille', 'Famille (toutes)') + opts('marque', 'Marque (toutes)') + opts('regroupement', 'Regroupement (tous)') +
       '<select class="form_input listf_select" data-f="expo"><option value="">Expo (toutes)</option><option value="oui">Avec expo</option><option value="non">Sans expo</option></select>' : '') +
       '<button class="button is-small" data-f-reset type="button">✕ Effacer</button>' +
-      '<span class="listf_count" id="listFiltresCount">' + fmt(list.length) + ' / ' + fmt(list.length) + ' produits</span>' +
+      '<span class="listf_count" id="listFiltresCount">' + fmt(nListing) + ' / ' + fmt(nListing) + ' produits</span>' +
     '</div>';
   }
   function filtrerListing() {
@@ -477,37 +479,47 @@
     const q = norm(f.q).trim();
     // un EAN tapé avec des espaces (« 3045 387 ») se cherche sans eux
     const qEan = /^[\d\s]+$/.test(q) ? q.replace(/\s+/g, '') : null;
-    const rows = $('listTable').querySelectorAll('tbody tr');
-    let n = 0, total = 0, sectRow = null, sectVus = 0;
-    const fermer = () => { if (sectRow) sectRow.classList.toggle('hide', !sectVus); };
-    rows.forEach(tr => {
-      if (tr.classList.contains('table_sect')) { fermer(); sectRow = tr; sectVus = 0; return; }
-      total++;
-      const d = tr.dataset;
-      const ok = (!q || d.q.includes(q) || (qEan && d.ean.includes(qEan))) && (!f.secteur || d.secteur === f.secteur) && (!f.famille || d.famille === f.famille) &&
-        (!f.marque || d.marque === f.marque) && (!f.regroupement || d.reg === f.regroupement) &&
-        (!f.expo || (f.expo === 'oui') === (d.expo === '1'));
-      tr.classList.toggle('hide', !ok);
-      if (ok) { n++; sectVus++; }
+    const actif = Object.values(f).some(v => String(v).trim());
+    $('resultBody').querySelectorAll('table[data-liste]').forEach(table => {
+      let n = 0, total = 0, sectRow = null, sectVus = 0;
+      const fermer = () => { if (sectRow) sectRow.classList.toggle('hide', !sectVus); };
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        if (tr.classList.contains('table_sect')) { fermer(); sectRow = tr; sectVus = 0; return; }
+        total++;
+        const d = tr.dataset;
+        const ok = (!q || d.q.includes(q) || (qEan && d.ean.includes(qEan))) && (!f.secteur || d.secteur === f.secteur) && (!f.famille || d.famille === f.famille) &&
+          (!f.marque || d.marque === f.marque) && (!f.regroupement || d.reg === f.regroupement) &&
+          (!f.expo || (f.expo === 'oui') === (d.expo === '1'));
+        tr.classList.toggle('hide', !ok);
+        if (ok) { n++; sectVus++; }
+      });
+      fermer();
+      if (table.id === 'listTable') { $('listFiltresCount').textContent = fmt(n) + ' / ' + fmt(total) + ' produits'; return; }
+      // liste repliée : nombre de résultats dans le titre, ouverte s'il y en a
+      const det = table.closest('details'); if (!det) return;
+      const sum = det.querySelector('summary');
+      sum.textContent = sum.dataset.titre + (actif ? ' — ' + (n ? fmt(n) + ' résultat' + (n > 1 ? 's' : '') : 'aucun résultat') : '');
+      if (actif && n) { if (!det.open) { det.open = true; det.dataset.auto = '1'; } }
+      else if (det.dataset.auto) { det.open = false; delete det.dataset.auto; }
     });
-    fermer();
-    $('listFiltresCount').textContent = fmt(n) + ' / ' + fmt(total) + ' produits';
   }
 
-  function tableHtml(list, filtrable, complet) {
+  function tableHtml(list, liste) {
     let rows = '', sect = null;
     for (const p of list) {
       if (p.secteur !== sect) { sect = p.secteur; rows += '<tr class="table_sect"><td colspan="8">' + esc(sect || 'SANS SECTEUR') + '</td></tr>'; }
       const deux = p.sources.length > 1 ? '<span class="table_badge" title="Présent dans les deux regroupements, compté une fois">×2</span>' : '';
-      const data = filtrable ? ' data-q="' + esc(norm(p.ean + ' ' + p.libelle)) + '" data-ean="' + esc(p.ean) + '" data-secteur="' + esc(p.secteur || '') + '" data-famille="' + esc(p.famille || '') +
-        '" data-marque="' + esc(p.marque || '') + '" data-reg="' + esc(regLabel(p)) + '" data-expo="' + (p.expo > 0 ? '1' : '0') + '"' : '';
+      const data = ' data-q="' + esc(norm(p.ean + ' ' + p.libelle)) + '" data-ean="' + esc(p.ean) + '" data-secteur="' + esc(p.secteur || '') + '" data-famille="' + esc(p.famille || '') +
+        '" data-marque="' + esc(p.marque || '') + '" data-reg="' + esc(regLabel(p)) + '" data-expo="' + (p.expo > 0 ? '1' : '0') + '"';
       rows += '<tr' + data + '><td class="is-ean">' + esc(p.ean) + '</td><td>' + esc(p.libelle) + '</td><td>' + esc(p.famille) + '</td><td>' + esc(p.marque) + '</td>' +
         '<td>' + esc(p.sources.join(' + ')) + deux + '</td>' +
         '<td class="is-num">' + (p.expo === null ? '' : p.expo) + '</td><td class="is-num"><b>' + (p.ttl === null ? '?' : p.ttl) + '</b></td><td class="is-num">' + esc(p.prixRef) + '</td></tr>';
     }
-    return (filtrable ? filtresHtml(list, complet) : '') + '<div class="table_wrap"><table class="table_component"' + (filtrable ? ' id="listTable"' : '') + '><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
+    return '<div class="table_wrap"><table class="table_component" data-liste="' + liste + '"' + (liste === 'listing' ? ' id="listTable"' : '') + '><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
       '<th class="is-num">Expo</th><th class="is-num">Stock total</th><th class="is-num">Prix réf. TTC</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
+  const detailsHtml = (list, liste, titre) => list.length
+    ? '<details class="details_component"><summary data-titre="' + esc(titre) + '">' + esc(titre) + '</summary>' + tableHtml(list, liste) + '</details>' : '';
 
   function renderResult() {
     const card = $('resultCard'), body = $('resultBody');
@@ -538,9 +550,10 @@
       '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Vieux stock</b> : aucun EAN en double.' +
         (isVp() ? ' Puis saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).' : '') + '</span>' +
         '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
-      (st.aGarder ? tableHtml(r.aGarder, true, isVp()) : '') +
-      (r.centrale.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias</summary>' + tableHtml(r.centrale) + '</details>' : '') +
-      (r.sansStock.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock) + '</details>' : '');
+      ((st.aGarder || r.centrale.length || r.sansStock.length) ? filtresHtml(r.aGarder.concat(r.centrale, r.sansStock), isVp(), st.aGarder) : '') +
+      (st.aGarder ? tableHtml(r.aGarder, 'listing') : '') +
+      detailsHtml(r.centrale, 'centrale', 'Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias') +
+      detailsHtml(r.sansStock, 'sansStock', 'Voir les ' + fmt(r.sansStock.length) + ' produits sans stock');
     body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
       window.VpsExports[b.dataset.export](listingCourant(), b.dataset.part);
     }));
