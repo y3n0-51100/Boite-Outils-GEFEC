@@ -165,6 +165,10 @@ body[data-campagne="vp"] .nav_component{background:rgba(2,1,7,.88)}
 .result_chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .result_chip{font-size:.82rem;padding:5px 10px;border-radius:999px;background:var(--c-surface-2);border:1px solid var(--c-border-2);color:var(--c-text-2)}
 .result_chip b{color:var(--c-text)}
+.result_calc{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.result_calc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.result_op{font-weight:700;color:var(--c-text-2);padding:0 2px}
+.result_chip.is-total{border-color:var(--c-accent,currentColor);color:var(--c-text)}
 .result_next{margin-top:14px;font-size:.9rem;color:var(--c-text-2);padding:10px 14px;border-radius:var(--radius-sm);background:var(--c-accent-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .result_next b{color:var(--c-text)}
 .table_wrap{margin-top:16px;max-height:460px;overflow:auto;border:1px solid var(--c-border);border-radius:var(--radius-sm)}
