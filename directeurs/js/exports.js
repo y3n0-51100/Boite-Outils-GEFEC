@@ -147,13 +147,13 @@
   }
 
   /* ── Répartition des EAN Nosica en deux fichiers, sans doublon ──
-     Vieux stock : tous les produits vus dans le regroupement Vieux stock
-                   (y compris les doublons, AUSSI présents dans Verrou) ;
-     Verrou      : seulement ceux qui ne sont PAS dans Vieux stock.
+     Verrou      : tous les produits verrouillés
+                   (y compris les doublons, AUSSI présents dans Vieux stock) ;
+     Vieux stock : seulement ceux qui ne sont PAS dans Verrou.
      Les deux fichiers réunis = le listing complet, chaque EAN une seule fois. */
   const PARTS = {
-    verrou: { nom: 'Verrou',      fichier: 'verrou',      garde: p => !(p.sources || []).includes('Vieux stock') },
-    vieux:  { nom: 'Vieux stock', fichier: 'vieux-stock', garde: p => (p.sources || []).includes('Vieux stock') },
+    verrou: { nom: 'Verrou',      fichier: 'verrou',      garde: p => (p.sources || []).includes('Verrou') },
+    vieux:  { nom: 'Vieux stock', fichier: 'vieux-stock', garde: p => !(p.sources || []).includes('Verrou') },
   };
   const eansDe = (listing, part) => listing.lignes.filter(PARTS[part].garde);
 
