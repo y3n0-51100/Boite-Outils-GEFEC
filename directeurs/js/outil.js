@@ -527,7 +527,7 @@
     if (!r) { card.classList.add('hide'); body.innerHTML = ''; majAffiches(); return; }
     card.classList.remove('hide');
     const st = r.stats, dis = st.aGarder ? '' : ' disabled';
-    // deux PDF des EAN Nosica sans doublon : Vieux stock complet (doublons compris), Verrou hors Vieux stock
+    // deux PDF des EAN Nosica sans doublon : Verrou complet (doublons compris), Vieux stock hors Verrou
     const lc = { lignes: r.aGarder }, nV = window.VpsExports.eansDe(lc, 'verrou').length, nA = window.VpsExports.eansDe(lc, 'vieux').length;
     const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN Nosica ' + nom + ' (' + fmt(n) + ')</button>';
     const seul = !(S.slots.verrou && S.slots.vieux);
@@ -557,7 +557,7 @@
           '<span class="result_op">=</span><span class="result_chip is-total"><b>' + fmt(st.aGarder) + '</b> à intégrer</span>' +
         '</div>' +
       '</div>' +
-      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Vieux stock</b> : aucun EAN en double.' +
+      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Verrou</b> : aucun EAN en double.' +
         (isVp() ? ' Puis saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).' : '') + '</span>' +
         '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
       ((st.aGarder || r.centrale.length || r.sansStock.length) ? filtresHtml(r.aGarder.concat(r.centrale, r.sansStock), isVp(), st.aGarder) : '') +
