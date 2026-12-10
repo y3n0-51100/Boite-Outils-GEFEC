@@ -114,7 +114,7 @@ function serveur() {
   await p.waitForSelector('.result_count', { timeout: 20000 });
   await p.waitForFunction(() => document.querySelectorAll('.slot_saved').length === 2 && !/Sauvegarde…/.test(document.querySelector('.slot_grid').textContent));
   ok(await p.textContent('.result_count') === '3', 'listing : 3 produits en stock hors médias');
-  ok(/présents dans Verrou ET Vieux stock/.test(await p.textContent('.result_chips')), 'doublon Verrou / Vieux stock signalé et compté une fois');
+  ok(/en double \(verrouillés ET vieux stock/.test(await p.textContent('.result_calc')), 'doublon Verrou / Vieux stock signalé et compté une fois');
   const eans = await p.$$eval('#resultBody > .table_wrap .is-ean', t => t.map(x => x.textContent));
   ok(JSON.stringify(eans) === JSON.stringify([F.EAN.C, F.EAN.D, F.EAN.E]), 'EAN attendus (C, D, E) : ' + eans.join(','));
   await p.waitForSelector('.histo_item');
@@ -128,7 +128,7 @@ function serveur() {
   ok(rows.length === 4 && rows[1][0] === F.EAN.C && typeof rows[1][0] === 'string', 'Excel : 3 lignes, EAN en texte (' + dl.suggestedFilename() + ')');
   const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdf"]')]);
   ok(/\.pdf$/.test(dlPdf.suggestedFilename()) && fs.statSync(await dlPdf.path()).size > 1000, 'listing PDF téléchargé (' + dlPdf.suggestedFilename() + ')');
-  // VP : deux PDF des EAN Nosica (C est un doublon → fichier Vieux stock) + outil Intégration EAN
+  // VP : deux PDF des EAN Nosica (C est un doublon → fichier Verrou) + outil Intégration EAN
   const eansPdfVp = async part => {
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-export="pdfEan"][data-part="' + part + '"]')]);
     const txt = fs.readFileSync(await d.path(), 'latin1');
@@ -136,7 +136,7 @@ function serveur() {
   };
   const vV = await eansPdfVp('verrou'), vA = await eansPdfVp('vieux');
   ok(/^ean-nosica-verrou-ventes-privees-142-/.test(vV.nom) && /^ean-nosica-vieux-stock-ventes-privees-142-/.test(vA.nom), 'VP : deux PDF des EAN Nosica (' + vV.nom + ' / ' + vA.nom + ')');
-  ok(JSON.stringify(vV.eans) === JSON.stringify([F.EAN.D]) && JSON.stringify(vA.eans) === JSON.stringify([F.EAN.C, F.EAN.E]), 'VP : EAN Verrou D — Vieux stock C (doublon), E');
+  ok(JSON.stringify(vV.eans) === JSON.stringify([F.EAN.C, F.EAN.D]) && JSON.stringify(vA.eans) === JSON.stringify([F.EAN.E]), 'VP : EAN Verrou C (doublon), D — Vieux stock E');
   ok(/EAN Nosica Verrou/.test(await p.textContent('#resultBody')) && await p.isVisible('#dlIntegration') && await p.isVisible('#resultBody .result_next a[download]'), 'VP : boutons « EAN Nosica » + téléchargement de l\'outil Intégration EAN');
   ok(await p.$$eval('.histo_item [data-histo="pdfEan"]', b => b.length) === 2, 'VP : PDF des EAN Nosica re-téléchargeables depuis l\'historique');
   // étape 3 : listing complètement filtrable
@@ -264,12 +264,25 @@ function serveur() {
   const eV = await eansPdf('verrou'), eA = await eansPdf('vieux');
   ok(/^ean-nosica-verrou-soldes-142-/.test(eV.nom) && /^ean-nosica-vieux-stock-soldes-142-/.test(eA.nom), 'Soldes : deux PDF des EAN Nosica (' + eV.nom + ' / ' + eA.nom + ')');
   ok(JSON.stringify(eV.eans) === JSON.stringify([F.EAN.A, F.EAN.D]) && JSON.stringify(eA.eans) === JSON.stringify([F.EAN.E]), 'Soldes : EAN Verrou A, D — Vieux stock E');
-  // un produit des deux regroupements ne va que dans le fichier Vieux stock
+  // Soldes : recherche dynamique EAN complet / partiel / référence
+  const visS = () => s2.p.$$eval('#listTable tbody tr:not(.table_sect):not(.hide) .is-ean', t => t.map(x => x.textContent).join());
+  ok(await s2.p.$$eval('#listFiltres select', x => x.length) === 0, 'Soldes : barre de recherche seule (sans filtres VP)');
+  await s2.p.fill('#listFiltres [data-f="q"]', F.EAN.D);
+  const rEan = await visS();
+  await s2.p.fill('#listFiltres [data-f="q"]', '3000 0000 0005');
+  const rPart = await visS();
+  await s2.p.fill('#listFiltres [data-f="q"]', F.EAN.C.slice(-6));
+  const rMed = await s2.p.$$eval('details[open] table[data-liste="centrale"] tbody tr:not(.table_sect):not(.hide) .is-ean', t => t.map(x => x.textContent).join());
+  ok(rMed === F.EAN.C && (await visS()) === '' && /1 résultat/.test(await s2.p.$eval('table[data-liste="centrale"]', t => t.closest('details').querySelector('summary').textContent)), 'Soldes : recherche aussi dans « déjà dans les médias » (C, liste ouverte toute seule)');
+  await s2.p.fill('#listFiltres [data-f="q"]', '');
+  ok(!(await s2.p.$eval('table[data-liste="centrale"]', t => t.closest('details').open)), 'Soldes : recherche effacée → liste « déjà dans les médias » refermée');
+  ok(rEan === F.EAN.D && rPart === F.EAN.E && (await visS()).split(',').length === 3, 'Soldes : recherche par EAN complet (D), partiel avec espaces (E), puis effacée');
+  // un produit des deux regroupements ne va que dans le fichier Verrou
   const rep = await s2.p.evaluate(() => {
     const l = { lignes: [{ ean: '1', sources: ['Verrou', 'Vieux stock'] }, { ean: '2', sources: ['Verrou'] }, { ean: '3', sources: ['Vieux stock'] }] };
     return [VpsExports.eansDe(l, 'verrou').map(x => x.ean).join(), VpsExports.eansDe(l, 'vieux').map(x => x.ean).join()];
   });
-  ok(rep[0] === '2' && rep[1] === '1,3', 'doublon Verrou + Vieux stock : uniquement dans le fichier Vieux stock (' + rep.join(' / ') + ')');
+  ok(rep[0] === '1,2' && rep[1] === '3', 'doublon Verrou + Vieux stock : uniquement dans le fichier Verrou (' + rep.join(' / ') + ')');
   ok(await s2.p.evaluate(() => window.__mock.db.tables.shared_docs.find(d => d.id === 'medias-soldes').file_path === 'medias-soldes/'), 'admin : rangement identique à la Boîte à Outils (medias-soldes/)');
   await s2.p.click('#btnRetourChoix');
   await s2.p.waitForSelector('#ecranChoix:not(.hide)');

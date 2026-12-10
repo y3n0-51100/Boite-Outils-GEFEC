@@ -84,7 +84,7 @@
       <div class="padding-global padding-section-medium">
         <div class="container-medium">
           <h1 class="choix_title">Quelle opération préparez-vous ?</h1>
-          <p class="text-color-secondary">Les médias de la centrale sont publiés par l'administrateur : vous ne déposez que vos deux regroupements.</p>
+          <p class="text-color-secondary">Les médias de la centrale sont publiés par l'administrateur : vous ne déposez que votre valorisation complète et votre stock ancien.</p>
           <div class="choix_grid" id="choixGrille"></div>
         </div>
       </div>
@@ -100,7 +100,7 @@
           <header class="outil_header">
             <div>
               <h1 class="outil_title" id="outilTitre"></h1>
-              <p class="outil_subtitle">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans les médias de la centrale. Un produit présent dans les deux regroupements n'est compté qu'une fois.</p>
+              <p class="outil_subtitle">Déposez votre <b>valorisation complète</b> (les produits verrouillés y sont détectés) et votre <b>stock ancien</b> (+ 1 an) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans les médias de la centrale. Un produit à la fois verrouillé et ancien n'est compté qu'une fois.</p>
             </div>
             <div class="outil_header-actions" id="integrationBox">
               <a class="button" id="dlIntegration" download="IntegrationEAN.exe" target="_blank" rel="noopener">
@@ -129,10 +129,10 @@
 
           <!-- Étape 2 : regroupements -->
           <div class="card_component">
-            <div class="card_head"><div class="card_step" id="stepRg">2</div><div class="card_title">Vos deux regroupements</div></div>
+            <div class="card_head"><div class="card_step" id="stepRg">2</div><div class="card_title">Vos deux fichiers</div></div>
             <div class="slot_grid">
-              <div class="slot_component" data-slot="verrou" tabindex="0" role="button" aria-label="Déposer le regroupement Verrou"></div>
-              <div class="slot_component" data-slot="vieux" tabindex="0" role="button" aria-label="Déposer le regroupement Vieux stock"></div>
+              <div class="slot_component" data-slot="verrou" tabindex="0" role="button" aria-label="Déposer la valorisation complète"></div>
+              <div class="slot_component" data-slot="vieux" tabindex="0" role="button" aria-label="Déposer le stock ancien"></div>
             </div>
             <input type="file" id="rgInput" class="hide" multiple accept=".pdf,.zip">
             <div class="slot_tip">Vous pouvez glisser les deux PDF d'un coup : chacun se range tout seul à sa place. Ils sont sauvegardés sur votre compte.</div>

@@ -17,6 +17,12 @@
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 
   const SLOTS = { verrou: 'Verrou', vieux: 'Vieux stock' };
+  // fichiers déposés par le directeur (la place garde son nom Verrou / Vieux stock
+  // dans le listing, les doublons et les deux PDF des EAN)
+  const SLOT_UI = {
+    verrou: { titre: 'Valorisation complète', aide: 'PDF Nosica « Valorisation du stock » : les produits verrouillés (sigle V) sont détectés tout seuls' },
+    vieux:  { titre: 'Stock ancien (+ 1 an)', aide: 'PDF Bi4BUT « Détails de la valorisation Stock Ancien »' },
+  };
   const BUCKET_RG = 'vps-regroupements';
   const $ = id => document.getElementById(id);
   const V = () => window.VPS;
@@ -241,21 +247,39 @@
     const out = S.alertes.slice();
     const a = S.slots.verrou, b = S.slots.vieux;
     if (a && b && a.meta.magasin && b.meta.magasin && a.meta.magasin !== b.meta.magasin)
-      out.push({ kind: 'warn', msg: 'Attention : les deux regroupements ne viennent pas du même magasin (' + a.meta.magasin + ' / ' + b.meta.magasin + ').' });
+      out.push({ kind: 'warn', msg: 'Attention : les deux fichiers ne viennent pas du même magasin (' + a.meta.magasin + ' / ' + b.meta.magasin + ').' });
+    if (b && b.ancien && !(a && a.tous))
+      out.push({ kind: 'warn', msg: 'Le stock ancien ne donne pas de quantités : le stock de ces produits est lu dans la valorisation complète. Déposez-la pour les voir en stock.' });
     $('rgAlertes').innerHTML = out.map(x => '<div class="alert_component is-' + x.kind + '">' + esc(x.msg) + '</div>').join('');
   }
 
-  // lit un regroupement ; null + alerte si ce n'en est pas un
+  // lit un fichier du directeur ; null + alerte si ce n'est pas un format attendu
+  //   · valorisation complète Nosica → place Verrou (seuls les produits V)
+  //   · stock ancien Bi4BUT          → place Vieux stock (stock lu dans la valorisation)
+  //   · ancien format « Liste des produits soldes » toujours accepté
   async function parserRegroupement(f) {
     const items = await readItems(f);
     const kind = E.detectKind(items);
     if (kind === 'centrale') {
-      addAlerte('bad', '« ' + f.name + ' » est un média de la centrale, pas un regroupement : les médias sont déjà publiés par l\'administrateur. Déposez vos regroupements Verrou et Vieux stock.');
+      addAlerte('bad', '« ' + f.name + ' » est un média de la centrale : les médias sont déjà publiés par l\'administrateur. Déposez votre valorisation complète et votre stock ancien.');
       return null;
+    }
+    if (kind === 'valorisation') {
+      const v = E.parseValorisation(items, f.name);
+      if (!v.tous.length) { addAlerte('bad', 'Aucun produit lu dans la valorisation « ' + f.name + ' ».'); return null; }
+      if (!v.products.length) addAlerte('warn', 'Aucun produit verrouillé (sigle V) dans « ' + f.name + ' ».');
+      if (v.issues.length) addAlerte('warn', v.issues.length + ' produit(s) de « ' + f.name + ' » ont un stock illisible : ils sont comptés sans stock.');
+      return v;
+    }
+    if (kind === 'ancien') {
+      const a = E.parseStockAncien(items, f.name);
+      if (!a.products.length) { addAlerte('bad', 'Aucun produit lu dans le stock ancien « ' + f.name + ' ».'); return null; }
+      a.ancien = a.products;
+      return a;
     }
     const g = E.parseRegroupement(items, f.name);
     // même édition Nosica pour tous : si l'intitulé diffère, on accepte tant que des produits sont lus
-    if (kind !== 'regroupement' && !g.products.length) { addAlerte('bad', '« ' + f.name + ' » n\'est pas un regroupement Nosica (« Liste des produits soldes »).'); return null; }
+    if (kind !== 'regroupement' && !g.products.length) { addAlerte('bad', '« ' + f.name + ' » n\'est ni une valorisation complète Nosica (« Valorisation du stock ») ni un stock ancien Bi4BUT (« Détails de la valorisation Stock Ancien »).'); return null; }
     if (!g.products.length) { addAlerte('bad', 'Aucun produit lu dans « ' + f.name + ' ».'); return null; }
     if (g.issues.length) addAlerte('warn', g.issues.length + ' produit(s) de « ' + f.name + ' » ont un stock illisible : ils sont comptés sans stock.');
     return g;
@@ -267,7 +291,7 @@
     let pdfs;
     try { pdfs = await flattenPdfs(files); }
     catch (e) { addAlerte('bad', 'ZIP illisible : ' + (e.message || e)); return; }
-    if (!pdfs.length) { addAlerte('bad', 'Déposez les PDF de vos regroupements (« Liste des produits soldes » de Nosica).'); return; }
+    if (!pdfs.length) { addAlerte('bad', 'Déposez vos deux PDF : la valorisation complète et le stock ancien.'); return; }
     for (const f of pdfs) {
       const temp = slotVise && !etat.slots[slotVise] ? slotVise : (!etat.slots.verrou ? 'verrou' : !etat.slots.vieux ? 'vieux' : slotVise || 'verrou');
       etat.busy[temp] = true; renderSlots();
@@ -278,8 +302,8 @@
         const slot = g.meta.type === 'verrou' || g.meta.type === 'vieux' ? g.meta.type : temp;
         g.meta.label = SLOTS[slot];
         if (etat.slots[slot] && etat.slots[slot].file.name !== f.name)
-          addAlerte('warn', 'Le regroupement ' + SLOTS[slot] + ' a été remplacé par « ' + f.name + ' ».');
-        etat.slots[slot] = { file: f, meta: g.meta, products: g.products, savedAt: null, saving: true };
+          addAlerte('warn', SLOT_UI[slot].titre + ' remplacé(e) par « ' + f.name + ' ».');
+        etat.slots[slot] = { file: f, meta: g.meta, products: g.products, tous: g.tous, ancien: g.ancien, savedAt: null, saving: true };
         sauverSlot(etat, slot);
       } catch (e) {
         addAlerte('bad', '« ' + f.name + ' » illisible : ' + (e.message || e));
@@ -307,7 +331,7 @@
       if (e2) throw e2;
       g.savedAt = now;
     } catch (e) {
-      if (etat === S) addAlerte('warn', 'Sauvegarde du regroupement ' + SLOTS[slot] + ' impossible : ' + (e.message || e) + '. Le listing reste utilisable.');
+      if (etat === S) addAlerte('warn', 'Sauvegarde du fichier ' + SLOT_UI[slot].titre + ' impossible : ' + (e.message || e) + '. Le listing reste utilisable.');
     } finally {
       g.saving = false;
       if (etat === S) renderSlots();
@@ -344,9 +368,9 @@
         const g = await parserRegroupement(f);
         if (etat !== S || !g || etat.slots[row.slot]) continue;
         g.meta.label = SLOTS[row.slot];
-        etat.slots[row.slot] = { file: f, meta: g.meta, products: g.products, savedAt: row.updated_at, saving: false, restaure: true };
+        etat.slots[row.slot] = { file: f, meta: g.meta, products: g.products, tous: g.tous, ancien: g.ancien, savedAt: row.updated_at, saving: false, restaure: true };
       } catch (e) {
-        if (etat === S) addAlerte('warn', 'Le regroupement ' + SLOTS[row.slot] + ' sauvegardé n\'a pas pu être rechargé : déposez-le à nouveau.');
+        if (etat === S) addAlerte('warn', 'Le fichier ' + SLOT_UI[row.slot].titre + ' sauvegardé n\'a pas pu être rechargé : déposez-le à nouveau.');
       } finally {
         etat.busy[row.slot] = false;
       }
@@ -355,29 +379,43 @@
     renderSlots(); maybeRun();
   }
 
+  // stock ancien : quantités prises dans la valorisation complète (même EAN)
+  function lierVieux() {
+    const a = S.slots.vieux, v = S.slots.verrou;
+    if (!a || !a.ancien) return;
+    a.products = v && v.tous ? E.lierStock(a.ancien, v.tous) : a.ancien.map(p => Object.assign({}, p));
+  }
+
   function renderSlots() {
+    lierVieux();
     document.querySelectorAll('.slot_component').forEach(el => {
       const k = el.dataset.slot, g = S.slots[k];
       el.classList.toggle('is-filled', !!g);
       el.classList.toggle('is-busy', S.busy[k]);
       if (S.busy[k]) {
-        el.innerHTML = '<div class="busy_component"><div class="busy_spinner"></div>Lecture du regroupement…</div>';
+        el.innerHTML = '<div class="busy_component"><div class="busy_spinner"></div>Lecture du fichier…</div>';
       } else if (g) {
         const n = g.products.length, enStock = g.products.filter(p => p.ttl > 0).length;
+        const lignes = g.tous
+          ? fmt(g.tous.length) + ' produits en stock · <b>' + fmt(n) + ' verrouillés</b>'
+          : g.ancien
+            ? fmt(n) + ' produits de plus d\'un an · ' + (S.slots.verrou && S.slots.verrou.tous ? fmt(enStock) + ' encore en stock' : 'stock lu dans la valorisation')
+            : fmt(n) + ' produits · ' + fmt(enStock) + ' en stock';
         const sauve = g.saving ? '<span class="slot_saved" style="color:var(--c-text-3)">Sauvegarde…</span>'
           : g.savedAt ? '<span class="slot_saved">✓ Sauvegardé le ' + esc(dateHeure(g.savedAt)) + '</span>' : '';
         el.innerHTML =
           '<div class="slot_icon">' + ICON_OK + '</div>' +
-          '<div class="slot_label">' + SLOTS[k] + '</div>' +
+          '<div class="slot_label">' + (g.tous || g.ancien ? SLOT_UI[k].titre : SLOTS[k]) + '</div>' +
           '<div class="slot_meta"><b>' + esc(g.meta.regroupement || g.file.name) + '</b><br>' +
             (g.meta.magasin ? esc(g.meta.magasin) + '<br>' : '') +
             (g.meta.dateSolde ? 'Date : ' + esc(g.meta.dateSolde) + '<br>' : '') +
-            fmt(n) + ' produits · ' + fmt(enStock) + ' en stock<br>' + sauve + '</div>' +
+            lignes + '<br>' + sauve + '</div>' +
           '<button class="button is-link slot_remove" type="button" data-remove="' + k + '" title="Retirer ce fichier">✕ Retirer</button>';
       } else {
         el.innerHTML =
           '<div class="slot_icon">' + ICON_FILE + '</div>' +
-          '<div class="slot_label">Regroupement ' + SLOTS[k] + '</div>' +
+          '<div class="slot_label">' + SLOT_UI[k].titre + '</div>' +
+          '<div class="slot_hint">' + SLOT_UI[k].aide + '</div>' +
           '<div class="slot_hint">Glissez le PDF ici ou cliquez pour le choisir</div>';
       }
     });
@@ -389,6 +427,7 @@
   const alleger = p => ({ ean: p.ean, libelle: p.libelle, famille: p.famille, marque: p.marque, secteur: p.secteur, sources: p.sources, hexp: p.hexp, expo: p.expo, ttl: p.ttl, prixRef: p.prixRef });
 
   function maybeRun() {
+    lierVieux();
     const gs = groupes();
     if (!S.medias || !gs.length || S.mediasBusy) { S.result = null; renderResult(); return; }
     S.result = E.compare(S.medias.keys, gs);
@@ -413,21 +452,24 @@
   const regLabel = p => (p.sources || []).length > 1 ? 'Doublon (Verrou + Vieux stock)' : ((p.sources || [])[0] || '');
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-  /* Barre de filtres du listing (Ventes privées) : recherche EAN / libellé,
+  /* Barre de recherche de l'étape 3 : recherche dynamique par EAN (complet
+     ou partiel) ou référence / libellé, dans TOUTES les listes (à intégrer,
+     déjà dans les médias, sans stock) ; en Ventes privées, s'ajoutent
      secteur, famille, marque, regroupement et expo. Le filtrage masque les
-     lignes du tableau (et les titres de secteur vidés) sans le redessiner. */
-  function filtresHtml(list) {
+     lignes (et les titres de secteur vidés) sans redessiner les tableaux ;
+     une liste repliée qui contient des résultats s'ouvre toute seule. */
+  function filtresHtml(list, complet, nListing) {
     const opts = (cle, label) => {
       const vals = [...new Set(list.map(p => (cle === 'regroupement' ? regLabel(p) : p[cle]) || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
       return '<select class="form_input listf_select" data-f="' + cle + '"><option value="">' + label + '</option>' +
         vals.map(v => '<option value="' + esc(v) + '">' + esc(v) + '</option>').join('') + '</select>';
     };
     return '<div class="listf_bar" id="listFiltres">' +
-      '<input class="form_input listf_search" data-f="q" type="search" autocomplete="off" placeholder="EAN ou libellé…">' +
-      opts('secteur', 'Secteur (tous)') + opts('famille', 'Famille (toutes)') + opts('marque', 'Marque (toutes)') + opts('regroupement', 'Regroupement (tous)') +
-      '<select class="form_input listf_select" data-f="expo"><option value="">Expo (toutes)</option><option value="oui">Avec expo</option><option value="non">Sans expo</option></select>' +
+      '<input class="form_input listf_search" data-f="q" type="search" autocomplete="off" placeholder="Rechercher partout : EAN (complet ou partiel) ou référence…">' +
+      (complet ? opts('secteur', 'Secteur (tous)') + opts('famille', 'Famille (toutes)') + opts('marque', 'Marque (toutes)') + opts('regroupement', 'Regroupement (tous)') +
+      '<select class="form_input listf_select" data-f="expo"><option value="">Expo (toutes)</option><option value="oui">Avec expo</option><option value="non">Sans expo</option></select>' : '') +
       '<button class="button is-small" data-f-reset type="button">✕ Effacer</button>' +
-      '<span class="listf_count" id="listFiltresCount">' + fmt(list.length) + ' / ' + fmt(list.length) + ' produits</span>' +
+      '<span class="listf_count" id="listFiltresCount">' + fmt(nListing) + ' / ' + fmt(nListing) + ' produits</span>' +
     '</div>';
   }
   function filtrerListing() {
@@ -435,37 +477,49 @@
     const f = {};
     bar.querySelectorAll('[data-f]').forEach(el => { f[el.dataset.f] = el.value; });
     const q = norm(f.q).trim();
-    const rows = $('listTable').querySelectorAll('tbody tr');
-    let n = 0, total = 0, sectRow = null, sectVus = 0;
-    const fermer = () => { if (sectRow) sectRow.classList.toggle('hide', !sectVus); };
-    rows.forEach(tr => {
-      if (tr.classList.contains('table_sect')) { fermer(); sectRow = tr; sectVus = 0; return; }
-      total++;
-      const d = tr.dataset;
-      const ok = (!q || d.q.includes(q)) && (!f.secteur || d.secteur === f.secteur) && (!f.famille || d.famille === f.famille) &&
-        (!f.marque || d.marque === f.marque) && (!f.regroupement || d.reg === f.regroupement) &&
-        (!f.expo || (f.expo === 'oui') === (d.expo === '1'));
-      tr.classList.toggle('hide', !ok);
-      if (ok) { n++; sectVus++; }
+    // un EAN tapé avec des espaces (« 3045 387 ») se cherche sans eux
+    const qEan = /^[\d\s]+$/.test(q) ? q.replace(/\s+/g, '') : null;
+    const actif = Object.values(f).some(v => String(v).trim());
+    $('resultBody').querySelectorAll('table[data-liste]').forEach(table => {
+      let n = 0, total = 0, sectRow = null, sectVus = 0;
+      const fermer = () => { if (sectRow) sectRow.classList.toggle('hide', !sectVus); };
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        if (tr.classList.contains('table_sect')) { fermer(); sectRow = tr; sectVus = 0; return; }
+        total++;
+        const d = tr.dataset;
+        const ok = (!q || d.q.includes(q) || (qEan && d.ean.includes(qEan))) && (!f.secteur || d.secteur === f.secteur) && (!f.famille || d.famille === f.famille) &&
+          (!f.marque || d.marque === f.marque) && (!f.regroupement || d.reg === f.regroupement) &&
+          (!f.expo || (f.expo === 'oui') === (d.expo === '1'));
+        tr.classList.toggle('hide', !ok);
+        if (ok) { n++; sectVus++; }
+      });
+      fermer();
+      if (table.id === 'listTable') { $('listFiltresCount').textContent = fmt(n) + ' / ' + fmt(total) + ' produits'; return; }
+      // liste repliée : nombre de résultats dans le titre, ouverte s'il y en a
+      const det = table.closest('details'); if (!det) return;
+      const sum = det.querySelector('summary');
+      sum.textContent = sum.dataset.titre + (actif ? ' — ' + (n ? fmt(n) + ' résultat' + (n > 1 ? 's' : '') : 'aucun résultat') : '');
+      if (actif && n) { if (!det.open) { det.open = true; det.dataset.auto = '1'; } }
+      else if (det.dataset.auto) { det.open = false; delete det.dataset.auto; }
     });
-    fermer();
-    $('listFiltresCount').textContent = fmt(n) + ' / ' + fmt(total) + ' produits';
   }
 
-  function tableHtml(list, filtrable) {
+  function tableHtml(list, liste) {
     let rows = '', sect = null;
     for (const p of list) {
       if (p.secteur !== sect) { sect = p.secteur; rows += '<tr class="table_sect"><td colspan="8">' + esc(sect || 'SANS SECTEUR') + '</td></tr>'; }
       const deux = p.sources.length > 1 ? '<span class="table_badge" title="Présent dans les deux regroupements, compté une fois">×2</span>' : '';
-      const data = filtrable ? ' data-q="' + esc(norm(p.ean + ' ' + p.libelle)) + '" data-secteur="' + esc(p.secteur || '') + '" data-famille="' + esc(p.famille || '') +
-        '" data-marque="' + esc(p.marque || '') + '" data-reg="' + esc(regLabel(p)) + '" data-expo="' + (p.expo > 0 ? '1' : '0') + '"' : '';
+      const data = ' data-q="' + esc(norm(p.ean + ' ' + p.libelle)) + '" data-ean="' + esc(p.ean) + '" data-secteur="' + esc(p.secteur || '') + '" data-famille="' + esc(p.famille || '') +
+        '" data-marque="' + esc(p.marque || '') + '" data-reg="' + esc(regLabel(p)) + '" data-expo="' + (p.expo > 0 ? '1' : '0') + '"';
       rows += '<tr' + data + '><td class="is-ean">' + esc(p.ean) + '</td><td>' + esc(p.libelle) + '</td><td>' + esc(p.famille) + '</td><td>' + esc(p.marque) + '</td>' +
         '<td>' + esc(p.sources.join(' + ')) + deux + '</td>' +
         '<td class="is-num">' + (p.expo === null ? '' : p.expo) + '</td><td class="is-num"><b>' + (p.ttl === null ? '?' : p.ttl) + '</b></td><td class="is-num">' + esc(p.prixRef) + '</td></tr>';
     }
-    return (filtrable ? filtresHtml(list) : '') + '<div class="table_wrap"><table class="table_component"' + (filtrable ? ' id="listTable"' : '') + '><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
+    return '<div class="table_wrap"><table class="table_component" data-liste="' + liste + '"' + (liste === 'listing' ? ' id="listTable"' : '') + '><thead><tr><th>EAN</th><th>Libellé</th><th>Famille</th><th>Marque</th><th>Regroupement</th>' +
       '<th class="is-num">Expo</th><th class="is-num">Stock total</th><th class="is-num">Prix réf. TTC</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
+  const detailsHtml = (list, liste, titre) => list.length
+    ? '<details class="details_component"><summary data-titre="' + esc(titre) + '">' + esc(titre) + '</summary>' + tableHtml(list, liste) + '</details>' : '';
 
   function renderResult() {
     const card = $('resultCard'), body = $('resultBody');
@@ -473,12 +527,12 @@
     if (!r) { card.classList.add('hide'); body.innerHTML = ''; majAffiches(); return; }
     card.classList.remove('hide');
     const st = r.stats, dis = st.aGarder ? '' : ' disabled';
-    // deux PDF des EAN Nosica sans doublon : Vieux stock complet (doublons compris), Verrou hors Vieux stock
+    // deux PDF des EAN Nosica sans doublon : Verrou complet (doublons compris), Vieux stock hors Verrou
     const lc = { lignes: r.aGarder }, nV = window.VpsExports.eansDe(lc, 'verrou').length, nA = window.VpsExports.eansDe(lc, 'vieux').length;
     const btnEan = (part, nom, n) => '<button class="button" data-export="pdfEan" data-part="' + part + '" type="button"' + (n ? '' : ' disabled') + '>' + ICON_DL + 'EAN Nosica ' + nom + ' (' + fmt(n) + ')</button>';
     const seul = !(S.slots.verrou && S.slots.vieux);
     body.innerHTML =
-      (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul regroupement déposé : ajoutez le second pour un listing complet.</div>' : '') +
+      (seul ? '<div class="alert_component is-warn" style="margin:0 0 14px">Un seul fichier déposé : ajoutez le second pour un listing complet.</div>' : '') +
       '<div class="result_top">' +
         '<div><div class="result_count">' + fmt(st.aGarder) + '</div><div class="result_count-label">produits en stock absents des médias ' + esc(C.nom) + '</div></div>' +
         '<div class="result_actions">' +
@@ -487,18 +541,29 @@
           btnEan('verrou', 'Verrou', nV) + btnEan('vieux', 'Vieux stock', nA) +
         '</div>' +
       '</div>' +
-      '<div class="result_chips">' +
-        '<span class="result_chip"><b>' + fmt(st.uniques) + '</b> produits différents lus</span>' +
-        (st.doublons ? '<span class="result_chip"><b>' + fmt(st.doublons) + '</b> présents dans Verrou ET Vieux stock (comptés une fois)</span>' : '') +
-        '<span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
-        '<span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
+      // le calcul détaillé, étape par étape, jusqu'au nombre à intégrer
+      '<div class="result_calc">' +
+        '<div class="result_calc-row">' +
+          (S.slots.verrou ? '<span class="result_chip"><b>' + fmt(S.slots.verrou.products.length) + '</b> verrouillés</span>' : '') +
+          (S.slots.verrou && S.slots.vieux ? '<span class="result_op">+</span>' : '') +
+          (S.slots.vieux ? '<span class="result_chip"><b>' + fmt(S.slots.vieux.products.length) + '</b> vieux stock</span>' : '') +
+          (st.doublons ? '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.doublons) + '</b> en double (verrouillés ET vieux stock, comptés une fois)</span>' : '') +
+          '<span class="result_op">=</span><span class="result_chip is-total"><b>' + fmt(st.uniques) + '</b> produits différents</span>' +
+        '</div>' +
+        '<div class="result_calc-row">' +
+          '<span class="result_chip is-total"><b>' + fmt(st.uniques) + '</b> produits différents</span>' +
+          '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.centrale) + '</b> déjà dans les médias</span>' +
+          '<span class="result_op">−</span><span class="result_chip"><b>' + fmt(st.sansStock) + '</b> sans stock</span>' +
+          '<span class="result_op">=</span><span class="result_chip is-total"><b>' + fmt(st.aGarder) + '</b> à intégrer</span>' +
+        '</div>' +
       '</div>' +
-      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Vieux stock</b> : aucun EAN en double.' +
+      '<div class="result_next"><span>Ensuite : ouvrez l\'<b>outil Intégration EAN</b> avec chaque PDF des EAN Nosica — il saisit les EAN dans votre regroupement libre Nosica. Un produit présent dans les deux regroupements (doublon) n\'est que dans le fichier <b>Verrou</b> : aucun EAN en double.' +
         (isVp() ? ' Puis saisissez vos <b>prix Vente Privée</b> et imprimez vos affiches à l\'<b>étape 4</b> ci-dessous (les remises ne s\'intègrent pas dans NOSICA).' : '') + '</span>' +
         '<a class="button is-small" href="' + esc(V().cfg.INTEGRATION_EAN_URL) + '" download="IntegrationEAN.exe" target="_blank" rel="noopener">' + ICON_DL + 'Outil Intégration EAN</a></div>' +
-      (st.aGarder ? tableHtml(r.aGarder, isVp()) : '') +
-      (r.centrale.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias</summary>' + tableHtml(r.centrale) + '</details>' : '') +
-      (r.sansStock.length ? '<details class="details_component"><summary>Voir les ' + fmt(r.sansStock.length) + ' produits sans stock</summary>' + tableHtml(r.sansStock) + '</details>' : '');
+      ((st.aGarder || r.centrale.length || r.sansStock.length) ? filtresHtml(r.aGarder.concat(r.centrale, r.sansStock), isVp(), st.aGarder) : '') +
+      (st.aGarder ? tableHtml(r.aGarder, 'listing') : '') +
+      detailsHtml(r.centrale, 'centrale', 'Voir les ' + fmt(r.centrale.length) + ' produits déjà dans les médias') +
+      detailsHtml(r.sansStock, 'sansStock', 'Voir les ' + fmt(r.sansStock.length) + ' produits sans stock');
     body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', () => {
       window.VpsExports[b.dataset.export](listingCourant(), b.dataset.part);
     }));
