@@ -554,16 +554,16 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
 <!-- ================= ÉTAPE 1 : FICHIERS ================= -->
 <section class="panel active" id="step1">
   <div class="card">
-    <h2 id="step1Title">📂 Chargez vos fichiers</h2>
+    <h2 id="step1Title">📂 Plans promo de la semaine</h2>
     <p class="hint" id="step1Hint"></p>
     <div class="drops" id="tvPemDrops">
       <div class="drop" id="dropPromo">
         <div class="ic">🗂️</div>
-        <div class="t" id="dropPromoTitle">Plan promo de la centrale</div>
-        <div class="d"><b>PDF</b>, <b>ZIP</b> (plan + affiches déjà faites) ou <b>Excel</b>. Plusieurs fichiers à la fois : chacun est reconnu (TV ou PEM) et rangé dans son onglet. Les affiches de la centrale sont reprises telles quelles.</div>
-        <button class="btn small" onclick="document.getElementById('filePromo').click()">Choisir le(s) fichier(s)</button>
-        <input type="file" id="filePromo" accept=".pdf,application/pdf,.zip,application/zip,.xlsx,.xls,.csv" multiple>
-        <!-- entrées dédiées à l'injection des documents partagés par l'admin -->
+        <div class="t" id="dropPromoTitle">Plans promo de la semaine</div>
+        <div class="d">Publiés par l'administrateur et chargés <b>automatiquement</b> : rien à déposer.</div>
+        <!-- entrées réservées à l'injection des documents publiés par l'admin
+             (aucun dépôt manuel : les plans n'arrivent que par la publication) -->
+        <input type="file" id="filePromo" accept=".pdf,application/pdf,.zip,application/zip,.xlsx,.xls,.csv" multiple hidden>
         <input type="file" id="filePromoTv" accept=".pdf,.zip,.xlsx,.xls,.csv" multiple hidden>
         <input type="file" id="filePromoPem" accept=".pdf,.zip,.xlsx,.xls,.csv" multiple hidden>
         <div class="status" id="stPromo"></div>
@@ -574,10 +574,8 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
       <!-- Produits Star : fichier EXCEL publié par l'administrateur -->
       <div class="drop" id="dropPromoStar" style="display:none">
         <div class="ic">🌟</div>
-        <div class="t">Produits Star (fichier Excel)</div>
-        <div class="d">Classeur « Récapitulatif des Stars ». À déposer seulement si vous avez une version plus récente que celle publiée par l'administrateur.</div>
-        <button class="btn small" onclick="document.getElementById('filePromoStarManual').click()">Choisir le fichier</button>
-        <input type="file" id="filePromoStarManual" accept=".xlsx,.xls,.csv,.zip">
+        <div class="t">Produits Star</div>
+        <div class="d">Publié par l'administrateur et chargé <b>automatiquement</b> : rien à déposer.</div>
         <input type="file" id="filePromoStar" accept=".xlsx,.xls,.csv,.zip" hidden>
         <div class="status" id="stPromoStar"></div>
       </div>
@@ -1310,7 +1308,7 @@ function renderPlanStatus() {
     if (stEl) {
       stEl.textContent = pl.promoProducts.length
         ? `${pl.icon} ${pl.label} : ✅ ${pl.promoProducts.length} produit(s) — ${pl.promoFileName}`
-        : `${pl.icon} ${pl.label} : aucun fichier chargé`;
+        : `${pl.icon} ${pl.label} : pas encore publié par l'administrateur`;
       stEl.style.color = pl.promoProducts.length ? '' : 'var(--g-text-3)';
     }
     const tab = document.getElementById(PROMO_TAB_EL[t]);
@@ -1345,8 +1343,8 @@ function renderStep1ForPlan() {
   document.getElementById('dropPromoStar').style.display = isStar ? '' : 'none';
   document.getElementById('step1Title').textContent = isPerso
     ? '⭐ Composez votre sélection Promo Perso'
-    : isStar ? '📂 Chargez le fichier Produits Star'
-    : '📂 Chargez vos fichiers';
+    : isStar ? '🌟 Produits Star de la semaine'
+    : '📂 Plans promo de la semaine';
   if (isPerso) renderSistoSelectionStatus();
   if (VP_MODE) {
     document.getElementById('step1Title').textContent = '🛍️ Votre listing Vente Privée';
@@ -1357,7 +1355,7 @@ function renderStep1ForPlan() {
     ? "Recherchez un produit, importez une liste de codes EAN (PDF ou Excel) ou récupérez les EAN filtrés dans <b>SISTO Checker</b>. Il ne reste qu'à saisir le <b>prix promo</b> de chacun à l'étape suivante."
     : isStar
     ? "Le <b>fichier Excel Produits Star</b> publié par l'administrateur et la <b>valorisation de votre magasin</b> sont chargés <b>automatiquement</b>. Le masque est choisi tout seul : <b>BON PLAN</b> sans promo, <b>PROMO DU MOMENT</b> (prix barré + remise) dès qu'une promo existe, avec un repère ★."
-    : "Les <b>plans promo</b> publiés par l'administrateur et la <b>valorisation de votre magasin</b> sont chargés <b>automatiquement</b>. Déposez un fichier ici seulement si vous avez une version plus récente : <b>PDF</b>, <b>Excel</b> ou le <b>ZIP</b> de la centrale avec ses affiches. La mise en page du PDF peut changer d'une semaine à l'autre : chaque lecture est contrôlée ci-dessous.";
+    : "Les <b>plans promo</b> publiés par l'administrateur et la <b>valorisation de votre magasin</b> sont chargés <b>automatiquement</b> : il ne reste qu'à croiser.";
 }
 /* Changement d'onglet : tout le flux (étapes 1 à 4) bascule sur le plan choisi */
 function setPlan(t) {
@@ -2028,8 +2026,10 @@ function bindDrop(dropId, inputId, handler) {
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) handler(pick(e.dataTransfer.files)); });
 }
-bindDrop('dropPromo', 'filePromo', handlePromoFile);
-bindDrop('dropPromoStar', 'filePromoStarManual', handleStarFile);
+// ancien plan unique publié (transition) : injecté par la coque, type détecté
+document.getElementById('filePromo').addEventListener('change', e => {
+  if (e.target.files.length) handlePromoFile([...e.target.files]);
+});
 bindDrop('dropValo', 'fileValo', handleValoFile);
 bindDrop('dropPersoFile', 'filePersoList', handlePersoListFile);
 // entrées dédiées aux plans partagés publiés par l'admin : type imposé,
@@ -2197,7 +2197,7 @@ function renderTable() {
       `<a href="#" onclick="setFilter('check');return false" style="color:inherit;font-weight:800">Afficher</a>`;
   }
   if (!all.length) {
-    wrap.innerHTML = `<div class="empty"><div class="ic">📭</div>Aucun produit pour le moment.<br>Chargez vos fichiers à l'étape 1, ou ajoutez un produit à la main.</div>`;
+    wrap.innerHTML = `<div class="empty"><div class="ic">📭</div>Aucun produit pour le moment.<br>Les plans publiés par l'administrateur s'affichent ici, ou ajoutez un produit à la main.</div>`;
     return;
   }
   if (!list.length) { wrap.innerHTML = `<div class="empty"><div class="ic">🔍</div>Aucun produit ne correspond à ce filtre.</div>`; return; }
@@ -3420,6 +3420,9 @@ window.gefecInspect = async function (files, forcedType) {
           base: p.basePrice != null ? p.basePrice : ((state.baseInfo.get(p.key) || {}).price ?? null),
           from: p.from || '', to: p.to || '', check: p.check || 'ok', corrected: !!p.corrected,
           flags: (p.flags || []).map(f => PLAN.FLAG_TEXT[f] || f) })),
+      // tout le plan, en bref : recherche produit et « demain » de la console
+      all: state.plans[t].promoProducts.map(p => ({ key: p.key, ean: p.ean, name: p.name || '', brand: p.brand || '',
+        price: p.price, from: p.from || '', to: p.to || '', check: p.check || 'ok' })),
     });
   }
   const shown = state.affiches.filter(a => !a.ignored);

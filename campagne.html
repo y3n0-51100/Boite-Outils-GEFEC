@@ -246,7 +246,6 @@ body.is-console .container-large{padding-top:14px}
   <nav class="tabs_menu" id="tabs" role="tablist" hidden>
     <button class="tabs_link is-active" data-tab="ops" role="tab" type="button">📅 Opérations <span class="tabs_count" id="cntOps">0</span></button>
     <button class="tabs_link" data-tab="envois" role="tab" type="button">📬 Envois programmés <span class="tabs_count" id="cntDays">0</span></button>
-    <button class="tabs_link" data-tab="tout" role="tab" type="button">🗂 Toutes les affiches <span class="tabs_count" id="cntAll">0</span></button>
     <button class="tabs_link" data-tab="histo" role="tab" type="button">🕘 Historique</button>
   </nav>
 
@@ -306,15 +305,13 @@ body.is-console .container-large{padding-top:14px}
       <div class="form_grid" style="margin-top:16px">
         <label class="form_field">Mise en service le
           <input class="form_input" type="date" id="setSince"></label>
-        <label class="form_field is-wide">Adresse d'alerte (administrateur)
-          <input class="form_input" type="email" id="setAdmin" placeholder="vous@exemple.fr" spellcheck="false" autocapitalize="none"></label>
         <label class="form_field">Papier
           <select class="form_input" id="setBg">
             <option value="1">Papier blanc — fond imprimé</option>
             <option value="0">Papier pré-imprimé — contenu seul</option>
           </select></label>
       </div>
-      <div class="form_hint">Les offres qui ont démarré avant la mise en service ne partent pas. L'adresse d'alerte reçoit un mail seulement en cas de problème (valorisation périmée, offre sans opération, échec d'envoi, base NOSICA en panne).</div>
+      <div class="form_hint">Les offres qui ont démarré avant la mise en service ne partent pas. Les problèmes (valorisation périmée, offre sans opération, échec d'envoi, base NOSICA en panne) s'affichent sur le tableau de bord et dans l'historique : aucun mail d'alerte.</div>
       <details class="form_details">
         <summary>Personnaliser le mail envoyé aux magasins</summary>
         <div class="form_grid">
@@ -351,7 +348,7 @@ body.is-console .container-large{padding-top:14px}
       <div class="card_head">
         <div>
           <div class="card_title">Magasins</div>
-          <div class="card_desc">« Aperçu » télécharge les affiches qu'un magasin recevra le jour choisi. « Envoyer maintenant » envoie ce qui est à mettre en place aujourd'hui et pas encore parti. « 🗂 Tout » envoie toutes les affiches TV et PEM en cours et à venir de sa valorisation.</div>
+          <div class="card_desc">« Aperçu » télécharge les affiches qu'un magasin recevra le jour choisi. « Envoyer maintenant » envoie ce qui est à mettre en place aujourd'hui et pas encore parti.</div>
         </div>
         <div class="card_tools">
           <label class="form_field" style="flex-direction:row;align-items:center;gap:8px">Jour
@@ -365,57 +362,7 @@ body.is-console .container-large{padding-top:14px}
 
   </section>
 
-  <!-- ═════════════ ONGLET 3 · TOUTES LES AFFICHES ═════════════ -->
-  <section class="tabs_pane" data-pane="tout" hidden>
-
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Affiches en cours et à venir</div>
-          <div class="card_desc">Toutes les offres des plans TV et PEM publiés qui ne sont pas terminées, quelle que soit leur date de démarrage et même si elles ont déjà été envoyées. Chaque magasin ne reçoit que les références de sa valorisation.</div>
-        </div>
-      </div>
-      <div class="pills" id="allPills"></div>
-    </div>
-
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Magasins destinataires</div>
-          <div class="card_desc">Seuls les magasins avec une valorisation de moins de 20 jours, une adresse e-mail et la réception des mails active peuvent être cochés.</div>
-        </div>
-        <div class="card_tools">
-          <button class="button is-small" id="allPickAll" type="button">Tout cocher</button>
-          <button class="button is-small" id="allPickNone" type="button">Tout décocher</button>
-        </div>
-      </div>
-      <div class="store_list" id="allStores"><div class="empty">Chargement…</div></div>
-    </div>
-
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Mail envoyé</div>
-          <div class="card_desc">Au-delà de 20 Mo de pièces jointes, le magasin reçoit un mail par plan.</div>
-        </div>
-      </div>
-      <div class="form_grid">
-        <label class="form_field is-full">Objet
-          <input class="form_input" type="text" id="allSubject"></label>
-        <label class="form_field is-full">Message
-          <textarea class="form_input" id="allMessage" rows="9"></textarea></label>
-      </div>
-      <div class="form_hint">Champs remplacés : <code>{magasin}</code> <code>{code}</code> <code>{operations}</code>
-        <code>{plans}</code> <code>{affiches}</code> <code>{pages}</code> <code>{date}</code></div>
-      <div class="form_actions">
-        <button class="button is-primary" id="btnAllSend" type="button" disabled>🗂 Envoyer toutes les affiches</button>
-        <button class="button" id="allReset" type="button">Rétablir le texte par défaut</button>
-        <span class="msg" id="allMsg"></span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═════════════ ONGLET 4 · HISTORIQUE ═════════════ -->
+  <!-- ═════════════ ONGLET 3 · HISTORIQUE ═════════════ -->
   <section class="tabs_pane" data-pane="histo" hidden>
     <div class="card_component">
       <div class="card_head">

@@ -127,28 +127,57 @@ administrateur pour tous les magasins. **Promo Perso**, **Soldes Magasin** et
 
 ## Console administrateur (`admin-console.js`, `admin-console.css`)
 
-Le compte administrateur n'a plus d'accueil à cases ni de barre d'onglets : un
-**menu latéral** fixe et un **tableau de bord** d'arrivée.
+L'administrateur est aussi directeur d'un magasin (Conflans : `profiles.store_id`
+= `conflansmag`). Il n'a ni accueil à cases ni barre d'onglets : un **menu
+latéral** fixe, une **recherche produit** en tête du menu et un **tableau de
+bord** d'arrivée.
 
 | Menu | Contenu |
 | --- | --- |
-| **Pilotage** | 🏠 **Tableau de bord** (plans publiés et lignes bloquantes, dernière tournée de 6 h, valorisations des magasins, sa propre valorisation, alertes cliquables — au-dessus de l'écran Envois : calendrier 45 jours, 👁 Aperçu, ✉️ Envoyer maintenant, ▶️ Lancer la tournée du jour) · 📤 **Publier les plans** · 🗂 **Toutes les affiches** · 🕘 **Historique des envois** |
-| **Mon magasin** | Plan Promo TV · PEM · Star, Affiches CETELEM, Promo Perso, SISTO Checker, Soldes |
-| **Réglages** | 📅 Opérations & envoi auto · fenêtres Valorisations des magasins, Réglages d'envoi, Comptes, Base NOSICA, Masques, Documents (médias Soldes et Ventes privées) |
+| **Pilotage** | 🏠 **Tableau de bord** : bloc **Demain** (offres qui démarrent, lignes bloquées, magasins qui ne recevront rien et pourquoi), plans publiés, dernière tournée de 6 h, valorisations des magasins, valorisation de Conflans, alertes cliquables — au-dessus de l'écran Envois (calendrier 45 jours, 👁 Aperçu, ✉️ Envoyer maintenant, ▶️ Lancer la tournée du jour) · 📤 **Publier les plans** · 🕘 **Historique des envois** |
+| **Mon magasin** | Plan Promo TV · PEM · Star, Affiches CETELEM, **Gestion des Stocks de Conflans** (SISTO Checker + Promo Perso, une barre pour passer de l'un à l'autre ; « Envoyer vers Promo Perso » dans SISTO y bascule seul) |
+| **Réglages** | 📅 Opérations & envoi auto · fenêtres Valorisations des magasins, Réglages d'envoi, Comptes, Base NOSICA, Masques |
 
-**Publier les plans** : une seule zone de dépôt. Chaque fichier est lu par le
-moteur d'étiquettes (cadre caché `etiquette.html?export=1`, `gefecInspect`) et
-rangé seul en Plan TV, Plan PEM, Produits Star ou CETELEM (modifiable). Le
-contrôle de lecture et les lignes à corriger s'affichent sur le même écran : un
-nouveau prix ou libellé saisi avant publication part avec le plan, après
-publication il est enregistré tout de suite dans `99_gefec-corrections.json`
-(section « Plans en ligne »).
+**Publier les plans** : le seul endroit où l'on publie. Une zone de dépôt ;
+chaque fichier est lu par le moteur d'étiquettes (cadre caché
+`etiquette.html?export=1`, `gefecInspect`) et rangé seul en Plan TV, Plan PEM,
+Produits Star, CETELEM, médias Soldes ou médias Ventes privées (ces deux-là
+d'après le nom du fichier ; tout reste modifiable). Un plan TV, PEM ou Star lu
+**sans ligne bloquante est publié automatiquement** ; sinon les lignes à
+corriger s'affichent sur le même écran. La section « En ligne chez les
+magasins » montre chaque document publié (bouton Retirer) et les lignes à
+corriger des plans en ligne.
 
-**Ma valorisation** : déposée une fois, mémorisée dans le bucket `shared`
-(`admin/<id>/valorisation.pdf`) et rechargée à chaque connexion ; le tableau de
-bord signale quand elle a plus de 30 jours.
+**Corrections en fin de travail** : un prix ou un libellé corrigé (écran
+Publier, recherche produit ou outil Plan Promo) est mis en attente, sans relire
+le plan ; le bouton flottant **💾 Enregistrer (n)** les écrit d'un bloc dans
+`99_gefec-corrections.json`. Quitter la page avec des corrections en attente
+demande confirmation.
 
-Les directeurs régionaux gardent l'interface habituelle.
+**Recherche produit** : EAN, libellé ou marque, dans tous les plans publiés —
+plan, dates, prix, statut ; ✎ Corriger, 🏷 Ouvrir dans l'outil Plan Promo.
+
+**Rapidité** : la lecture de chaque plan publié est gardée en mémoire locale
+tant que le plan n'est pas republié ou corrigé.
+
+**Valorisation de Conflans** : celle de l'administrateur, déposée dans le dépôt
+des magasins (bucket `valorisations`, `conflansmag/valorisation.pdf`) — un seul
+fichier sert ses outils et la tournée de 6 h de Conflans.
+
+Plus de mail d'alerte à l'administrateur : les alertes de la tournée restent
+dans `auto_runs`, affichées par le tableau de bord et l'historique.
+
+Les directeurs régionaux gardent l'interface habituelle ; l'outil Plan Promo
+n'a plus de dépôt manuel (les plans n'arrivent que par la publication).
+
+### Espace magasin
+
+En tête, **Aujourd'hui** : le nombre d'affiches à mettre en place ce jour,
+**🖨 Imprimer les affiches du jour** (le PDF du mail de 6 h), la liste des
+affiches à retirer s'il y en a, et **🗂 Tout imprimer** (offres en
+cours et à venir — aussi en lien dans chaque mail). La valorisation affiche
+son statut (**À jour** / **À remplacer** au-delà de 20 jours) ; la zone de
+dépôt n'apparaît que lorsqu'il faut déposer.
 
 ## L'outil « ✉️ Envoi Campagne Mail » (administrateur)
 
@@ -160,7 +189,7 @@ où son offre démarre**, sur le masque de l'opération commerciale en cours, et
 
 | Onglet | Contenu |
 | --- | --- |
-| **📅 Opérations** | Les opérations commerciales (nom, du, au, **masque des offres PROMO**, **masque des offres BON PLAN** — officiels ou masques perso), sur une frise et en liste. En dessous, les **réglages de l'envoi automatique** : activation, date de mise en service, adresse d'alerte, papier, objet et message du mail. |
+| **📅 Opérations** | Les opérations commerciales (nom, du, au, **masque des offres PROMO**, **masque des offres BON PLAN** — officiels ou masques perso), sur une frise et en liste. En dessous, les **réglages de l'envoi automatique** : activation, date de mise en service, papier, objet et message du mail. |
 | **📬 Envois programmés** | Le calendrier des 45 prochains jours : pour chaque jour, les offres qui démarrent, leur type (PROMO / BON PLAN), le masque retenu. Puis les magasins : **👁 Aperçu** (télécharge ce que le magasin recevra le jour choisi), **✉️ Envoyer maintenant**, **▶️ Lancer la tournée du jour**. |
 | **🕘 Historique** | Les tournées (automatiques ou manuelles, statut, magasins servis, alertes) et les 60 derniers mails. |
 
@@ -175,7 +204,7 @@ où son offre démarre**, sur le masque de l'opération commerciale en cours, et
 | Masque | Celui de l'opération qui couvre la **date de début** de l'offre. Aucune opération → PROMO DU MOMENT / BON PLAN, et alerte. |
 | Destinataires | Les magasins qui ont donné leur adresse (`stores.email`), au format qu'ils ont choisi (A4 / A5 par plan). |
 | Valorisation | Plus de **20 jours** → rien n'est envoyé au magasin, alerte à l'administrateur. |
-| Alertes | Un mail à l'adresse d'alerte **seulement s'il y a un problème** : valorisation périmée ou absente, offre sans opération, masque introuvable, échec d'envoi, base NOSICA non vérifiée depuis 48 h. |
+| Alertes | **Aucun mail** : valorisation périmée ou absente, offre sans opération, masque introuvable, échec d'envoi, base NOSICA non vérifiée depuis 48 h s'affichent sur le tableau de bord et dans l'historique. |
 
 ### Architecture
 

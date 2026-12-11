@@ -30,7 +30,7 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 .sidebar_link:hover { background: var(--g-surface-2); color: var(--g-text); }
 .sidebar_link.is-active { background: var(--g-primary-soft); color: var(--g-primary); }
 .sidebar_icon { width: 20px; text-align: center; font-size: 15px; flex-shrink: 0; }
-.sidebar_label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar_label { flex: 1; min-width: 0; line-height: 1.25; }
 .sidebar_badge {
   min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; text-align: center;
   background: var(--g-bad-soft); color: var(--g-bad);
@@ -49,6 +49,8 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 .dash_title { font-size: 19px; font-weight: 800; }
 .dash_sub { font-size: 12.5px; color: var(--g-text-3); font-weight: 600; }
 .dash_grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dash_card.is-wide { grid-column: 1 / -1; }
+.dash_card.is-wide .dash_line .dash_txt { white-space: normal; }
 .dash_card {
   background: var(--g-surface); border: 1px solid var(--g-border); border-radius: var(--g-radius-sm);
   padding: 11px 13px; display: flex; flex-direction: column; gap: 6px; min-width: 0; box-shadow: var(--g-shadow-sm);
@@ -145,6 +147,8 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 .fix_table tr.is-bad td:first-child { box-shadow: inset 3px 0 0 var(--g-bad); }
 .fix_table tr.is-warn td:first-child { box-shadow: inset 3px 0 0 var(--g-warn); }
 .fix_table tr.is-done td:first-child { box-shadow: inset 3px 0 0 var(--g-ok); }
+.fix_table tr.is-pending td:first-child { box-shadow: inset 3px 0 0 var(--g-info); }
+.fix_table tr.is-pending .fix_reason { color: var(--g-info); font-weight: 700; }
 .fix_table .is-mono { font-family: var(--g-mono); font-size: 12px; white-space: nowrap; }
 .fix_table .is-num { text-align: right; white-space: nowrap; font-family: var(--g-mono); }
 .fix_reason { font-size: 11.5px; color: var(--g-text-3); }
@@ -161,3 +165,56 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 
 /* le tableau de bord reste visible pendant le chargement de l'écran Envois */
 body[data-console="1"] .view-tool[data-view="campagne"] .pane-loader { display: none; }
+
+/* ── Recherche produit (en tête du menu) ───────────────────────── */
+.sidebar_search { padding: 0 2px; }
+.search_input {
+  width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 9px;
+  border: 1px solid var(--g-border); background: var(--g-surface-2); color: var(--g-text);
+}
+.search_input:focus { outline: none; border-color: var(--g-primary); box-shadow: 0 0 0 3px var(--g-ring); background: var(--g-surface); }
+.search_panel {
+  position: fixed; left: 246px; top: 72px; width: min(920px, calc(100vw - 270px)); max-height: calc(100vh - 100px);
+  overflow-y: auto; z-index: 50; background: var(--g-surface); border: 1px solid var(--g-border);
+  border-radius: var(--g-radius); box-shadow: var(--g-shadow); padding: 8px;
+}
+.search_head { font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--g-text-3); padding: 4px 8px 8px; }
+.search_empty { font-size: 13px; color: var(--g-text-3); font-weight: 600; padding: 12px 8px; }
+.search_row {
+  display: grid; grid-template-columns: auto 130px minmax(0, 1fr) 160px 90px auto auto; align-items: center; gap: 10px;
+  padding: 7px 8px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+}
+.search_row:hover { background: var(--g-surface-2); }
+.search_row.is-past { opacity: .6; }
+.search_ean { font-family: var(--g-mono); font-size: 12px; }
+.search_name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--g-text); }
+.search_name small { margin-left: 6px; color: var(--g-text-3); font-weight: 600; }
+.search_dates { font-family: var(--g-mono); font-size: 12px; color: var(--g-text-2); }
+.search_price { font-family: var(--g-mono); text-align: right; font-weight: 800; }
+.search_actions { display: flex; gap: 6px; justify-content: flex-end; }
+.search_fix { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 4px 0 2px 2px; }
+
+/* ── Corrections à enregistrer (fin de travail) ────────────────── */
+.savebar_component {
+  position: fixed; right: 22px; bottom: 22px; z-index: 60; display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--g-surface);
+  border: 1px solid var(--g-primary); box-shadow: var(--g-shadow);
+}
+.savebar_component[hidden] { display: none; }
+.savebar_txt { font-size: 13px; font-weight: 800; color: var(--g-primary); }
+
+/* ── Gestion des Stocks : SISTO Checker + Promo Perso ──────────── */
+.view-tool[data-view="sisto"] .tool-pane,
+.view-tool[data-view="perso"] .tool-pane { display: flex; flex-direction: column; }
+.view-tool[data-view="sisto"] .tool-frame,
+.view-tool[data-view="perso"] .tool-frame { flex: 1; height: auto; min-height: 0; }
+.view-tool[data-view="sisto"] .pane-loader,
+.view-tool[data-view="perso"] .pane-loader { top: 50px; }
+.stock_bar {
+  flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+  background: var(--g-bg); border-bottom: 1px solid var(--g-border);
+}
+.stock_title { font-size: 14px; font-weight: 800; margin-right: 10px; }
+.stock_tab { padding: 6px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--g-text-2); }
+.stock_tab:hover { background: var(--g-surface-2); color: var(--g-text); }
+.stock_tab.is-active { background: var(--g-primary-soft); color: var(--g-primary); }
