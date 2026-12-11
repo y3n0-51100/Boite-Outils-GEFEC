@@ -780,10 +780,20 @@
     ME = { userId: user.id };
     E = window.GefecAuto.create(sb, { userId: user.id, log: (m) => console.log('[envoi auto] ' + m) });
 
-    el('tabs').hidden = false;
-    let tab = 'ops';
-    try { tab = localStorage.getItem('gefec_campagne_tab') || 'ops'; } catch (e) {}
+    // intégré à la console admin (?console=1) : c'est le menu latéral de la
+    // coque qui choisit l'onglet (?tab=… puis messages « gefec:campagne-tab »)
+    const qs = new URLSearchParams(location.search);
+    const CONSOLE = qs.get('console') === '1';
+    if (CONSOLE) document.body.classList.add('is-console');
+    el('tabs').hidden = CONSOLE;
+    let tab = qs.get('tab') || 'ops';
+    if (!CONSOLE) { try { tab = localStorage.getItem('gefec_campagne_tab') || 'ops'; } catch (e) {} }
     showTab(['ops', 'envois', 'tout', 'histo'].includes(tab) ? tab : 'ops');
+    window.addEventListener('message', (ev) => {
+      const d = ev && ev.data;
+      if (d && d.type === 'gefec:campagne-tab' && ['ops', 'envois', 'tout', 'histo'].includes(d.tab)) showTab(d.tab);
+      if (d && d.type === 'gefec:campagne-reload') reloadAll();
+    });
     el('previewDate').value = E.parisDate();
     resetOpForm();
 

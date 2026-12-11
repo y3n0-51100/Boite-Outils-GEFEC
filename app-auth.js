@@ -642,6 +642,42 @@
     await loadCustomMasks();
     // panneau "état de préparation" sur l'accueil
     renderHomeStatus();
+    // administrateur : sa propre valorisation, mémorisée, est rechargée seule ;
+    // la console admin (admin-console.js) peut alors charger ses données
+    if (CURRENT.role === 'admin') {
+      await loadMyValo();
+      document.dispatchEvent(new CustomEvent('gefec:admin-ready'));
+    }
+  }
+
+  /* ---------- Valorisation de l'administrateur ----------
+     L'administrateur utilise les outils pour SON magasin : sa valorisation
+     est mémorisée dans le bucket « shared » (écriture réservée à l'admin),
+     sous admin/<id utilisateur>/, et rechargée à chaque connexion. */
+  const myValoPath = () => `admin/${CURRENT.userId}/valorisation.pdf`;
+  const myValoMetaPath = () => `admin/${CURRENT.userId}/valorisation.json`;
+  let MY_VALO = null;            // { name, ean_count, updated_at }
+  async function loadMyValo() {
+    try {
+      const { data: meta } = await sb.storage.from('shared').download(myValoMetaPath());
+      MY_VALO = meta ? JSON.parse(await meta.text()) : null;
+    } catch (e) { MY_VALO = null; }
+    if (!MY_VALO) return;
+    try {
+      const { data, error } = await sb.storage.from('shared').download(myValoPath());
+      if (error || !data) return;
+      const file = new File([data], MY_VALO.name || 'valorisation.pdf', { type: 'application/pdf' });
+      if (window.setValoFile) await window.setValoFile(file, { fromCloud: true });
+    } catch (e) {}
+  }
+  async function saveMyValo(file, eanCount) {
+    const { error } = await sb.storage.from('shared')
+      .upload(myValoPath(), file, { upsert: true, contentType: 'application/pdf', cacheControl: '0' });
+    if (error) throw error;
+    MY_VALO = { name: file.name, ean_count: eanCount, updated_at: new Date().toISOString() };
+    await sb.storage.from('shared').upload(myValoMetaPath(),
+      new Blob([JSON.stringify(MY_VALO)], { type: 'application/json' }), { upsert: true, contentType: 'application/json', cacheControl: '0' });
+    document.dispatchEvent(new CustomEvent('gefec:my-valo', { detail: MY_VALO }));
   }
 
   /* ---------- Espace magasin ----------
@@ -984,6 +1020,11 @@
 
   // appelé par le moteur quand un utilisateur dépose une valorisation
   window.onValoLocallySet = async function (file, eanCount) {
+    if (CURRENT && CURRENT.role === 'admin') {               // valorisation de l'admin : mémorisée
+      try { await saveMyValo(file, eanCount); toast('Votre valorisation est mémorisée ✓'); }
+      catch (e) { toast('Valorisation non mémorisée : ' + (e.message || e), true); }
+      return;
+    }
     if (!CURRENT || CURRENT.role !== 'store' || !CURRENT.storeId) return; // seuls les magasins sauvegardent
     // 1) le fichier (essentiel)
     try {
@@ -1201,6 +1242,7 @@
       // date telle que la base la renvoie : l'outil ouvert n'est pas rechargé pour rien
       sharedLoadedAt[docId] = (row && row.updated_at) || now;
       toast(`Correction enregistrée dans le ${SHARED[docId] ? SHARED[docId].name : 'plan publié'} ✓`);
+      document.dispatchEvent(new CustomEvent('gefec:corrections-saved', { detail: { docId } }));
     } catch (e) {
       toast('Correction non enregistrée : ' + ((e && e.message) || e), true);
     }
@@ -1212,6 +1254,32 @@
     const st = corrState[docId];
     clearTimeout(st.timer);                     // plusieurs saisies d'affilée : un seul envoi
     st.timer = setTimeout(() => flushCorrections(docId), 1200);
+  };
+  // corrections saisies AVANT publication (écran « Publier ») : enregistrées d'un bloc
+  async function savePlanCorrections(docId, rows) {
+    if (!rows || !Object.keys(rows).length) return;
+    const cur = await corrRows(docId);
+    for (const [k, v] of Object.entries(rows)) cur[k] = Object.assign(cur[k] || {}, v);
+    clearTimeout(corrState[docId].timer);
+    await flushCorrections(docId);
+  }
+
+  /* ---------- Accès de la console administrateur (admin-console.js) ---------- */
+  window.GefecAdmin = {
+    get sb() { return sb; },
+    get current() { return CURRENT; },
+    get myValo() { return MY_VALO; },
+    SHARED,
+    files: (id) => sharedFiles[id] || [],
+    fetchMeta: (id) => fetchSharedMeta(id),
+    ensureLoaded: async (id) => { const m = await fetchSharedMeta(id); if (m) await ensureSharedLoaded(id, m); return m; },
+    exportFrame: () => getExportFrame(),
+    publish: (id, files, mediaNum) => publishSharedFiles(id, files, mediaNum),
+    saveCorrections: (docId, rows) => savePlanCorrections(docId, rows),
+    saveCorrection: (docId, rowKey, field, value) => window.gefecSavePlanCorrection(docId, rowKey, field, value),
+    openSection: (s) => openAdmin(s),
+    openStores: () => openStores(),
+    toast: (m, err) => toast(m, err),
   };
 
   function relAge(dt) {
@@ -1275,6 +1343,9 @@
   // Portail consulté par le moteur avant d'ouvrir un outil
   window.moduleGate = function (name) {
     if (isStoreUser()) return true;       // magasin : aucun outil, aucun pop-up
+    // administrateur : l'état des documents est sur son tableau de bord,
+    // aucun pop-up ne vient retarder l'ouverture d'un outil
+    if (CURRENT && CURRENT.role === 'admin') return true;
     const ids = MODULE_DOC[name];
     if (!ids) return true;                // module sans document partagé
     if (moduleSeen[name]) return true;    // déjà vu cette session
@@ -1394,6 +1465,24 @@
         const minput = el('ds-medianum-' + id);
         if (minput) mediaNum = minput.value.trim().replace(/^[mM][ée]dia\s*/i, '').trim();
       }
+      await publishSharedFiles(id, files, mediaNum);
+      input.value = ''; const nm = el('ds-name-' + id); if (nm) nm.textContent = '';
+    } catch (e) {
+      toast('Échec de la publication : ' + (e.message || e), true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Téléverser'; }
+    }
+  }
+
+  /* Publication d'un document partagé : fichiers déposés dans le bucket
+     « shared », fiche shared_docs mise à jour, outils ouverts rechargés.
+     Utilisée par ⚙️ Documents et par l'écran « Publier » de la console admin.
+     Lève une erreur en cas d'échec (l'appelant l'affiche). */
+  async function publishSharedFiles(id, files, mediaNum) {
+    const cfg = SHARED[id];
+    if (!cfg) throw new Error('document inconnu : ' + id);
+    mediaNum = String(mediaNum || '').trim().replace(/^[mM][ée]dia\s*/i, '').trim();
+    {
       if (cfg.multi) {
         // document multi-fichiers : un dossier par id. On remplace tout le jeu.
         const old = await listShared(folderFor(id));
@@ -1435,12 +1524,8 @@
       tryInjectShared(id);
       const mediaLabel = mediaNum ? ` (Média ${mediaNum})` : '';
       toast(cfg.name + mediaLabel + (files.length > 1 ? ` (${files.length} fichiers)` : '') + ' publié pour tous les magasins ✓');
-      input.value = ''; const nm = el('ds-name-' + id); if (nm) nm.textContent = '';
-      refreshSharedStatus(id);
-    } catch (e) {
-      toast('Échec de la publication : ' + (e.message || e), true);
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Téléverser'; }
+      try { refreshSharedStatus(id); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('gefec:shared-published', { detail: { id } }));
     }
   }
 

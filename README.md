@@ -38,9 +38,9 @@ moindre outil, pour qu'aucun cadre ne démarre dans le mauvais mode.
 | Plan Promo | Onglets TV / PEM / Star, **trois choix** (type d'affiche, format, papier) et l'aperçu — croisement automatique, ni fichiers ni tableau produits ni réglages | Outil complet (étapes 1 à 4) |
 | Promo Perso · SISTO Checker | Hors périmètre : carte, onglet et vue retirés du document | Accessibles |
 | Soldes Magasin | Fichiers Média Centrale **publiés par l'administrateur** (lecture seule) ; le magasin n'apporte que son regroupement | Dépôt libre des deux jeux de fichiers |
-| Affiches par mail | Reçues par le directeur, prêtes à imprimer | **Bouton « ✉️ Affiches »** dans 📂 Valorisations : envoie le PDF de toutes les affiches du magasin |
+| Affiches par mail | Reçues par le directeur, prêtes à imprimer | Tournée automatique de 6 h (ou « ✉️ Envoyer maintenant » dans l'écran Envois) |
 | Envoi Campagne Mail | Hors périmètre : carte, onglet et vue retirés du document | **Réservé à l'administrateur** (les directeurs régionaux ne l'ont pas) : la liste des magasins, un bouton par magasin, les affiches en pièces jointes |
-| Ruban d'état (valorisation, documents) | Masqué | Affiché pour l'**administrateur** seul |
+| Ruban d'état (valorisation, documents) | Masqué | Remplacé par la console administrateur |
 | Accueil | Cartes des outils | **Cases de réglages** : documents, valorisations, campagne, envois, comptes, masques — les outils restent sur la barre d'onglets |
 | Pop-ups | Aucun | Rappels « document partagé » à l'ouverture d'un outil |
 
@@ -125,75 +125,30 @@ reconnus automatiquement) dans l'outil — ou à les publier depuis le compte
 administrateur pour tous les magasins. **Promo Perso**, **Soldes Magasin** et
 **SISTO Checker** s'ouvrent sans valorisation.
 
-### Le mail « vos affiches sont prêtes »
+## Console administrateur (`admin-console.js`, `admin-console.css`)
 
-Une fois qu'un magasin a déposé sa valorisation **et** que les plans promo TV et
-PEM sont publiés, plus rien n'oblige le directeur à ouvrir l'outil : depuis
-**📂 Valorisations**, l'administrateur clique sur **✉️ Affiches** en face du
-magasin, et le directeur reçoit un mail contenant **un seul lien**. Un clic, et
-tout le jeu d'affiches de son magasin arrive en PDF, prêt à imprimer — sans
-connexion, sans croisement à faire. Le bouton **« ✉️ Envoyer les affiches aux N
-magasin(s) prêt(s) »** fait la même chose pour tous les magasins d'un coup.
+Le compte administrateur n'a plus d'accueil à cases ni de barre d'onglets : un
+**menu latéral** fixe et un **tableau de bord** d'arrivée.
 
-Le PDF est fabriqué **dans le navigateur de l'administrateur**, par le moteur
-d'étiquettes lui-même : la coque charge `etiquette.html?export=1` dans un cadre
-invisible — l'outil complet, sans écran — lui passe les plans publiés et la
-valorisation du magasin, et récupère toutes les planches en un seul PDF. Ce sont
-donc exactement les affiches que le magasin verrait dans l'outil, avec les mêmes
-trois choix (type d'affiche, format A4 / A5 ×2, papier blanc ou pré-imprimé),
-faits ici par l'administrateur au moment de l'envoi.
-
-| Étape | Où | Détail |
-| --- | --- | --- |
-| Génération | Navigateur de l'admin | `gefecBuildAffiches()` : valorisation × plans promo → planches → PDF (html2canvas + jsPDF, chargés à la demande). Le rendu se fait dans un document réduit à la feuille de style de l'outil : html2canvas recopie le document à chaque planche, et recopier la page entière (masques embarqués compris) coûte des secondes par affiche au lieu d'un dixième de seconde. |
-| Dépôt | Bucket privé `affiches` | `<code magasin>/affiches.pdf`, remplacé à chaque envoi : les liens déjà partis restent valides et servent la dernière version. |
-| Lien | URL signée Supabase | Valable 30, 60 ou 90 jours au choix, avec l'option `download` pour que le clic télécharge au lieu d'afficher. |
-| Mail | Fonction Edge `send-affiches-mail` | Trois voies, la première configurée l'emporte : **SMTP** (la messagerie que vous avez déjà — ni compte ni domaine à créer), Brevo, ou Resend. Les identifiants restent côté serveur. **Sans aucune voie configurée**, l'outil ne bloque pas : il prépare le message dans la messagerie de l'administrateur, lien inclus. Un fournisseur qui refuse (clé invalide, domaine non vérifié) affiche l'erreur au lieu de basculer sur la messagerie — la panne est réparable, autant la montrer. |
-| Trace | Table `affiches_mails` | « affiches envoyées il y a 3 jours à … » sous chaque magasin. |
-
-Mise en place : exécuter [`supabase/add-affiches-mail.sql`](./supabase/add-affiches-mail.sql)
-puis déployer la fonction — tout est détaillé dans
-[`supabase/SETUP.md`](./supabase/SETUP.md), étape 6. L'adresse du directeur est
-demandée au premier envoi et mémorisée sur la fiche du magasin.
-
-## Comptes magasins en autonomie
-
-Seuls l'**administrateur** et le **compte robot** sont créés à la main. Chaque
-magasin crée lui-même son compte depuis l'écran de connexion (**Créer un
-compte**). Le compte n'est valide qu'avec les quatre éléments :
-
-| Élément | Règle |
+| Menu | Contenu |
 | --- | --- |
-| Nom du magasin | Sert d'identifiant de connexion (« BUT Reims » → `but-reims`) ; unique |
-| Mot de passe | 8 caractères minimum |
-| Adresses de réception | 1 à 3 adresses, où partent les affiches |
-| Valorisation PDF | Obligatoire ; le PDF doit contenir des codes EAN. Tuto téléchargeable : `docs/Comment-ajouter-sa-valorisation.pdf` (`node scripts/make-tuto-valorisation.js`) |
+| **Pilotage** | 🏠 **Tableau de bord** (plans publiés et lignes bloquantes, dernière tournée de 6 h, valorisations des magasins, sa propre valorisation, alertes cliquables — au-dessus de l'écran Envois : calendrier 45 jours, 👁 Aperçu, ✉️ Envoyer maintenant, ▶️ Lancer la tournée du jour) · 📤 **Publier les plans** · 🗂 **Toutes les affiches** · 🕘 **Historique des envois** |
+| **Mon magasin** | Plan Promo TV · PEM · Star, Affiches CETELEM, Promo Perso, SISTO Checker, Soldes |
+| **Réglages** | 📅 Opérations & envoi auto · fenêtres Valorisations des magasins, Réglages d'envoi, Comptes, Base NOSICA, Masques, Documents (médias Soldes et Ventes privées) |
 
-La création passe par la fonction Edge publique `store-signup` (service_role,
-retour arrière si une étape échoue).
+**Publier les plans** : une seule zone de dépôt. Chaque fichier est lu par le
+moteur d'étiquettes (cadre caché `etiquette.html?export=1`, `gefecInspect`) et
+rangé seul en Plan TV, Plan PEM, Produits Star ou CETELEM (modifiable). Le
+contrôle de lecture et les lignes à corriger s'affichent sur le même écran : un
+nouveau prix ou libellé saisi avant publication part avec le plan, après
+publication il est enregistré tout de suite dans `99_gefec-corrections.json`
+(section « Plans en ligne »).
 
-Une fois connecté, le magasin **n'a aucun accès aux outils** : la coque n'est
-pas chargée. Son espace se limite à :
+**Ma valorisation** : déposée une fois, mémorisée dans le bucket `shared`
+(`admin/<id>/valorisation.pdf`) et rechargée à chaque connexion ; le tableau de
+bord signale quand elle a plus de 30 jours.
 
-- l'**historique des mails** envoyés à ses adresses (`campagne_mails`) ;
-- ses **adresses de réception**, modifiables à tout moment ;
-- l'interrupteur **Recevoir les affiches par mail** (`stores.mail_enabled`).
-- la **mise à jour de sa valorisation** (dépôt du PDF, contrôle des EAN).
-
-**Rappel de valorisation** : dès que la valorisation a plus de **30 jours**, la
-tournée de 6 h envoie un mail de rappel à chaque adresse du magasin, puis
-**toutes les 72 h** tant qu'elle n'est pas remplacée (`stores.valo_reminded_at`,
-[`supabase/rappel-valorisation.sql`](./supabase/rappel-valorisation.sql)). Le
-rappel part même si l'envoi automatique des affiches est désactivé, mais pas
-au magasin qui a coupé la réception des mails. Il apparaît dans son historique.
-
-Les adresses et l'interrupteur s'enregistrent via la fonction SQL
-`set_my_mail_settings()` — le magasin ne peut rien modifier d'autre sur sa
-fiche. Côté envoi, chaque mail part à **chacune** des adresses du magasin, et
-un magasin qui a coupé la réception est exclu des tournées.
-
-Schéma : [`supabase/comptes-autonomes.sql`](./supabase/comptes-autonomes.sql).
-Remise à zéro des comptes : [`supabase/purge-comptes.sql`](./supabase/purge-comptes.sql).
+Les directeurs régionaux gardent l'interface habituelle.
 
 ## L'outil « ✉️ Envoi Campagne Mail » (administrateur)
 
@@ -206,7 +161,7 @@ où son offre démarre**, sur le masque de l'opération commerciale en cours, et
 | Onglet | Contenu |
 | --- | --- |
 | **📅 Opérations** | Les opérations commerciales (nom, du, au, **masque des offres PROMO**, **masque des offres BON PLAN** — officiels ou masques perso), sur une frise et en liste. En dessous, les **réglages de l'envoi automatique** : activation, date de mise en service, adresse d'alerte, papier, objet et message du mail. |
-| **📬 Envois programmés** | Le calendrier des 45 prochains jours : pour chaque jour, les offres qui démarrent, leur type (PROMO / BON PLAN), le masque retenu. Puis les magasins : **👁 Aperçu** (télécharge ce que le magasin recevra le jour choisi), **✉️ Envoyer maintenant**, **▶️ Lancer la tournée du jour**, et **📦 Campagne complète** (l'ancien mode : tous les plans, Star et CETELEM compris, sans tenir compte des dates). |
+| **📬 Envois programmés** | Le calendrier des 45 prochains jours : pour chaque jour, les offres qui démarrent, leur type (PROMO / BON PLAN), le masque retenu. Puis les magasins : **👁 Aperçu** (télécharge ce que le magasin recevra le jour choisi), **✉️ Envoyer maintenant**, **▶️ Lancer la tournée du jour**. |
 | **🕘 Historique** | Les tournées (automatiques ou manuelles, statut, magasins servis, alertes) et les 60 derniers mails. |
 
 ### Les règles

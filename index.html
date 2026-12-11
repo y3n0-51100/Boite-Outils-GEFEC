@@ -8,6 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
+<link rel="stylesheet" href="admin-console.css">
 <script src="gefec-ui.js"></script>
 <script src="col-resize.js"></script>
 <script src="vendor/pdf.min.js"></script>
@@ -179,7 +180,6 @@ main{flex:1;position:relative;overflow:hidden}
 .tool-card[data-tool="solde"]:hover .tc-cta,.tool-card[data-tool="solde"]:hover .tc-arrow{color:var(--c-solde)}
 .tool-card[data-tool="sisto"]:hover .tc-cta,.tool-card[data-tool="sisto"]:hover .tc-arrow{color:var(--c-sisto)}
 .tool-card[data-tool="campagne"]:hover .tc-cta,.tool-card[data-tool="campagne"]:hover .tc-arrow{color:var(--c-campagne)}
-.tool-card[data-admin-action]:hover .tc-cta,.tool-card[data-admin-action]:hover .tc-arrow{color:var(--g-primary)}
 
 /* dépôt de la valorisation */
 .valo-section{margin:0 0 26px;animation:fadeUp .45s var(--ease) .05s both}
@@ -457,8 +457,8 @@ main{flex:1;position:relative;overflow:hidden}
         <iframe class="tool-frame" data-src="sisto.html" title="SISTO Checker" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </section>
-    <!-- Envoi Campagne Mail : outil administrateur, chargé à la première
-         ouverture seulement (il embarque son propre générateur d'affiches). -->
+    <!-- Envois (outil Campagne) : administrateur seul. La console admin le
+         charge dès l'arrivée, sous son tableau de bord. -->
     <section class="view view-tool" data-view="campagne" role="tabpanel" aria-label="Envoi Campagne Mail">
       <div class="tool-pane">
         <div class="pane-loader"><div class="loader-spinner"></div><div class="loader-text">chargement de l'outil…</div></div>
@@ -2630,65 +2630,12 @@ function restrictAdminScope(){
       .forEach(n => n.remove());
   });
 }
-/* Accueil administrateur : ce n'est pas un choix d'outil, c'est un poste de
-   pilotage. Les cases d'outils cèdent la place aux réglages (documents,
-   masques, envois, comptes, valorisations, campagne). Les outils eux-mêmes
-   restent atteignables : la barre d'onglets, d'ordinaire masquée sur
-   l'accueil, reste affichée pour l'administrateur. */
+/* Administrateur : console à menu latéral (admin-console.js) — tableau de
+   bord, publication des plans, envois, réglages. Remplace l'accueil à cases. */
 let ADMIN_HOME = false;
-const ADMIN_CARDS = [
-  { action: 'docs',    couleur: 'orange', titre: 'Plans promo & documents', sous: 'Plan TV · Plan PEM · Produits Star · CETELEM · Soldes',
-    desc: "Publiez les documents de la centrale (PDF, Excel ou ZIP avec affiches) : chaque plan est contrôlé avant publication, puis se charge tout seul chez tous les magasins.",
-    icone: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>' },
-  { action: 'stores',  couleur: 'green',  titre: 'Valorisations des magasins', sous: 'Suivi · fraîcheur · téléchargement',
-    desc: "Qui a déposé, quand, et avec combien de références. Chargez la valorisation d'un magasin dans vos outils.",
-    icone: '<path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7L10 5H5a2 2 0 0 0-2 2z"/>' },
-  { action: 'campagne', couleur: 'violet', titre: 'Envoi Campagne Mail', sous: 'Affiches générées et postées aux magasins',
-    desc: "Un bouton par magasin : contrôle de la valorisation, génération des affiches et envoi du mail avec les PDF joints.",
-    icone: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 7 9 6 9-6"/>' },
-  { action: 'mail',    couleur: 'cyan',   titre: "Réglages d'envoi", sous: 'Expéditeur · objet · message · test',
-    desc: "L'adresse d'où partent les mails, le modèle d'objet et de message, et un envoi de test pour valider la voie.",
-    icone: '<path d="M4 4h16v16H4z"/><path d="m4 7 8 6 8-6"/>' },
-  { action: 'comptes', couleur: 'amber',  titre: 'Comptes utilisateurs', sous: 'Magasins · directeurs régionaux',
-    desc: "Créez les accès, réinitialisez un mot de passe, retirez un compte. Identifiant et mot de passe, rien de plus.",
-    icone: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/>' },
-  { action: 'base',    couleur: 'green',  titre: 'Base NOSICA', sous: 'Mise à jour manuelle de la base article',
-    desc: "La base se met à jour seule chaque nuit. Un bouton pour la relancer tout de suite, et le suivi de la mise à jour.",
-    icone: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>' },
-  { action: 'masks',   couleur: 'red',    titre: 'Masques personnalisés', sous: 'SOLDES · VENTES PRIVÉES · opérations',
-    desc: "Ajoutez un fond d'affiche pour une opération spéciale : il devient un choix de plus dans l'outil Promo Perso.",
-    icone: '<path d="M4 5h16v14H4z"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 3-2 4 3"/>' },
-];
-
 function applyAdminHome(){
-  const grid = document.querySelector('.tools-grid');
-  if (!grid) return;
   ADMIN_HOME = true;
-  grid.innerHTML = ADMIN_CARDS.map(c => `
-    <button class="tool-card ready" data-admin-action="${c.action}" type="button">
-      <div class="tc-bar tc-bar--${c.couleur}"></div>
-      <div class="tc-header">
-        <div class="tc-icon tc-icon--${c.couleur}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${c.icone}</svg>
-        </div>
-        <span class="tc-badge tc-badge--${c.couleur === 'violet' ? 'violet' : 'cyan'}">Administration</span>
-      </div>
-      <div class="tc-title">${c.titre}</div>
-      <div class="tc-sub">${c.sous}</div>
-      <div class="tc-desc">${c.desc}</div>
-      <div class="tc-footer"><span class="tc-cta">Ouvrir</span>
-        <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
-    </button>`).join('');
-  // la barre d'onglets est masquée sur l'accueil par défaut : c'est ici le
-  // seul chemin vers les outils, on l'affiche donc dès l'arrivée
-  const nav = document.getElementById('tabNav');
-  if (nav) nav.hidden = false;
-  const t = document.querySelector('.hw-title');
-  if (t) t.textContent = 'Administration';
-  const sub = document.querySelector('.hw-sub');
-  if (sub) sub.textContent = 'Publiez, réglez, envoyez — les outils restent accessibles par les onglets en haut';
-  const lab = document.querySelector('.vs-label');
-  if (lab) lab.textContent = 'Valorisation de test — pour essayer un outil depuis votre poste (facultatif)';
+  if (window.GefecConsole) window.GefecConsole.mount();
 }
 
 function restrictToStoreScope(mailOptIn){
@@ -2852,13 +2799,6 @@ homeFile.addEventListener('change',e=>{if(e.target.files.length)setValoFile(e.ta
 const toolsGrid=document.querySelector('.tools-grid');
 toolsGrid.addEventListener('click',e=>{
   const card=e.target.closest('.tool-card'); if(!card) return;
-  const adm=card.dataset.adminAction;
-  if (adm){
-    if (adm==='campagne') switchView('campagne');
-    else if (adm==='stores') { if (window.openStoresModal) window.openStoresModal(); }
-    else if (window.openAdminSection) window.openAdminSection(adm);
-    return;
-  }
   if (card.hasAttribute('data-novalo')){ switchView(card.dataset.tool); return; }
   if (!card.classList.contains('ready')){ homeFile.click(); showToast("Importez d'abord la valorisation"); return; }
   switchView(card.dataset.tool);
@@ -2922,6 +2862,7 @@ function showToast(msg,isErr=false){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),2600);
 }
 </script>
+<script src="admin-console.js"></script>
 <script src="app-auth.js"></script>
 </body>
 </html>

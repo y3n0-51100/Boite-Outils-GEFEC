@@ -3413,6 +3413,13 @@ window.gefecInspect = async function (files, forcedType) {
       id: t, label: PLAN_NAME[t], report: r,
       sample: state.plans[t].promoProducts.filter(p => p.check !== 'ok').slice(0, 8)
         .map(p => ({ ean: p.ean, name: p.name, price: p.price, check: p.check, flags: (p.flags || []).map(f => PLAN.FLAG_TEXT[f] || f) })),
+      // toutes les lignes à corriger ou à vérifier (+ celles déjà corrigées) :
+      // écran « Publier » de la console admin
+      rows: state.plans[t].promoProducts.filter(p => (p.check || 'ok') !== 'ok' || p.corrected)
+        .map(p => ({ key: p.key, ean: p.ean, name: p.name || '', brand: p.brand || '', price: p.price,
+          base: p.basePrice != null ? p.basePrice : ((state.baseInfo.get(p.key) || {}).price ?? null),
+          from: p.from || '', to: p.to || '', check: p.check || 'ok', corrected: !!p.corrected,
+          flags: (p.flags || []).map(f => PLAN.FLAG_TEXT[f] || f) })),
     });
   }
   const shown = state.affiches.filter(a => !a.ignored);
