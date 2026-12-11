@@ -199,6 +199,46 @@ async function buildInputs() {
     await p.evaluate(() => GefecUI.setTheme('light'));
     await p.close();
 
+    /* ── 1 bis. Corrections enregistrées dans le plan publié ─── */
+    section('Corrections du plan publié');
+    const cs = await ctx.newPage(); watch(cs);
+    // coque simulée : administrateur + enregistrement des corrections capturé
+    await cs.route(base + '__shell.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body:
+      '<script>window.GEFEC_ROLE="admin";window.__saved=[];window.gefecSavePlanCorrection=(...a)=>window.__saved.push(a);</script>' +
+      '<iframe id="f" src="etiquette.html" style="width:1400px;height:900px"></iframe>' }));
+    await cs.goto(base + '__shell.html', { waitUntil: 'load' });
+    const fr = () => cs.frame({ url: /etiquette\.html/ });
+    await cs.waitForFunction(() => { const w = document.getElementById('f').contentWindow; return w.GefecPlan && w.document.getElementById('chipBase').textContent.includes('NOSICA'); });
+    await fr().setInputFiles('#fileValo', fValo);
+    await fr().waitForFunction(() => state.storeKeys.size > 0);
+    await fr().setInputFiles('#filePromoTv', [fTv]);
+    await fr().waitForFunction(() => state.plans.tv.promoProducts.length > 0, null, { timeout: 60000 });
+    const c1 = await fr().evaluate(() => {
+      setPlan('tv'); if (!state.products.length) runMatch();
+      const x = state.products[0];
+      x.flags = ['prix_absent']; x.check = 'bloquant'; x.price = null;
+      updProd(x.id, 'price', '77,70');
+      updProd(x.id, 'name', 'LIBELLE CORRIGE');
+      return { pub: state.plans.tv.pubDoc, key: x.srcKey, from: x.from, to: x.to, saved: window.parent.__saved };
+    });
+    eq(c1.pub, 'plan-promo-tv', 'plan publié reconnu');
+    eq(c1.saved.length, 2, 'deux corrections transmises à la coque');
+    ok(c1.saved[0][0] === 'plan-promo-tv' && c1.saved[0][1] === ['tv', c1.key, c1.from || '', c1.to || ''].join('|')
+      && c1.saved[0][2] === 'price' && c1.saved[0][3] === 77.7, 'correction de prix : plan, ligne, valeur');
+    // rechargement du plan publié avec son fichier de corrections (comme un magasin)
+    const corrJson = JSON.stringify({ rows: { [c1.saved[0][1]]: { price: 77.7, name: 'LIBELLE CORRIGE' } } });
+    await fr().evaluate(() => { for (const t of ['tv', 'pem']) { state.plans[t].promoProducts = []; state.plans[t].products = []; } });
+    await fr().setInputFiles('#filePromoTv', [fTv, w('99_gefec-corrections.json', corrJson)]);
+    await fr().waitForFunction(() => state.plans.tv.promoProducts.length > 0, null, { timeout: 60000 });
+    const c2 = await fr().evaluate((k) => {
+      const src = state.plans.tv.promoProducts.find(x => x.key === k);
+      return { price: src.price, name: src.name, check: src.check, corrected: src.corrected };
+    }, c1.key);
+    eq(c2.price, 77.7, 'prix corrigé réappliqué à la relecture');
+    eq(c2.name, 'LIBELLE CORRIGE', 'libellé corrigé réappliqué');
+    ok(c2.check !== 'bloquant' && c2.corrected, 'ligne corrigée débloquée');
+    await cs.close();
+
     /* ── 2. Chaîne d'envoi (cadre d'export) ─────────────────── */
     section('Chaîne d\'envoi : etiquette.html?export=1');
     const e = await ctx.newPage(); watch(e);
@@ -218,6 +258,18 @@ async function buildInputs() {
     const pemF = camp.files.find(f => f.id === 'pem');
     eq(pemF && pemF.pages, 3 + 1 + (F.PEM.length - 1 + 10 - 5), 'PEM : affiches centrale reprises + affiches générées');
     eq(camp.skipped, 0, 'aucune ligne bloquante écartée');
+    // envoi automatique / campagne : le fichier de corrections du dossier est appliqué
+    const campCorr = await e.evaluate(async ({ valo, tv, key, corr }) => {
+      const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+      await window.gefecBuildCampagne({
+        valo: ab(valo), plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }, { data: new TextEncoder().encode(corr).buffer, name: 'gefec-corrections.json' }] },
+        tpl: 'promo', fmt: 'a4', plansToken: 'x-corr',
+      });
+      const p = state.plans.tv.promoProducts.find(x => x.key === key);
+      return p && p.price;
+    }, { valo: inp.valo.toString('base64'), tv: inp.tv.toString('base64'), key: c1.key,
+      corr: JSON.stringify({ rows: { [c1.saved[0][1]]: { price: 66.6 } } }) });
+    eq(campCorr, 66.6, 'chaîne d\'envoi : correction du plan publié appliquée');
     // tournée du jour : seules les offres qui COMMENCENT ce jour-là partent
     const tour = (date, extra) => e.evaluate(async ({ valo, zip, date, extra }) => {
       const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;

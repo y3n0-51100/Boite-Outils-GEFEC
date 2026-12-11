@@ -929,6 +929,64 @@ function esc(s) {
    la valorisation les garde (0011120271638) : on croise sur la forme normalisée. */
 function normCode(s) { return String(s).replace(/^0+/, ''); }
 function padCode(s) { return String(s).padStart(13, '0'); }
+
+/* ── Corrections du plan publié ──────────────────────────────────
+   L'administrateur corrige une ligne dans le tableau (prix, libellé…) :
+   la coque range la correction dans « gefec-corrections.json », dans le
+   dossier du plan publié. Ce fichier voyage avec le plan (outil, magasins,
+   envoi automatique, campagne) et est réappliqué à chaque lecture.
+   Republier le plan vide le dossier : les corrections repartent à zéro.
+   Format : { rows: { "tv|<code normalisé>|<du>|<au>": { price, oldPrice, name, brand, eco } } } */
+const CORR_FILE = 'gefec-corrections.json';
+const CORR_FIELDS = ['price', 'oldPrice', 'name', 'brand', 'eco'];
+const isCorrFile = f => !!f && String(f.name || '').toLowerCase().endsWith(CORR_FILE);
+const corrKey = (t, key, from, to) => [t, key, from || '', to || ''].join('|');
+async function readCorrections(list) {
+  const rows = {};
+  for (const f of list) {
+    try {
+      const j = JSON.parse(await f.text());
+      if (j && j.rows && typeof j.rows === 'object') Object.assign(rows, j.rows);
+    } catch (e) { console.warn('corrections illisibles', e); }
+  }
+  return rows;
+}
+/* applique les corrections aux lignes du plan t ; renvoie le nombre de lignes corrigées */
+function applyCorrections(prods, t, rows) {
+  if (!rows || !Object.keys(rows).length) return 0;
+  let n = 0;
+  for (const p of prods) {
+    const c = rows[corrKey(t, p.key, p.from, p.to)];
+    if (!c) continue;
+    n++;
+    if ('price' in c || 'oldPrice' in c) {
+      if ('price' in c) p.price = c.price;
+      if ('oldPrice' in c) p.oldPrice = c.oldPrice;
+      // un prix saisi par l'administrateur fait foi : les alertes de lecture du prix tombent
+      p.flags = (p.flags || []).filter(f => !/^prix_/.test(f));
+      if (p.price == null) p.flags.push('prix_absent');
+      delete p.altPrice;
+    }
+    if (c.name) { p.name = c.name; p.flags = (p.flags || []).filter(f => f !== 'libelle_absent'); }
+    if ('brand' in c) p.brand = c.brand || '';
+    if ('eco' in c) p.ecoFix = c.eco;
+    p.check = PLAN.checkLevel(p.flags || []);
+    p.corrected = true;
+  }
+  return n;
+}
+/* une modification dans le tableau d'un plan publié -> enregistrée par la coque (administrateur seul) */
+function saveCorrection(p, key, value) {
+  const pl = state.plans[state.plan];
+  if (!pl || !pl.pubDoc || !CORR_FIELDS.includes(key) || !p.srcKey) return;
+  let shell = null;
+  try { shell = window.parent !== window ? window.parent : null; } catch (e) {}
+  if (!shell || shell.GEFEC_ROLE !== 'admin' || typeof shell.gefecSavePlanCorrection !== 'function') return;
+  // la ligne du plan lui-même : un nouveau croisement garde la correction
+  const src = pl.promoProducts.find(x => x.key === p.srcKey && (x.from || '') === (p.from || '') && (x.to || '') === (p.to || ''));
+  if (src) applyCorrections([src], state.plan, { [corrKey(state.plan, src.key, src.from, src.to)]: { [key]: value } });
+  shell.gefecSavePlanCorrection(pl.pubDoc, corrKey(state.plan, p.srcKey, p.from, p.to), key, value);
+}
 /* Référence affichée : retire les préfixes de famille (ASPITRA, EXPRESS,
    ASPIBAL, MACHDOS...) — mots purement alphabétiques placés AVANT le vrai
    code modèle, lequel contient toujours au moins un chiffre (ex. RO2611EA).
@@ -1423,8 +1481,8 @@ function readWorkbookPlan(bytes, kind) {
 function defaultType() { return state.plan === 'pem' ? 'pem' : 'tv'; }
 
 /* Rapport d'un plan lu en plusieurs fichiers -> un seul rapport */
-function mergeReports(parts, prods) {
-  if (parts.length === 1) return parts[0].report;
+function mergeReports(parts, prods, force) {
+  if (parts.length === 1 && !force) return parts[0].report;
   const extra = [];
   for (const p of parts) for (const i of p.report.issues) {
     if (/^\d+ produit|absente\(s\) de la base|Aucun code EAN/.test(i.text)) continue;
@@ -1438,8 +1496,13 @@ function mergeReports(parts, prods) {
   });
 }
 
-async function handlePromoFile(files, forcedType) {
+async function handlePromoFile(files, forcedType, opts) {
   files = Array.isArray(files) ? files : [files];
+  // corrections enregistrées par l'administrateur dans le plan publié
+  // (fichier gefec-corrections.json rangé dans le dossier du plan)
+  const corrFiles = files.filter(isCorrFile);
+  files = files.filter(f => !isCorrFile(f));
+  const corr = await readCorrections(corrFiles);
   if (!files.length) return;
   if (forcedType === 'star') { for (const f of files) await handleStarFile(f); return; }
   const stP = document.getElementById('stPromo');
@@ -1529,12 +1592,16 @@ async function handlePromoFile(files, forcedType) {
         seen.set(k, p); prods.push(p);
       }
       if (!prods.length) continue;
+      const nCorr = applyCorrections(prods, t, corr);
       const pl = state.plans[t];
       pl.promoProducts = prods;
-      pl.promoFileName = byType[t].map(x => x.name).join(' + ');
+      // plan publié (injecté par la coque) : les corrections du tableau y sont enregistrées
+      pl.pubDoc = opts && opts.published && forcedType ? 'plan-promo-' + forcedType : null;
+      pl.promoFileName = byType[t].map(x => x.name).join(' + ') + (nCorr ? ` (${nCorr} correction(s) enregistrée(s))` : '');
       pl.products = [];
       pl._autoMatched = false;          // nouveau plan -> nouveau croisement automatique
-      state.reports[t] = mergeReports(byType[t], prods);
+      // des corrections ont pu lever des blocages : le rapport est recalculé
+      state.reports[t] = mergeReports(byType[t], prods, nCorr > 0);
       if (warnings.length) state.reports[t].issues.push(...warnings.map(w => ({ level: 'warn', text: w })));
       total += prods.length;
       routed.push(t);
@@ -1968,10 +2035,10 @@ bindDrop('dropPersoFile', 'filePersoList', handlePersoListFile);
 // entrées dédiées aux plans partagés publiés par l'admin : type imposé,
 // pas d'ambiguïté de détection (l'admin publie TV et PEM séparément)
 document.getElementById('filePromoTv').addEventListener('change', e => {
-  if (e.target.files.length) handlePromoFile([...e.target.files], 'tv');
+  if (e.target.files.length) handlePromoFile([...e.target.files], 'tv', { published: true });
 });
 document.getElementById('filePromoPem').addEventListener('change', e => {
-  if (e.target.files.length) handlePromoFile([...e.target.files], 'pem');
+  if (e.target.files.length) handlePromoFile([...e.target.files], 'pem', { published: true });
 });
 document.getElementById('filePromoStar').addEventListener('change', e => {
   if (e.target.files[0]) handleStarFile(e.target.files[0]);
@@ -2028,8 +2095,10 @@ function doMatch() {
       // Produits Star : prix fond de rayon barré, posé par parseStarWorkbook
       // quand le produit a une vraie promo (sinon null, comme TV/PEM).
       oldPrice: p.oldPrice != null && !NO_CROSSED_PLANS.includes(state.plan) ? p.oldPrice : null,
-      eco: state.ecoMap.has(p.key) ? state.ecoMap.get(p.key) : null,
+      eco: p.ecoFix !== undefined ? p.ecoFix : state.ecoMap.has(p.key) ? state.ecoMap.get(p.key) : null,
       from: p.from, to: p.to,
+      srcKey: p.key,                 // identité de la ligne du plan (corrections enregistrées)
+      corrected: !!p.corrected,
       flags: (p.flags || []).slice(), check: p.check || 'ok',
       altPrice: p.altPrice != null ? p.altPrice : null, basePrice: p.basePrice != null ? p.basePrice : null,
       // listing décoché par défaut : on coche à la main, ou en saisissant un prix
@@ -2148,6 +2217,7 @@ function renderTable() {
     const priceWarn = (p.flags || []).includes('prix_suspect_haut');
     const aff = afficheFor(p);
     const tags = [];
+    if (p.corrected) tags.push(`<span class="tag eco-no" title="Corrigé à la main">✎ corrigé</span>`);
     if (chk === 'bloquant') tags.push(`<span class="tag bad" title="${esc(checkTitle(p))}">⛔ à corriger</span>`);
     else if (chk === 'a_verifier') tags.push(`<span class="tag warn" title="${esc(checkTitle(p))}">⚠ à vérifier</span>`);
     if (aff) tags.push(`<span class="tag aff" title="Affiche fournie par la centrale : ${esc(aff.file)}">🖼 centrale</span>`);
@@ -2204,6 +2274,8 @@ function updProd(id, key, val) {
     p[key] = String(val).trim();
     if (key === 'name' && p.name) { p.flags = (p.flags || []).filter(f => f !== 'libelle_absent'); p.check = PLAN.checkLevel(p.flags); }
   }
+  // plan publié + administrateur : la correction est enregistrée dans le plan
+  if (CORR_FIELDS.includes(key)) { saveCorrection(p, key, p[key]); p.corrected = true; }
   renderTable();
   renderPlanStatus();
   if (VP_MODE && (key === 'price' || key === 'oldPrice')) vpMarkDirty();

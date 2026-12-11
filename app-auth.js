@@ -1224,6 +1224,53 @@
     }
   }
 
+  /* ---------- Corrections du plan publié (administrateur) ----------
+     L'outil Plan Promo appelle gefecSavePlanCorrection() à chaque prix /
+     libellé corrigé dans le tableau d'un plan publié. Les corrections sont
+     rangées dans « 99_gefec-corrections.json », DANS le dossier du plan :
+     magasins, envoi automatique et campagne relisent ce dossier et les
+     réappliquent. Republier le plan vide le dossier, donc les corrections. */
+  const CORR_NAME = 'gefec-corrections.json';
+  const corrState = {};        // docId -> { rows, timer }
+  async function corrRows(docId) {
+    if (corrState[docId]) return corrState[docId].rows;
+    let rows = {};
+    const f = (sharedFiles[docId] || []).find(x => String(x.name || '').endsWith(CORR_NAME));
+    if (f) { try { rows = JSON.parse(await f.text()).rows || {}; } catch (e) {} }
+    corrState[docId] = { rows, timer: null };
+    return rows;
+  }
+  async function flushCorrections(docId) {
+    const st = corrState[docId]; if (!st) return;
+    const body = JSON.stringify({ version: 1, updated_at: new Date().toISOString(), rows: st.rows }, null, 1);
+    const blob = new Blob([body], { type: 'application/json' });
+    try {
+      const { error } = await sb.storage.from('shared').upload(folderFor(docId) + '99_' + CORR_NAME, blob, { upsert: true, contentType: 'application/json', cacheControl: '0' });
+      if (error) throw error;
+      // nouvelle date de publication : magasins et envoi automatique relisent le plan
+      const now = new Date().toISOString();
+      const { data: row, error: e2 } = await sb.from('shared_docs').update({ updated_at: now, updated_by: CURRENT.userId })
+        .eq('id', docId).select('updated_at').maybeSingle();
+      if (e2) throw e2;
+      // copie locale à jour, sans recharger l'outil ouvert
+      const file = new File([blob], CORR_NAME, { type: 'application/json' });
+      sharedFiles[docId] = (sharedFiles[docId] || []).filter(x => !String(x.name || '').endsWith(CORR_NAME)).concat(file);
+      // date telle que la base la renvoie : l'outil ouvert n'est pas rechargé pour rien
+      sharedLoadedAt[docId] = (row && row.updated_at) || now;
+      toast(`Correction enregistrée dans le ${SHARED[docId] ? SHARED[docId].name : 'plan publié'} ✓`);
+    } catch (e) {
+      toast('Correction non enregistrée : ' + ((e && e.message) || e), true);
+    }
+  }
+  window.gefecSavePlanCorrection = async function (docId, rowKey, field, value) {
+    if (!CURRENT || CURRENT.role !== 'admin' || !SHARED[docId] || !SHARED[docId].multi) return;
+    const rows = await corrRows(docId);
+    rows[rowKey] = Object.assign(rows[rowKey] || {}, { [field]: value === undefined ? null : value });
+    const st = corrState[docId];
+    clearTimeout(st.timer);                     // plusieurs saisies d'affilée : un seul envoi
+    st.timer = setTimeout(() => flushCorrections(docId), 1200);
+  };
+
   function relAge(dt) {
     const days = Math.floor((Date.now() - dt.getTime()) / 86400000);
     if (days <= 0) return "aujourd'hui";
@@ -1420,7 +1467,7 @@
           id, file_path: folderFor(id), file_name: displayName,
           updated_at: new Date().toISOString(), updated_by: CURRENT.userId,
         });
-        sharedFiles[id] = files;
+        sharedFiles[id] = files; delete corrState[id];   // nouveau plan : corrections remises à zéro
       } else {
         const f = files[0];
         const path = pathFor(id, f.name);
@@ -1501,7 +1548,7 @@
   }
   // oublie la version en cache locale du document
   function forgetShared(id) {
-    delete sharedFiles[id]; delete sharedLoadedAt[id];
+    delete sharedFiles[id]; delete sharedLoadedAt[id]; delete corrState[id];
     document.querySelectorAll('.tool-frame').forEach(fr => { fr['__inj_' + id] = false; });
     planCache = null;
   }
