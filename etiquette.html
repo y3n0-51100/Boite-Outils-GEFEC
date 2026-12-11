@@ -3770,8 +3770,13 @@ window.addEventListener('message', e => {
     setBaseStatus(`✅ ${state.ecoMap.size} éco-participation(s) — base en ligne`);
     const fresh = window.BASE_CHECKED && (Date.now() - new Date(window.BASE_CHECKED).getTime()) < 48 * 36e5;
     // l'ancienneté des éco-participations n'est plus une alerte (jamais bloquante)
-    setChip('chipBase', fresh ? 'ok' : 'warn', `Base NOSICA · ${state.baseInfo.size.toLocaleString('fr-FR')} réf.`,
-      !fresh ? 'Base article non vérifiée depuis plus de 48 h' : 'Base article à jour');
+    // même chiffre que la barre du site source (lignes de products.json) ;
+    // le total d'EAN recherchables (base Excel + produits + dépliant) passe en infobulle
+    const nProd = window.BASE_COUNTS && window.BASE_COUNTS.products;
+    const nRef = state.baseInfo.size.toLocaleString('fr-FR');
+    setChip('chipBase', fresh ? 'ok' : 'warn',
+      nProd != null ? `Base NOSICA · ${Number(nProd).toLocaleString('fr-FR')} produits` : `Base NOSICA · ${nRef} réf.`,
+      (!fresh ? 'Base article non vérifiée depuis plus de 48 h' : 'Base article à jour') + ` · ${nRef} codes EAN recherchables`);
   } else {
     try {
       const baseEco = await kvGet('baseEco');
