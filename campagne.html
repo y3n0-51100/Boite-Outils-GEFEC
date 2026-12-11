@@ -358,36 +358,6 @@ textarea.form_input{resize:vertical;line-height:1.55;min-height:150px}
       <div class="store_list" id="stores"><div class="empty">Chargement…</div></div>
     </div>
 
-    <details class="card_component" id="legacyCard">
-      <summary class="card_title" style="cursor:pointer">📦 Campagne complète manuelle (TV, PEM, Star, CETELEM)</summary>
-      <div class="card_desc" style="margin:6px 0 14px">L'ancien mode : toutes les offres des plans cochés, sans tenir compte des dates ni des envois précédents. Le bouton « 📦 » de chaque magasin l'utilise.</div>
-      <div class="form_grid">
-        <div class="form_field is-full">Plans à générer
-          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--text)">
-            <label><input type="checkbox" id="chkTV" checked> Plan Promo TV</label>
-            <label><input type="checkbox" id="chkPEM" checked> Plan Promo PEM</label>
-            <label><input type="checkbox" id="chkStar" checked> Produits Star</label>
-            <label><input type="checkbox" id="chkCET"> Affiches CETELEM</label>
-          </div>
-        </div>
-        <label class="form_field">Type d'affiche
-          <select class="form_input" id="optTpl"></select></label>
-        <label class="form_field">Papier
-          <select class="form_input" id="optBg">
-            <option value="1">Papier blanc — fond imprimé</option>
-            <option value="0">Papier pré-imprimé — contenu seul</option>
-          </select></label>
-        <label class="form_field is-full">Objet du mail
-          <input class="form_input" type="text" id="optSubject"></label>
-        <label class="form_field is-full">Message
-          <textarea class="form_input" id="optMessage" rows="8"></textarea></label>
-      </div>
-      <div class="form_hint">Champs : <code>{magasin}</code> <code>{code}</code> <code>{plans}</code> <code>{affiches}</code> <code>{pages}</code> <code>{date}</code></div>
-      <div class="form_actions">
-        <button class="button" id="btnAllLegacy" type="button" disabled>📦 Campagne complète à tous les magasins prêts</button>
-        <span class="msg" id="fromMsg"></span>
-      </div>
-    </details>
   </section>
 
   <!-- ═════════════ ONGLET 3 · TOUTES LES AFFICHES ═════════════ -->

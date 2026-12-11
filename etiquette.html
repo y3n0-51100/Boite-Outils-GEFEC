@@ -2810,13 +2810,11 @@ async function downloadPdf() {
 }
 
 /* ============================================================
-   EXPORT PDF — « toutes les affiches d'un magasin »
+   EXPORT PDF — cadre caché etiquette.html?export=1
    ------------------------------------------------------------
-   La coque (app-auth.js) charge etiquette.html?export=1 dans un cadre
-   caché, puis appelle gefecBuildAffiches() : le même moteur croise les
-   plans promo publiés avec la valorisation d'UN magasin et rend toutes
-   les planches dans un seul PDF, sans qu'aucun écran ne soit affiché.
-   C'est ce PDF que l'administrateur envoie par mail au directeur.
+   Utilisé par la coque (contrôle de lecture avant publication :
+   gefecInspect) et par l'envoi automatique (auto-engine.js :
+   gefecPlanOffers, gefecBuildAuto), sans qu'aucun écran ne soit affiché.
    ============================================================ */
 const EXPORT_MODE = /(?:^|[?&])export=1(?:&|$)/.test(location.search);
 const H2C_SRC    = 'vendor/html2canvas.min.js';
@@ -3044,185 +3042,12 @@ async function rasterPdf(sheets, fmt, onPage) {
   return pdf.output('blob');
 }
 
-/* opts = {
-     valo, valoName,                         valorisation du magasin (ArrayBuffer)
-     plans: { tv:[{data,name}], pem:[…], auto:[…] },   plans promo publiés
-     masks,                                  masques perso publiés (facultatif)
-     tpl, fmt, printBg, showDates, showBrand, perProductDates,
-     onProgress(phase, i, n)
-   }
-   -> { blob, pages, products, plans:[{id,label,n}], refs }                */
-window.gefecBuildAffiches = async function (opts) {
-  const o = opts || {};
-  const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
-  // on attend la fin de init(), sans s'y enfermer si elle a échoué en route
-  await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
-  say('libs');
-  await ensureExportLibs();
-  if (o.masks && o.masks.length) { try { applyCustomMasks(o.masks); } catch (e) {} }
-
-  // 1) la valorisation du magasin concerné
-  say('valo');
-  await handleValoFile(fileFromShell(o.valo, o.valoName || 'valorisation.pdf'));
-  if (!state.storeKeys.size) throw new Error('valorisation illisible (aucune référence trouvée)');
-
-  // 2) les plans promo publiés par l'administrateur ('auto' = ancien format
-  //    unique, dont le type TV/PEM est reconnu PDF par PDF). Un envoi groupé
-  //    réutilise l'analyse déjà faite : seule la valorisation change.
-  const token = o.plansToken || null;
-  if (!token || token !== lastPlansToken) {
-    say('plans');
-    for (const t of ['tv', 'pem', 'star']) { state.plans[t].promoProducts = []; state.plans[t].products = []; }
-    state.affiches = []; state.reports = {};
-    for (const t of ['tv', 'pem', 'auto']) {
-      const list = (o.plans && o.plans[t]) || [];
-      if (!list.length) continue;
-      await handlePromoFile(list.map(f => fileFromShell(f.data, f.name)), t === 'auto' ? null : t);
-    }
-    // Produits Star : fichier Excel unique, parseur dédié (pas handlePromoFile)
-    const starList = (o.plans && o.plans.star) || [];
-    if (starList.length) await handleStarFile(fileFromShell(starList[0].data, starList[0].name));
-    lastPlansToken = token;
-  }
-
-  // 3) croisement, onglet par onglet
-  say('match');
-  const plans = [];
-  let promoTotal = 0, skipped = 0;
-  for (const t of ['tv', 'pem', 'star']) {
-    const pl = state.plans[t];
-    if (!pl.promoProducts.length) continue;
-    promoTotal += pl.promoProducts.length;
-    withPlan(t, doMatch);
-    // prix illisible ou incohérent : jamais imprimé sans relecture humaine
-    skipped += pl.products.filter(p => p.check === 'bloquant').length;
-    pl.products = pl.products.filter(p => p.check !== 'bloquant');
-    if (pl.products.length) plans.push({ id: t, label: pl.label, n: pl.products.length });
-  }
-  if (!promoTotal) throw new Error('aucun plan promo publié à croiser');
-  if (!plans.length)
-    throw new Error('aucun produit des plans promo n’est présent dans la valorisation de ce magasin');
-
-  // 4) réglages d'affiche — appliqués à l'état SANS passer par setTpl/setFmt :
-  //    ce cadre caché ne doit pas écraser les préférences d'impression
-  //    mémorisées (IndexedDB partagée avec l'outil visible).
-  state.tpl = o.tpl || 'bonplan';
-  state.fmt = (o.fmt === 'a5' && maskHasA5(state.tpl)) ? 'a5' : 'a4';
-  state.printBg = o.printBg !== false;
-  setChk('showDates', o.showDates !== false);
-  setChk('showBrand', o.showBrand !== false);
-  setChk('perProductDates', o.perProductDates !== false);
-
-  // 5) toutes les planches, plan après plan (TV, PEM puis Star) — Produits
-  //    Star choisit son masque automatiquement par produit (buildSheets),
-  //    indépendamment du choix fait pour TV/PEM.
-  const sheets = [];
-  for (const p of plans) sheets.push(...withPlan(p.id, buildSheets));
-  say('pdf', 0, sheets.length);
-  const blob = await sheetsToPdf(sheets, state.fmt, (i, n) => say('pdf', i, n));
-  return {
-    blob, pages: sheets.length, plans, skipped,
-    products: plans.reduce((n, p) => n + p.n, 0),
-    refs: state.storeKeys.size,
-  };
-};
-
-/* Même moteur, mais UN PDF PAR PLAN PROMO — c'est ce qui donne au mail de
-   campagne ses deux pièces jointes (Plan Promo TV / Plan Promo PEM) au lieu
-   d'un fichier unique. Appelé par l'outil « Envoi Campagne Mail »
-   (campagne.js) sur un cadre etiquette.html?export=1.
-
-   opts = idem gefecBuildAffiches()
-   -> { files:[{id,label,blob,pages,products}], pages, products, plans, refs } */
-window.gefecBuildCampagne = async function (opts) {
-  const o = opts || {};
-  const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
-  await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
-  say('libs');
-  await ensureExportLibs();
-  if (o.masks && o.masks.length) { try { applyCustomMasks(o.masks); } catch (e) {} }
-
-  // 1) la valorisation du magasin concerné
-  say('valo');
-  await handleValoFile(fileFromShell(o.valo, o.valoName || 'valorisation.pdf'));
-  if (!state.storeKeys.size) throw new Error('valorisation illisible (aucune référence trouvée)');
-
-  // 2) les plans promo publiés (relus une seule fois pour toute la campagne)
-  const token = o.plansToken || null;
-  if (!token || token !== lastPlansToken) {
-    say('plans');
-    for (const t of ['tv', 'pem', 'star']) { state.plans[t].promoProducts = []; state.plans[t].products = []; }
-    state.affiches = []; state.reports = {};
-    for (const t of ['tv', 'pem', 'auto']) {
-      const list = (o.plans && o.plans[t]) || [];
-      if (!list.length) continue;
-      await handlePromoFile(list.map(f => fileFromShell(f.data, f.name)), t === 'auto' ? null : t);
-    }
-    // Produits Star : fichier Excel unique, parseur dédié (pas handlePromoFile)
-    const starList = (o.plans && o.plans.star) || [];
-    if (starList.length) await handleStarFile(fileFromShell(starList[0].data, starList[0].name));
-    lastPlansToken = token;
-  }
-
-  // 3) croisement, plan par plan
-  say('match');
-  const matched = [];
-  let promoTotal = 0, skipped = 0;
-  for (const t of ['tv', 'pem', 'star']) {
-    const pl = state.plans[t];
-    if (!pl.promoProducts.length) continue;
-    promoTotal += pl.promoProducts.length;
-    withPlan(t, doMatch);
-    skipped += pl.products.filter(p => p.check === 'bloquant').length;
-    pl.products = pl.products.filter(p => p.check !== 'bloquant');
-    pl.products.forEach(p => { p.selected = true; });   // envoi automatique : pas de listing à cocher
-    if (pl.products.length) matched.push({ id: t, label: pl.label, n: pl.products.length });
-  }
-  if (!promoTotal) throw new Error('aucun plan promo publié à croiser');
-  if (!matched.length)
-    throw new Error('aucun produit des plans promo n’est présent dans la valorisation de ce magasin');
-
-  // 4) réglages d'affiche — appliqués à l'état SANS passer par setTpl/setFmt,
-  //    pour ne pas écraser les préférences d'impression mémorisées
-  state.tpl = o.tpl || 'bonplan';
-  state.printBg = o.printBg !== false;
-  setChk('showDates', o.showDates !== false);
-  setChk('showBrand', o.showBrand !== false);
-  setChk('perProductDates', o.perProductDates !== false);
-
-  // 5) un fichier par plan : les planches sont montées d'abord (rapide), puis
-  //    rendues, pour que la progression porte sur le total réel de la
-  //    campagne. Produits Star choisit son masque automatiquement par
-  //    produit (buildSheets), indépendamment du choix fait pour TV/PEM.
-  const byPlan = matched.map(p => {
-    const storeFmt = p.id === 'tv' ? (o.fmtTV || o.fmt) : p.id === 'pem' ? (o.fmtPEM || o.fmt) : p.id === 'star' ? (o.fmtStar || o.fmt) : o.fmt;
-    state.fmt = (storeFmt === 'a5' && maskHasA5(state.tpl)) ? 'a5' : 'a4';
-    const sheets = withPlan(p.id, buildSheets);
-    return { ...p, sheets, fmtUsed: state.fmt };
-  });
-  
-  const total = byPlan.reduce((n, p) => n + p.sheets.length, 0);
-  say('pdf', 0, total);
-  let done = 0;
-  const files = [];
-  for (const p of byPlan) {
-    const blob = await sheetsToPdf(p.sheets, p.fmtUsed, () => say('pdf', ++done, total));
-    files.push({ id: p.id, label: p.label, blob, pages: p.sheets.length, products: p.n });
-  }
-  return {
-    files, pages: total, plans: matched, skipped,
-    products: matched.reduce((n, p) => n + p.n, 0),
-    refs: state.storeKeys.size,
-  };
-};
-
 /* ============================================================
    ENVOI AUTOMATIQUE — « les affiches à mettre en place ce jour »
    ------------------------------------------------------------
    Appelé par auto-engine.js (outil Campagne Mail ET tournée quotidienne
    GitHub Actions) sur un cadre etiquette.html?export=1.
 
-   Différences avec gefecBuildCampagne :
    · seuls les plans TV et PEM ;
    · seules les offres EN COURS à la date demandée (du <= date <= au), dont
      le début est postérieur à la date de mise en service, et jamais déjà
@@ -3236,8 +3061,7 @@ window.gefecBuildCampagne = async function (opts) {
 /* plans TV / PEM publiés -> state.plans[t].promoProducts (relus une seule
    fois tant que la publication ne change pas) */
 async function loadExportPlans(o, say) {
-  // jeton préfixé : ce chargement n'inclut pas Produits Star, il ne doit donc
-  // pas dispenser gefecBuildCampagne de relire les plans (même cadre)
+  // jeton préfixé : ce chargement n'inclut pas Produits Star
   const token = o.plansToken ? 'auto:' + o.plansToken : null;
   if (token && token === lastPlansToken) return;
   say('plans');

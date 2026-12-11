@@ -539,7 +539,6 @@
           <button class="button is-small" data-preview type="button"${blocked ? ' disabled' : ''} title="Télécharger les affiches du jour choisi">👁 Aperçu</button>
           <button class="button is-small is-primary" data-send type="button"${blocked ? ' disabled' : ''}>✉️ Envoyer maintenant</button>
           <button class="button is-small" data-all type="button"${blocked ? ' disabled' : ''} title="Toutes les affiches TV et PEM en cours et à venir, selon sa valorisation">🗂 Tout</button>
-          <button class="button is-small" data-legacy type="button"${blocked ? ' disabled' : ''} title="Campagne complète (ancien mode)">📦</button>
         </div>
         <div class="progress_bar" hidden><i></i></div>
         <div class="store_status"></div>
@@ -549,14 +548,12 @@
       const s = STORES.find(x => String(x.id) === row.dataset.id);
       row.querySelector('[data-preview]').addEventListener('click', () => preview(s));
       row.querySelector('[data-send]').addEventListener('click', () => sendNow(s));
-      row.querySelector('[data-legacy]').addEventListener('click', () => legacyOne(s));
       row.querySelector('[data-all]').addEventListener('click', () => mailAll(s));
       const r = row.querySelector('[data-remind]');
       if (r) r.addEventListener('click', () => remind(s));
       const inp = row.querySelector('[data-mail]');
       inp.addEventListener('change', () => saveEmail(s, inp.value));
     });
-    syncLegacyBulk();
   }
   const rowOf = (s) => el('stores').querySelector(`.store_item[data-id="${CSS.escape(String(s.id))}"]`);
   // la ligne du magasin dans « Envois programmés » et dans « Toutes les affiches »
@@ -592,7 +589,6 @@
       c.disabled = on || !s || !!allBlock(s);
     });
     el('allPickAll').disabled = on; el('allPickNone').disabled = on;
-    syncLegacyBulk();
     syncAllSend();
   }
 
@@ -693,176 +689,6 @@
     } catch (e) { setStatus(s, 'ko', 'Relance échouée : ' + e.message); }
   }
 
-  /* ════════════════════════ CAMPAGNE COMPLÈTE (ancien mode) ════════════════════════
-     Toutes les offres des plans cochés, sans tenir compte des dates ni des
-     envois précédents — inchangé par rapport à l'outil historique. */
-  const LEGACY_SUBJECT = 'Votre plan promo — {plans} — {magasin}';
-  const LEGACY_MESSAGE = [
-    'Bonjour,', '',
-    'Voici la campagne promo à mettre en place dans votre magasin : {plans}.', '',
-    'Vous trouverez en pièces jointes les affiches prix correspondant aux produits',
-    'réellement présents chez vous ({affiches} affiche(s), {pages} page(s) à imprimer).', '',
-    "Il n'y a plus qu'à imprimer et à poser en rayon.", '', 'Bonne vente,',
-  ].join('\n');
-  let legacyPlanCache = null;
-  async function legacyPlans() {
-    const ids = ['plan-promo-tv', 'plan-promo-pem', 'plan-promo-star', 'plan-promo', 'affiches-cetelem'];
-    const metas = {};
-    for (const id of ids) {
-      try { const { data } = await sb.from('shared_docs').select('file_path, updated_at').eq('id', id).maybeSingle(); metas[id] = data; }
-      catch (e) { metas[id] = null; }
-    }
-    const token = ids.map(id => (metas[id] && metas[id].file_path ? metas[id].updated_at : '-')).join('|');
-    if (legacyPlanCache && legacyPlanCache.token === token) return legacyPlanCache;
-    const plans = { tv: [], pem: [], star: [], auto: [], cet: [] };
-    const pick = async (id, slot) => {
-      const m = metas[id]; if (!m || !m.file_path) return;
-      let paths = [m.file_path];
-      if (m.file_path.endsWith('/')) {
-        const prefix = m.file_path.replace(/\/$/, '');
-        const { data } = await sb.storage.from('shared').list(prefix, { limit: 200 });
-        paths = (data || []).filter(f => f && f.name && f.id !== null).map(f => prefix + '/' + f.name).sort();
-      }
-      for (const p of paths) {
-        const { data, error } = await sb.storage.from('shared').download(p);
-        if (!error && data) plans[slot].push({ data: await data.arrayBuffer(), name: (p.split('/').pop() || id).replace(/^\d+_/, '') });
-      }
-    };
-    await pick('plan-promo-tv', 'tv'); await pick('plan-promo-pem', 'pem');
-    await pick('plan-promo-star', 'star'); await pick('affiches-cetelem', 'cet');
-    if (!plans.tv.length && !plans.pem.length) await pick('plan-promo', 'auto');
-    legacyPlanCache = { plans, token, count: Object.values(plans).reduce((n, l) => n + l.length, 0) };
-    return legacyPlanCache;
-  }
-  /* générateur CETELEM : gabarit de la coque rechargé dans un cadre caché */
-  let cetFrameP = null;
-  function cetelemWin() {
-    if (!cetFrameP) {
-      cetFrameP = new Promise((res, rej) => {
-        let tpl = null;
-        try { tpl = window.parent.document.getElementById('tool-match'); } catch (e) {}
-        if (!tpl) { rej(new Error('générateur CETELEM introuvable dans la coque')); return; }
-        const fr = document.createElement('iframe');
-        fr.setAttribute('aria-hidden', 'true');
-        fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:1600px;border:0;z-index:-1';
-        fr.addEventListener('load', () => {
-          const t0 = Date.now();
-          (function wait() {
-            const w = fr.contentWindow;
-            if (w && typeof w.gefecBuildCetelem === 'function') return res(w);
-            if (Date.now() - t0 > 60000) return rej(new Error("le générateur CETELEM n'a pas démarré"));
-            setTimeout(wait, 100);
-          })();
-        });
-        fr.srcdoc = tpl.textContent.replace(/<\\\/script/g, '</script');
-        document.body.appendChild(fr);
-      }).catch(e => { cetFrameP = null; throw e; });
-    }
-    return cetFrameP;
-  }
-  function legacyOpts() {
-    return {
-      tpl: el('optTpl').value, printBg: el('optBg').value === '1',
-      subject: el('optSubject').value || LEGACY_SUBJECT, message: el('optMessage').value || LEGACY_MESSAGE,
-      tv: el('chkTV').checked, pem: el('chkPEM').checked, star: el('chkStar').checked, cet: el('chkCET').checked,
-    };
-  }
-  const legacyFill = (tpl, v) => String(tpl || '').replace(/\{(magasin|code|plans|affiches|pages|date)\}/g, (m, k) => v[k] != null ? String(v[k]) : m);
-  async function legacyProcess(s, o, plans) {
-    if (s.valo !== 'ok') throw new Error('valorisation absente ou périmée');
-    const list = mailsOf(s);
-    if (!list.length || list.some(m => !isMail(m))) throw new Error('adresse e-mail du magasin manquante ou invalide');
-    if (s.mail_enabled === false) throw new Error('le magasin a désactivé la réception des mails');
-    const to = list.join(', ');
-    const prefs = s.mail_prefs || {};
-    const { data, error } = await sb.storage.from('valorisations').download(`${s.id}/valorisation.pdf`);
-    if (error || !data) throw new Error('valorisation introuvable');
-    const valo = await data.arrayBuffer();
-    const files = []; let pages = 0, products = 0;
-    const sel = { tv: o.tv ? plans.plans.tv : [], pem: o.pem ? plans.plans.pem : [], star: o.star ? plans.plans.star : [], auto: plans.plans.auto };
-    if (sel.tv.length || sel.pem.length || sel.star.length || sel.auto.length) {
-      const w = await E.genWin();
-      const r = await w.gefecBuildCampagne({
-        valo: valo.slice(0), valoName: `valorisation-${s.id}.pdf`, plans: sel, plansToken: plans.token,
-        tpl: o.tpl, masks: MASKS, fmtTV: prefs.tv || 'a4', fmtPEM: prefs.pem || 'a4', fmtStar: prefs.star || 'a4',
-        printBg: o.printBg, onProgress: stepper(s),
-      });
-      files.push(...r.files); pages += r.pages; products += r.products;
-    }
-    if (o.cet && plans.plans.cet.length) {
-      try {
-        const cw = await cetelemWin();
-        const cr = await cw.gefecBuildCetelem({ valo: valo.slice(0), plans: plans.plans.cet, fmt: prefs.cetelem || 'a4', onProgress: stepper(s) });
-        files.push(...cr); cr.forEach(c => { pages += c.pages; products += c.products; });
-      } catch (e) { if (e.message !== 'aucune affiche CETELEM ne correspond à votre valorisation') throw e; }
-    }
-    if (!files.length) throw new Error('aucune affiche générée (aucun produit trouvé ou plans décochés)');
-    setBar(s, null);
-    for (const f of files) f.blob = new Blob([await f.blob.arrayBuffer()], { type: 'application/pdf' });
-    const date = new Date().toISOString().slice(0, 10);
-    const up = [];
-    for (const f of files) {
-      const path = `${s.id}/campagne/${f.id}.pdf`;
-      const { error: ue } = await sb.storage.from('affiches').upload(path, f.blob, { upsert: true, contentType: 'application/pdf' });
-      if (ue) throw new Error('dépôt du PDF : ' + ue.message);
-      up.push({ path, filename: `affiches-${f.id}-${E.slugify(s.name || s.id)}-${date}.pdf`, label: f.label, pages: f.pages, products: f.products, bytes: f.blob.size });
-    }
-    const plansLabel = files.map(f => f.label).join(' + ');
-    const vars = { magasin: s.name || s.id, code: s.id, plans: plansLabel, affiches: products, pages, date: new Date().toLocaleDateString('fr-FR') };
-    const subject = legacyFill(o.subject, vars);
-    setStatus(s, 'run', `envoi du mail à ${to}…`);
-    let out = {};
-    for (const dest of list) {
-      out = await E.sendMail({ to: dest, store_id: s.id, store_name: s.name || s.id, subject, message: legacyFill(o.message, vars),
-        files: up.map(f => ({ path: f.path, filename: f.filename, label: f.label, pages: f.pages, products: f.products })) });
-      try {
-        await sb.from('campagne_mails').insert({ store_id: s.id, email: dest, subject, plans: plansLabel, files: up, pages, products,
-          valo_days: s.ageDays, provider: out.provider || null, sent_by: ME.userId, auto: false });
-      } catch (e) {}
-    }
-    setStatus(s, 'ok', `Campagne complète envoyée à ${to} — ${products} affiche(s), ${pages} page(s) · ${plansLabel}`);
-  }
-  async function legacyOne(s) {
-    if (busy) return;
-    if (!confirm(`Envoyer la campagne complète (ancien mode) à ${s.name || s.id} ?`)) return;
-    lock(true); setBar(s, 0);
-    try { await legacyProcess(s, legacyOpts(), await legacyPlans()); }
-    catch (e) { setBar(s, null); setStatus(s, 'ko', 'Échec : ' + e.message); }
-    finally { lock(false); }
-  }
-  const legacyReady = () => STORES.filter(s => s.valo === 'ok' && s.auto);
-  function syncLegacyBulk() {
-    const n = legacyReady().length;
-    el('btnAllLegacy').textContent = `📦 Campagne complète à tous les magasins prêts (${n})`;
-    el('btnAllLegacy').disabled = busy || !n;
-  }
-  async function legacyAll() {
-    const targets = legacyReady();
-    if (busy || !targets.length) return;
-    if (!confirm(`Envoyer la campagne complète à ${targets.length} magasin(s) ?`)) return;
-    lock(true);
-    let ok = 0, ko = 0;
-    try {
-      const plans = await legacyPlans(), o = legacyOpts();
-      for (const s of targets) {
-        try { await legacyProcess(s, o, plans); ok++; }
-        catch (e) { ko++; setBar(s, null); setStatus(s, 'ko', 'Échec : ' + e.message); }
-      }
-    } catch (e) { toast('Échec : ' + e.message, true); }
-    finally { lock(false); }
-    toast(`${ok} campagne(s) envoyée(s)${ko ? ` · ${ko} échec(s)` : ''}`, !ok && ko);
-  }
-  async function loadLegacyFrom() {
-    try {
-      const { data } = await sb.from('app_settings').select('value').eq('key', 'mail').maybeSingle();
-      const v = (data && data.value) || {};
-      el('optSubject').value = v.subject || LEGACY_SUBJECT;
-      el('optMessage').value = v.message || LEGACY_MESSAGE;
-      if (isMail(v.from_email)) setMsg('fromMsg', 'ok', `Expéditeur : ${v.from_name ? v.from_name + ' <' + v.from_email + '>' : v.from_email}`);
-      else setMsg('fromMsg', 'warn', "Aucune adresse d'expédition : renseignez-la dans ⚙️ Réglages → « Envoi des campagnes mail ».");
-    } catch (e) {}
-  }
-
   /* ════════════════════════ HISTORIQUE ════════════════════════ */
   const RUN_STATUS = { ok: 'réussie', alertes: 'avec alertes', echec: 'en échec', en_cours: 'en cours', inactif: 'inactive' };
   const RUN_TAG = { ok: 'is-ok', alertes: 'is-warn', echec: 'is-ko', en_cours: 'is-info' };
@@ -911,11 +737,10 @@
     try { MASKS = await E.loadMasks(); } catch (e) { MASKS = []; }
     fillMaskSelect(el('opMaskPromo'), 'promo');
     fillMaskSelect(el('opMaskBonplan'), 'bonplan');
-    fillMaskSelect(el('optTpl'), 'bonplan');
   }
   async function reloadAll() {
     if (busy) return;
-    E.resetCaches(); legacyPlanCache = null;
+    E.resetCaches();
     await loadSettingsUI();
     await loadMasksUI();
     await loadOps();
@@ -935,7 +760,6 @@
     el('opFrom').addEventListener('change', () => { if (!el('opTo').value || el('opTo').value < el('opFrom').value) el('opTo').value = el('opFrom').value; });
     el('setSave').addEventListener('click', saveSettingsUI);
     el('btnRunNow').addEventListener('click', runNow);
-    el('btnAllLegacy').addEventListener('click', legacyAll);
     el('btnAllSend').addEventListener('click', sendAllBulk);
     el('allPickAll').addEventListener('click', () => pickAll(true));
     el('allPickNone').addEventListener('click', () => pickAll(false));
@@ -971,7 +795,6 @@
     await loadMasksUI();
     await loadOps();
     loadLastRun();
-    loadLegacyFrom();
     await loadStores();
     await loadOffers();
   }

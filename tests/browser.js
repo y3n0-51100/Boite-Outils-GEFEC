@@ -243,31 +243,30 @@ async function buildInputs() {
     section('Chaîne d\'envoi : etiquette.html?export=1');
     const e = await ctx.newPage(); watch(e);
     await e.goto(base + 'etiquette.html?export=1', { waitUntil: 'load' });
+    // « Envoyer maintenant » : toutes les offres en cours, un PDF par plan
     const camp = await e.evaluate(async ({ valo, tv, zip }) => {
       const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      const r = await window.gefecBuildCampagne({
+      const r = await window.gefecBuildAuto({
         valo: ab(valo), plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }], pem: [{ data: ab(zip), name: 'centrale.zip' }] },
-        tpl: 'promo', fmt: 'a4', plansToken: 'x1',
+        plansToken: 'x1', date: '2026-11-20', catchUp: true, operations: [], sent: [], fmtTV: 'a4', fmtPEM: 'a4',
       });
       const out = [];
-      for (const f of r.files) out.push({ id: f.id, pages: f.pages, products: f.products, b64: btoa(String.fromCharCode(...new Uint8Array(await f.blob.arrayBuffer()).slice(0, 4))), size: f.blob.size });
-      return { files: out, skipped: r.skipped };
+      for (const f of r.files) out.push({ id: f.id, pages: f.pages, b64: btoa(String.fromCharCode(...new Uint8Array(await f.blob.arrayBuffer()).slice(0, 4))) });
+      return { files: out };
     }, { valo: inp.valo.toString('base64'), tv: inp.tv.toString('base64'), zip: inp.zipBuf.toString('base64') });
-    eq(camp.files.length, 2, 'un PDF par plan');
+    ok(camp.files.length >= 1, 'envoi : au moins un PDF généré');
     ok(camp.files.every(f => f.b64 === 'JVBERg=='), 'fichiers PDF valides');
-    const pemF = camp.files.find(f => f.id === 'pem');
-    eq(pemF && pemF.pages, 3 + 1 + (F.PEM.length - 1 + 10 - 5), 'PEM : affiches centrale reprises + affiches générées');
-    eq(camp.skipped, 0, 'aucune ligne bloquante écartée');
-    // envoi automatique / campagne : le fichier de corrections du dossier est appliqué
-    const campCorr = await e.evaluate(async ({ valo, tv, key, corr }) => {
+    // envoi automatique : le fichier de corrections du dossier est appliqué
+    const campCorr = await e.evaluate(async ({ tv, key, corr }) => {
       const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      await window.gefecBuildCampagne({
-        valo: ab(valo), plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }, { data: new TextEncoder().encode(corr).buffer, name: 'gefec-corrections.json' }] },
-        tpl: 'promo', fmt: 'a4', plansToken: 'x-corr',
+      const r = await window.gefecPlanOffers({
+        plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }, { data: new TextEncoder().encode(corr).buffer, name: 'gefec-corrections.json' }] },
+        plansToken: 'x-corr',
       });
-      const p = state.plans.tv.promoProducts.find(x => x.key === key);
-      return p && p.price;
-    }, { valo: inp.valo.toString('base64'), tv: inp.tv.toString('base64'), key: c1.key,
+      const k = key.replace(/^0+/, '');
+      const o = r.offers.find(x => String(x.ean).replace(/^0+/, '') === k);
+      return o && o.price;
+    }, { tv: inp.tv.toString('base64'), key: c1.key,
       corr: JSON.stringify({ rows: { [c1.saved[0][1]]: { price: 66.6 } } }) });
     eq(campCorr, 66.6, 'chaîne d\'envoi : correction du plan publié appliquée');
     // tournée du jour : seules les offres qui COMMENCENT ce jour-là partent
