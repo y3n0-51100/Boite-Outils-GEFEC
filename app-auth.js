@@ -770,7 +770,7 @@
     return b;
   }
 
-  /* Pack « toutes les offres (passées, en cours et à venir) » : PDF refait chaque matin
+  /* Pack « toutes les offres en cours ou à venir » : PDF refait chaque matin
      par la tournée automatique (auto-engine.js → buildPack) dans le dossier
      du magasin du bucket « affiches », que le compte magasin peut lire. */
   const PACK_FILE = 'toutes-offres.pdf';
@@ -789,7 +789,7 @@
         return;
       }
       const d = new Date(f.updated_at || f.created_at);
-      info.innerHTML = 'Toutes les affiches TV et PEM de votre magasin — offres passées, en cours et à venir — en un seul PDF'
+      info.innerHTML = 'Toutes les affiches TV et PEM de votre magasin — offres en cours et à venir — en un seul PDF'
         + (isNaN(d.getTime()) ? '.' : ` — mis à jour le <b>${esc(d.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))}</b>.`);
       btn.hidden = false;
     } catch (e) {

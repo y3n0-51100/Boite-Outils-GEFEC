@@ -174,7 +174,7 @@ n'a plus de dépôt manuel (les plans n'arrivent que par la publication).
 
 En tête, **Aujourd'hui** : le nombre d'affiches à mettre en place ce jour,
 **🖨 Imprimer les affiches du jour** (le PDF du mail de 6 h), la liste des
-affiches à retirer s'il y en a, et **🗂 Tout imprimer** (offres passées, en
+affiches à retirer s'il y en a, et **🗂 Tout imprimer** (offres en
 cours et à venir — aussi en lien dans chaque mail). La valorisation affiche
 son statut (**À jour** / **À remplacer** au-delà de 20 jours) ; la zone de
 dépôt n'apparaît que lorsqu'il faut déposer.

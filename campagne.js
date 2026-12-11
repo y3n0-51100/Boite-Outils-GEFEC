@@ -8,7 +8,7 @@
                            démarrage, magasins (aperçu, envoi immédiat) ;
      · Historique        — tournées (auto_runs) et derniers mails.
    « Toutes les offres » n'est plus envoyé d'ici : chaque mail quotidien porte
-   le lien du PDF de toutes les offres passées, en cours et à venir.
+   le lien du PDF de toutes les offres en cours et à venir.
    Le travail réel (génération, envoi, mémorisation) est fait par
    auto-engine.js, le même moteur que la tournée quotidienne de 6 h.
    ════════════════════════════════════════════════════════════════ */

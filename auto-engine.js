@@ -324,7 +324,7 @@
       });
     }
 
-    /* ---------- Pack « toutes les offres (passées, en cours et à venir) » ----------
+    /* ---------- Pack « toutes les offres en cours ou à venir » ----------
        Un seul PDF par magasin, régénéré à chaque tournée et toujours déposé
        au même chemin : un lien reçu un jour précédent ouvre donc la version
        la plus récente. Lien signé valable PACK_DAYS jours.
