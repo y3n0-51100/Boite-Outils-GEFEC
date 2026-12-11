@@ -969,6 +969,9 @@ function applyCorrections(prods, t, rows) {
     if ('brand' in c) p.brand = c.brand || '';
     if ('eco' in c) p.ecoFix = c.eco;
     p.check = PLAN.checkLevel(p.flags || []);
+    // ligne relue et corrigée par l'administrateur : les simples doutes tombent
+    // (seul un blocage réel, ex. prix vidé, reste signalé)
+    if (p.check === 'a_verifier') p.check = 'ok';
     p.corrected = true;
   }
   return n;
@@ -2275,7 +2278,10 @@ function updProd(id, key, val) {
     if (key === 'name' && p.name) { p.flags = (p.flags || []).filter(f => f !== 'libelle_absent'); p.check = PLAN.checkLevel(p.flags); }
   }
   // plan publié + administrateur : la correction est enregistrée dans le plan
-  if (CORR_FIELDS.includes(key)) { saveCorrection(p, key, p[key]); p.corrected = true; }
+  if (CORR_FIELDS.includes(key)) {
+    saveCorrection(p, key, p[key]); p.corrected = true;
+    if (p.check === 'a_verifier') p.check = 'ok';   // relue à la main : plus « à vérifier »
+  }
   renderTable();
   renderPlanStatus();
   if (VP_MODE && (key === 'price' || key === 'oldPrice')) vpMarkDirty();
