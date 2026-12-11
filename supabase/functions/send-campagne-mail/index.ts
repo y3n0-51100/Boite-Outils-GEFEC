@@ -271,16 +271,16 @@ function body(o: {
       ? ["", `Pièces jointes (${o.files.length}) :`, ...lignes.map((l) => `• ${l}`)]
       : []),
     ...(o.pack
-      ? ["", "Vous souhaitez toutes les offres en cours ou à venir ? Cliquez ici :", o.pack.url]
+      ? ["", "Vous souhaitez toutes les offres (passées, en cours et à venir) ? Cliquez ici :", o.pack.url]
       : []),
     "",
     "— Boîte à Outils GEFEC",
   ].join("\n");
 
-  // bouton « toutes les offres en cours ou à venir » (mail quotidien)
+  // bouton « toutes les offres (passées, en cours et à venir) » (mail quotidien)
   const pack = o.pack
     ? `<div style="margin:26px 0 6px;padding:16px;border:1px solid #e5e7eb;border-radius:10px;background:#f9fafb;text-align:center">
-    <div style="font-weight:700;font-size:15px;margin-bottom:12px">Vous souhaitez toutes les offres en cours ou à venir ?</div>
+    <div style="font-weight:700;font-size:15px;margin-bottom:12px">Vous souhaitez toutes les offres (passées, en cours et à venir) ?</div>
     <a href="${esc(o.pack.url)}" style="background:#e6071a;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;display:inline-block">
       ⬇ Cliquez ici</a>
     ${o.pack.products ? `<div style="font-size:12.5px;color:#6b7280;margin-top:10px">${o.pack.products} affiche(s) en un seul PDF — lien valable 7 jours</div>` : ""}

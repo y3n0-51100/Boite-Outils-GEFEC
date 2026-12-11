@@ -17,8 +17,8 @@
      3. rien à mettre en place → aucun mail ; sinon dépôt des PDF, mail via
         la fonction Edge « send-campagne-mail », mémorisation des affiches
         envoyées (auto_sent) ;
-     4. journal de la tournée (auto_runs) et, s'il y a des alertes, un mail
-        à l'adresse d'alerte de l'administrateur.
+     4. journal de la tournée (auto_runs) : les alertes s'affichent sur le
+        tableau de bord de la console admin (aucun mail d'alerte).
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -324,7 +324,7 @@
       });
     }
 
-    /* ---------- Pack « toutes les offres en cours ou à venir » ----------
+    /* ---------- Pack « toutes les offres (passées, en cours et à venir) » ----------
        Un seul PDF par magasin, régénéré à chaque tournée et toujours déposé
        au même chemin : un lien reçu un jour précédent ouvre donc la version
        la plus récente. Lien signé valable PACK_DAYS jours.
@@ -717,22 +717,8 @@
         details: { stores: report, alerts, texts, fins }, finished_at: new Date().toISOString(),
       }).eq('id', run.id);
 
-      // alerte administrateur : uniquement s'il y a quelque chose à signaler
-      if (texts.length && isMail(settings.admin_email)) {
-        try {
-          await sendMail({
-            to: settings.admin_email, store_id: '', store_name: 'Administration',
-            subject: `⚠️ Envoi automatique des affiches du ${frDate(date)} — ${texts.length} alerte(s)`,
-            message: [
-              'Bonjour,', '',
-              `Tournée du ${frDate(date)} : ${storesSent} magasin(s) servi(s), ${affiches} affiche(s) envoyée(s).`, '',
-              'Points à vérifier :', ...texts.map(t => '• ' + t), '',
-              'Le détail est dans l\'outil « Envoi Campagne Mail », onglet Historique.',
-            ].join('\n'),
-            files: [], no_attachment: true,
-          });
-        } catch (e) { log("⚠️ mail d'alerte non envoyé — " + ((e && e.message) || e)); }
-      }
+      // pas de mail d'alerte à l'administrateur : les alertes sont dans
+      // auto_runs, affichées par le tableau de bord et l'historique
       if (fatal) throw new Error(fatal);
       return { runId: run.id, status, storesSent, affiches, alerts: texts, report };
     }

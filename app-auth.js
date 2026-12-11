@@ -83,8 +83,6 @@
   #maskPreview .mp-body{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center}
   #maskPreview .mp-body img{max-width:100%;max-height:calc(100vh - 120px);display:block;background:#fff;border-radius:4px}
   #maskPreview .mp-body .gempty{color:var(--text-2,#8a93a6)}
-  .ds-files .grow{padding:6px 4px}
-  .ds-files .grow .gr-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gempty{font-size:12.5px;color:var(--text-3,#5c6478);font-weight:600;padding:10px 2px}
   .gpromo{background:var(--surface-2,#1a2030);border:1px solid var(--border,#2a334a);border-radius:12px;padding:14px 16px;margin-bottom:6px}
   .gpromo-title{font-weight:800;font-size:14px;color:var(--text,#e6e9f0)}
@@ -179,6 +177,20 @@
   .sp-switch input{width:18px;height:18px;accent-color:var(--primary,#5b8cff)}
   .sp-actions{margin-top:16px}
   .sp-drop{margin-top:16px}
+  .sp-drop[hidden],.sp-valo_replace[hidden]{display:none}
+  .sp-valo_replace{margin-top:14px}
+  .sp-valo{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:14px;font-weight:600;line-height:1.4}
+  .sp-valo_dot{flex-shrink:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px}
+  .sp-valo.is-ok .sp-valo_dot{background:rgba(74,222,128,.16)}
+  .sp-valo.is-late .sp-valo_dot{background:rgba(248,113,113,.18)}
+  .sp-valo.is-late b.sp-valo_state{color:#f87171}
+  .sp-valo.is-ok b.sp-valo_state{color:#4ade80}
+  .sp-today .vgate-title{font-size:20px}
+  .sp-today_main{margin-top:8px;font-size:15px;font-weight:600;line-height:1.45}
+  .sp-today_main b{font-size:28px;font-weight:800;margin-right:6px}
+  .sp-today_actions{display:flex;flex-wrap:wrap;gap:10px}
+  .sp-today_actions:empty{display:none}
+  .sp-today_pack{margin-top:18px;padding-top:14px;border-top:1px solid var(--border,#2a334a)}
   .sp-banner{display:flex;align-items:center;gap:14px;padding:18px 22px;border-radius:16px;
     background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1205;box-shadow:0 10px 30px rgba(251,191,36,.25)}
   .sp-banner_icon{font-size:28px;line-height:1;flex-shrink:0}
@@ -289,31 +301,6 @@
       <div class="gmodal-card">
         <div class="gmodal-head"><h2 id="admTitle">⚙️ Réglages</h2><button class="gmodal-close" data-close>✕</button></div>
 
-        <div data-adm="docs">
-        <div class="gpromo-sub" style="margin-top:0">Documents communs (centrale) — publiés une fois, chargés automatiquement chez tous les magasins :</div>
-        ${Object.keys(SHARED).map(id => `
-        <div class="gpromo"${SHARED[id].legacy ? ` id="ds-box-${id}" hidden` : ''}>
-          <div class="gpromo-title">${esc(SHARED[id].name)}${SHARED[id].multi ? ' <span style="font-weight:600;font-size:11px;opacity:.7">· plusieurs fichiers possibles</span>' : ''}</div>
-          ${SHARED[id].hint ? `<div class="gpromo-sub">${esc(SHARED[id].hint)}</div>` : ''}
-          ${SHARED[id].hasMediaNum ? `
-          <div style="margin:8px 0 6px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <label for="ds-medianum-${id}" style="font-size:12px;font-weight:600;opacity:.9;color:#ff9e4a">Numéro de média / dépliant :</label>
-            <input type="text" id="ds-medianum-${id}" placeholder="ex : 888" style="padding:4px 8px;font-size:12px;font-family:inherit;font-weight:600;border-radius:6px;border:1px solid rgba(255,107,0,0.4);background:rgba(255,107,0,0.1);color:#fff;width:130px;outline:none">
-          </div>` : ''}
-          <div class="gmsg" id="ds-status-${id}">Chargement…</div>
-          <div class="ds-files" id="ds-files-${id}"></div>
-          ${SHARED[id].check ? `<div class="gcheck" id="ds-check-${id}" hidden></div>` : ''}
-          <input type="file" id="ds-file-${id}" accept="${SHARED[id].accept}"${SHARED[id].multi ? ' multiple' : ''} style="display:none">
-          <div class="gpromo-actions">
-            ${SHARED[id].legacy ? '' : `<button class="gbtn alt" data-pick="${id}">${SHARED[id].multi ? 'Choisir les fichiers' : 'Choisir le fichier'}</button>
-            <button class="gbtn" data-upload="${id}">Téléverser</button>`}
-            <button class="gbtn danger" data-delshared="${id}">${SHARED[id].multi ? 'Tout retirer' : 'Retirer'}</button>
-            <span class="gpromo-name" id="ds-name-${id}"></span>
-          </div>
-        </div>`).join('')}
-
-        </div>
-
         <div data-adm="masks">
         <div class="gpromo-sub" style="margin-top:0">Masques personnalisés (Étiquettes) — opérations spéciales (SOLDES, VENTES PRIVÉES…), disponibles chez tous les magasins. Déposez le PDF A4 du masque (obligatoire) : sa première page devient le fond. Vous pouvez aussi déposer un PDF A5 (optionnel — planche A4 paysage avec les 2 étiquettes A5 côte à côte) pour activer le format A5 pour ce masque ; sans lui, le choix A5 reste grisé dans l'outil. Le contenu produit se cale automatiquement comme « PROMO DU MOMENT ».</div>
         <div class="gpromo">
@@ -398,19 +385,6 @@
     admin.addEventListener('click', e => { if (e.target === admin) admin.classList.remove('show'); });
     el('naRole').addEventListener('change', syncStoreFields);
     el('naCreate').addEventListener('click', onCreateAccount);
-    admin.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => el('ds-file-' + b.dataset.pick).click()));
-    admin.querySelectorAll('[data-upload]').forEach(b => b.addEventListener('click', () => onUploadShared(b.dataset.upload)));
-    admin.querySelectorAll('[data-delshared]').forEach(b => b.addEventListener('click', () => onDeleteShared(b.dataset.delshared)));
-    Object.keys(SHARED).forEach(id => {
-      const fi = el('ds-file-' + id);
-      if (fi) fi.addEventListener('change', () => {
-        const n = fi.files ? fi.files.length : 0;
-        const nm = el('ds-name-' + id);
-        if (nm) nm.textContent = n === 0 ? '' : (n === 1 ? fi.files[0].name : n + ' fichiers sélectionnés');
-        if (n && SHARED[id].check) inspectShared(id).catch(() => {});
-      });
-    });
-
     // masques personnalisés (admin)
     el('maskPickPdf').addEventListener('click', () => el('maskFilePdf').click());
     el('maskFilePdf').addEventListener('change', () => { const f = el('maskFilePdf').files[0]; el('maskNamePdf').textContent = f ? f.name : ''; });
@@ -493,10 +467,14 @@
           <span class="sp-banner_text">Si je mets un produit à l'expo, je mets à jour ma valo :)</span>
         </div>
 
-        <section class="vgate-card sp-card">
-          <div class="vgate-title">Vous souhaitez toutes les offres en cours ou à venir ?</div>
-          <div class="vgate-sub" id="spPackInfo">Chargement…</div>
-          <div class="sp-actions"><button class="gbtn" id="spPackDl" type="button" hidden>⬇ Cliquez ici</button></div>
+        <section class="vgate-card sp-card sp-today">
+          <div class="vgate-title" id="spTodayTitle">Aujourd'hui</div>
+          <div class="sp-today_main" id="spToday">Chargement…</div>
+          <div class="sp-actions sp-today_actions" id="spTodayActions"></div>
+          <div class="sp-today_pack">
+            <div class="vgate-sub" id="spPackInfo">Chargement…</div>
+            <div class="sp-actions"><button class="gbtn alt" id="spPackDl" type="button" hidden>🗂 Tout imprimer</button></div>
+          </div>
           <div class="vgate-msg" id="spPackMsg"></div>
         </section>
 
@@ -515,8 +493,9 @@
 
         <section class="vgate-card sp-card">
           <div class="vgate-title">Ma valorisation</div>
-          <div class="vgate-sub" id="spValoInfo">Chargement…</div>
-          <div class="agate-drop sp-drop" id="spDrop" tabindex="0" role="button">
+          <div class="sp-valo" id="spValoInfo">Chargement…</div>
+          <button class="gbtn alt sp-valo_replace" id="spValoReplace" type="button" hidden>Remplacer ma valorisation</button>
+          <div class="agate-drop sp-drop" id="spDrop" tabindex="0" role="button" hidden>
             <span>Déposez votre nouvelle valorisation (PDF ou XPS)</span>
             <small>ou cliquez pour la choisir · .pdf ou .xps</small>
             <input type="file" id="spFile" accept="application/pdf,.pdf,.xps,.oxps" hidden>
@@ -534,6 +513,7 @@
     el('spLogout').addEventListener('click', doLogout);
     el('spSave').addEventListener('click', onPortalSave);
     el('spPackDl').addEventListener('click', onPortalPack);
+    el('spValoReplace').addEventListener('click', () => { el('spDrop').hidden = false; el('spValoReplace').hidden = true; el('spFile').click(); });
     const spDrop = el('spDrop');
     spDrop.addEventListener('click', () => el('spFile').click());
     spDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el('spFile').click(); } });
@@ -651,13 +631,25 @@
   }
 
   /* ---------- Valorisation de l'administrateur ----------
-     L'administrateur utilise les outils pour SON magasin : sa valorisation
-     est mémorisée dans le bucket « shared » (écriture réservée à l'admin),
-     sous admin/<id utilisateur>/, et rechargée à chaque connexion. */
+     L'administrateur est directeur d'un magasin (profil.store_id, ex.
+     Conflans) : sa valorisation EST celle de ce magasin — même dépôt que
+     les magasins (bucket « valorisations », table valorisations), donc un
+     seul fichier sert ses outils ET la tournée de 6 h de son magasin.
+     Sans magasin rattaché : mémorisée dans le bucket « shared », sous
+     admin/<id utilisateur>/. Rechargée à chaque connexion. */
   const myValoPath = () => `admin/${CURRENT.userId}/valorisation.pdf`;
   const myValoMetaPath = () => `admin/${CURRENT.userId}/valorisation.json`;
-  let MY_VALO = null;            // { name, ean_count, updated_at }
+  let MY_VALO = null;            // { name, ean_count, updated_at, store_id? }
   async function loadMyValo() {
+    if (CURRENT.storeId) {
+      try {
+        const { data } = await sb.from('valorisations').select('file_name, ean_count, updated_at')
+          .eq('store_id', CURRENT.storeId).maybeSingle();
+        MY_VALO = data ? { name: data.file_name, ean_count: data.ean_count, updated_at: data.updated_at, store_id: CURRENT.storeId } : null;
+      } catch (e) { MY_VALO = null; }
+      if (MY_VALO) await loadStoreValo(CURRENT.storeId, true);
+      return;
+    }
     try {
       const { data: meta } = await sb.storage.from('shared').download(myValoMetaPath());
       MY_VALO = meta ? JSON.parse(await meta.text()) : null;
@@ -671,6 +663,20 @@
     } catch (e) {}
   }
   async function saveMyValo(file, eanCount) {
+    if (CURRENT.storeId) {
+      const { error } = await sb.storage.from('valorisations')
+        .upload(valoPath(CURRENT.storeId), file, { upsert: true, contentType: 'application/pdf' });
+      if (error) throw error;
+      const now = new Date().toISOString();
+      const { error: merr } = await sb.from('valorisations').upsert({
+        store_id: CURRENT.storeId, file_path: valoPath(CURRENT.storeId),
+        file_name: file.name, ean_count: eanCount, updated_at: now, updated_by: CURRENT.userId,
+      });
+      if (merr) throw merr;
+      MY_VALO = { name: file.name, ean_count: eanCount, updated_at: now, store_id: CURRENT.storeId };
+      document.dispatchEvent(new CustomEvent('gefec:my-valo', { detail: MY_VALO }));
+      return;
+    }
     const { error } = await sb.storage.from('shared')
       .upload(myValoPath(), file, { upsert: true, contentType: 'application/pdf', cacheControl: '0' });
     if (error) throw error;
@@ -709,10 +715,62 @@
     ['spMail1', 'spMail2', 'spMail3'].forEach((id, i) => { el(id).value = mails[i] || ''; });
     el('spEnabled').checked = !STORE_ROW || STORE_ROW.mail_enabled !== false;
     spMsg('');
-    await Promise.all([renderPortalValo(), renderPortalHistory(), renderPortalPack()]);
+    await Promise.all([renderPortalValo(), renderPortalHistory(), renderPortalPack(), renderPortalToday()]);
   }
 
-  /* Pack « toutes les offres en cours ou à venir » : PDF refait chaque matin
+  /* « Aujourd'hui » : ce que la tournée de 6 h a préparé pour le magasin ce
+     jour — les affiches qui démarrent (à imprimer en un clic) et, s'il y en
+     a, la liste des affiches à retirer. Les PDF sont ceux joints au mail,
+     déposés dans son dossier du bucket « affiches ». */
+  const parisToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  async function renderPortalToday() {
+    const host = el('spToday'), acts = el('spTodayActions');
+    el('spTodayTitle').textContent = "Aujourd'hui · " + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    acts.innerHTML = '';
+    try {
+      const { data, error } = await sb.from('campagne_mails')
+        .select('plans, files, products, pages, sent_at')
+        .eq('store_id', CURRENT.storeId).order('sent_at', { ascending: false }).limit(20);
+      if (error) throw error;
+      const today = parisToday();
+      const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(d));
+      const rows = (data || []).filter(m => day(m.sent_at) === today && Array.isArray(m.files) && m.files.length);
+      // une ligne par adresse servie : on dédoublonne par fichier
+      const seen = new Set(), files = [];
+      let fins = null, n = 0;
+      for (const m of rows) {
+        if (m.plans === "Fins d'offres") { if (!fins) fins = m.files[0]; continue; }
+        for (const f of m.files) { if (f && f.path && !seen.has(f.path)) { seen.add(f.path); files.push(f); n += f.products || 0; } }
+      }
+      host.innerHTML = files.length
+        ? `<b>${n || ''}</b>affiche(s) à mettre en place aujourd'hui.`
+        : "Aucune nouvelle affiche aujourd'hui.";
+      files.forEach(f => acts.appendChild(printBtn(`🖨 Imprimer ${files.length > 1 ? (f.label || 'les affiches') : "les affiches du jour"}`, f.path, 'gbtn')));
+      if (fins) acts.appendChild(printBtn('📋 Affiches à retirer', fins.path, 'gbtn alt'));
+    } catch (e) {
+      host.textContent = 'Indisponible : ' + (e.message || e);
+    }
+  }
+  // bouton qui ouvre un PDF du dossier du magasin (lien signé de 5 min)
+  function printBtn(label, path, cls) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = label;
+    b.addEventListener('click', async () => {
+      const w = window.open('', '_blank');           // ouvert tout de suite : pas de blocage du navigateur
+      b.disabled = true;
+      try {
+        const { data, error } = await sb.storage.from('affiches').createSignedUrl(path, 300);
+        if (error || !data || !data.signedUrl) throw new Error((error && error.message) || 'lien indisponible');
+        if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+      } catch (e) {
+        if (w) w.close();
+        el('spPackMsg').className = 'vgate-msg err'; el('spPackMsg').textContent = 'Échec : ' + (e.message || e);
+      } finally { b.disabled = false; }
+    });
+    return b;
+  }
+
+  /* Pack « toutes les offres (passées, en cours et à venir) » : PDF refait chaque matin
      par la tournée automatique (auto-engine.js → buildPack) dans le dossier
      du magasin du bucket « affiches », que le compte magasin peut lire. */
   const PACK_FILE = 'toutes-offres.pdf';
@@ -731,7 +789,7 @@
         return;
       }
       const d = new Date(f.updated_at || f.created_at);
-      info.innerHTML = 'Toutes les affiches TV et PEM de votre magasin, en un seul PDF'
+      info.innerHTML = 'Toutes les affiches TV et PEM de votre magasin — offres passées, en cours et à venir — en un seul PDF'
         + (isNaN(d.getTime()) ? '.' : ` — mis à jour le <b>${esc(d.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))}</b>.`);
       btn.hidden = false;
     } catch (e) {
@@ -755,18 +813,26 @@
 
   /* Valorisation : le magasin la met à jour lui-même. Au-delà de 30 jours,
      la tournée quotidienne lui envoie un rappel toutes les 72 h. */
-  const VALO_REMIND_DAYS = 30;
   function spValoMsg(text, cls) {
     const m = el('spValoMsg'); if (m) { m.className = 'vgate-msg ' + (cls || ''); m.textContent = text; }
   }
+  /* Statut en un coup d'œil. La zone de dépôt ne s'affiche que s'il faut
+     déposer (aucune valorisation, ou trop ancienne pour recevoir les
+     affiches) ; sinon un bouton « Remplacer » suffit. */
+  const VALO_SEND_DAYS = 20;        // au-delà, la tournée n'envoie plus rien (auto-engine.js)
   async function renderPortalValo() {
     const info = el('spValoInfo');
     const upd = await getValoUpdatedAt(CURRENT.storeId);
-    if (!upd || isNaN(upd.getTime())) { info.innerHTML = 'Aucune valorisation enregistrée.'; return; }
-    const age = Math.floor((Date.now() - upd.getTime()) / 86400000);
-    const late = age > VALO_REMIND_DAYS;
-    info.innerHTML = `Dernier dépôt le <b>${esc(upd.toLocaleDateString('fr-FR', { dateStyle: 'long' }))}</b> (${age} jour${age > 1 ? 's' : ''}).`
-      + (late ? ` <span style="color:#f87171;font-weight:700">Plus de ${VALO_REMIND_DAYS} jours : mettez-la à jour.</span>` : '');
+    const none = !upd || isNaN(upd.getTime());
+    const age = none ? null : Math.floor((Date.now() - upd.getTime()) / 86400000);
+    const late = none || age > VALO_SEND_DAYS;
+    info.className = 'sp-valo ' + (late ? 'is-late' : 'is-ok');
+    info.innerHTML = none
+      ? '<span class="sp-valo_dot">⚠️</span><span><b class="sp-valo_state">À déposer</b> — sans valorisation, vous ne recevez aucune affiche.</span>'
+      : `<span class="sp-valo_dot">${late ? '⚠️' : '✅'}</span><span><b class="sp-valo_state">${late ? 'À remplacer' : 'À jour'}</b> — déposée le ${esc(upd.toLocaleDateString('fr-FR', { dateStyle: 'long' }))} (${age} jour${age > 1 ? 's' : ''})`
+        + (late ? `. Au-delà de ${VALO_SEND_DAYS} jours, vos affiches ne sont plus envoyées.` : '.') + '</span>';
+    el('spDrop').hidden = !late;
+    el('spValoReplace').hidden = late;
   }
   async function onPortalValo(file) {
     if (window.GefecXps && GefecXps.isXps(file)) {          // XPS → PDF texte
@@ -1021,7 +1087,7 @@
   // appelé par le moteur quand un utilisateur dépose une valorisation
   window.onValoLocallySet = async function (file, eanCount) {
     if (CURRENT && CURRENT.role === 'admin') {               // valorisation de l'admin : mémorisée
-      try { await saveMyValo(file, eanCount); toast('Votre valorisation est mémorisée ✓'); }
+      try { await saveMyValo(file, eanCount); toast(CURRENT.storeId ? `Valorisation de votre magasin (${CURRENT.storeId}) enregistrée ✓` : 'Votre valorisation est mémorisée ✓'); }
       catch (e) { toast('Valorisation non mémorisée : ' + (e.message || e), true); }
       return;
     }
@@ -1241,26 +1307,47 @@
       sharedFiles[docId] = (sharedFiles[docId] || []).filter(x => !String(x.name || '').endsWith(CORR_NAME)).concat(file);
       // date telle que la base la renvoie : l'outil ouvert n'est pas rechargé pour rien
       sharedLoadedAt[docId] = (row && row.updated_at) || now;
-      toast(`Correction enregistrée dans le ${SHARED[docId] ? SHARED[docId].name : 'plan publié'} ✓`);
       document.dispatchEvent(new CustomEvent('gefec:corrections-saved', { detail: { docId } }));
+      return true;
     } catch (e) {
-      toast('Correction non enregistrée : ' + ((e && e.message) || e), true);
+      toast('Corrections non enregistrées : ' + ((e && e.message) || e), true);
+      return false;
     }
   }
-  window.gefecSavePlanCorrection = async function (docId, rowKey, field, value) {
+  /* Les corrections ne partent PAS à chaque saisie (chaque envoi relisait le
+     plan et rafraîchissait l'écran) : elles s'accumulent ici, et la console
+     propose « 💾 Enregistrer les corrections (n) » en fin de travail. */
+  const corrPending = {};      // docId -> { rowKey: { champ: valeur } }
+  const pendingCount = () => Object.values(corrPending).reduce((n, r) => n + Object.keys(r).length, 0);
+  const notifyPending = () => document.dispatchEvent(new CustomEvent('gefec:corrections-pending', { detail: { count: pendingCount() } }));
+  window.gefecSavePlanCorrection = function (docId, rowKey, field, value) {
     if (!CURRENT || CURRENT.role !== 'admin' || !SHARED[docId] || !SHARED[docId].multi) return;
-    const rows = await corrRows(docId);
+    const rows = corrPending[docId] || (corrPending[docId] = {});
     rows[rowKey] = Object.assign(rows[rowKey] || {}, { [field]: value === undefined ? null : value });
-    const st = corrState[docId];
-    clearTimeout(st.timer);                     // plusieurs saisies d'affilée : un seul envoi
-    st.timer = setTimeout(() => flushCorrections(docId), 1200);
+    notifyPending();
   };
+  async function commitCorrections() {
+    let ok = true, n = 0;
+    for (const docId of Object.keys(corrPending)) {
+      const pend = corrPending[docId];
+      if (!Object.keys(pend).length) { delete corrPending[docId]; continue; }
+      const cur = await corrRows(docId);
+      for (const [k, v] of Object.entries(pend)) cur[k] = Object.assign(cur[k] || {}, v);
+      if (await flushCorrections(docId)) { n += Object.keys(pend).length; delete corrPending[docId]; }
+      else ok = false;
+    }
+    notifyPending();
+    if (ok && n) toast(`${n} correction(s) enregistrée(s) dans les plans publiés ✓`);
+    return ok;
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (pendingCount()) { e.preventDefault(); e.returnValue = ''; }
+  });
   // corrections saisies AVANT publication (écran « Publier ») : enregistrées d'un bloc
   async function savePlanCorrections(docId, rows) {
     if (!rows || !Object.keys(rows).length) return;
     const cur = await corrRows(docId);
     for (const [k, v] of Object.entries(rows)) cur[k] = Object.assign(cur[k] || {}, v);
-    clearTimeout(corrState[docId].timer);
     await flushCorrections(docId);
   }
 
@@ -1277,6 +1364,11 @@
     publish: (id, files, mediaNum) => publishSharedFiles(id, files, mediaNum),
     saveCorrections: (docId, rows) => savePlanCorrections(docId, rows),
     saveCorrection: (docId, rowKey, field, value) => window.gefecSavePlanCorrection(docId, rowKey, field, value),
+    pendingCorrections: (docId) => corrPending[docId] || {},
+    pendingCount: () => pendingCount(),
+    commitCorrections: () => commitCorrections(),
+    unpublish: (id) => unpublishShared(id),
+    dropCorrections: () => { for (const k of Object.keys(corrPending)) delete corrPending[k]; notifyPending(); },
     openSection: (s) => openAdmin(s),
     openStores: () => openStores(),
     toast: (m, err) => toast(m, err),
@@ -1353,130 +1445,10 @@
     return false;
   };
 
-  /* ---------- Publication des documents partagés (admin) ---------- */
-  // nom lisible d'un fichier stocké (sans dossier ni préfixe d'ordre "NN_")
-  const storedName = p => (String(p).split('/').pop() || p).replace(/^\d+_/, '');
-  // liste chaque fichier publié avec son bouton « Supprimer »
-  async function renderSharedFiles(id, meta) {
-    const box = el('ds-files-' + id); if (!box) return;
-    const paths = meta && meta.file_path
-      ? (isFolder(meta.file_path) ? (await listShared(meta.file_path)).sort() : [meta.file_path])
-      : [];
-    const legacyBox = el('ds-box-' + id);
-    if (legacyBox) legacyBox.hidden = !paths.length; // ancien format : visible seulement s'il reste publié
-    box.innerHTML = paths.map(p => `<div class="grow">
-        <span class="gr-main" title="${esc(storedName(p))}">📄 ${esc(storedName(p))}</span>
-        <button class="danger" data-delfile="${esc(p)}">Supprimer</button>
-      </div>`).join('');
-    box.querySelectorAll('[data-delfile]').forEach(b =>
-      b.addEventListener('click', () => onDeleteSharedFile(id, b.dataset.delfile, b)));
-  }
-
-  async function refreshSharedStatus(id) {
-    const s = el('ds-status-' + id); if (!s) return;
-    const meta = await fetchSharedMeta(id);
-    renderSharedFiles(id, meta);
-    if (meta && meta.file_path && meta.updated_at) {
-      s.className = 'gmsg ok';
-      const mBadge = meta.mediaNum ? `[Média ${meta.mediaNum}] ` : '';
-      s.textContent = `Publié : ${mBadge}${meta.file_name || ''} — ${new Date(meta.updated_at).toLocaleString('fr-FR')}`;
-      if (id === 'affiches-cetelem') {
-        const minput = el('ds-medianum-' + id);
-        if (minput && meta.mediaNum && !minput.value) minput.value = meta.mediaNum;
-        window.CETELEM_MEDIA_NUM = meta.mediaNum || '';
-        broadcastMediaNum(meta.mediaNum || '');
-      }
-    } else {
-      s.className = 'gmsg';
-      s.textContent = 'Aucun fichier publié pour le moment.';
-      if (id === 'affiches-cetelem') {
-        const minput = el('ds-medianum-' + id);
-        if (minput && !minput.value) minput.value = '';
-      }
-    }
-  }
-  function refreshAllSharedStatus() { Object.keys(SHARED).forEach(refreshSharedStatus); }
-  /* Contrôle d'un plan AVANT publication : le fichier est lu par le moteur
-     d'affiches lui-même (cadre caché), exactement comme chez les magasins. */
-  const inspected = {};          // id -> { sig, result }
-  const fileSig = (files) => files.map(f => f.name + ':' + f.size + ':' + f.lastModified).join('|');
-  async function inspectShared(id) {
-    const cfg = SHARED[id];
-    const input = el('ds-file-' + id);
-    const files = input && input.files ? [...input.files] : [];
-    const box = el('ds-check-' + id);
-    if (!files.length || !box) return null;
-    const sig = fileSig(files);
-    if (inspected[id] && inspected[id].sig === sig) return inspected[id].result;
-    box.hidden = false;
-    box.className = 'gcheck wait';
-    box.innerHTML = '⏳ Contrôle de lecture en cours…';
-    let result = null;
-    try {
-      const win = (await getExportFrame()).contentWindow;
-      if (typeof win.gefecInspect !== 'function') throw new Error('contrôle indisponible');
-      const data = [];
-      for (const f of files) data.push({ data: await f.arrayBuffer(), name: f.name });
-      result = await win.gefecInspect(data, cfg.check);
-    } catch (e) {
-      box.className = 'gcheck error';
-      box.textContent = 'Contrôle impossible : ' + ((e && e.message) || e);
-      return null;
-    }
-    inspected[id] = { sig, result };
-    const LV = { ok: '✅ Lecture sûre', warn: '⚠️ Points à vérifier', error: '⛔ Points bloquants' };
-    if (!result.plans.length) {
-      box.className = 'gcheck error';
-      box.innerHTML = '⛔ Aucun produit reconnu dans ce fichier : ce n\'est pas un plan promo lisible (scan sans texte, mauvais fichier ?).';
-      return result;
-    }
-    const worst = result.plans.some(p => p.report.level === 'error') ? 'error' : result.plans.some(p => p.report.level === 'warn') ? 'warn' : 'ok';
-    box.className = 'gcheck ' + worst;
-    box.innerHTML = result.plans.map(p => {
-      const r = p.report;
-      const wrong = cfg.check !== 'star' && p.id !== cfg.check ? ` <b>(rangé dans ${esc(p.label)})</b>` : '';
-      return `<div class="gc-head">${LV[r.level]} — ${esc(p.label)}${wrong} : <b>${r.products}</b> produit(s), ${r.withPrice} prix, ${r.withDates} dates · ${r.ok} sûr(s), ${r.toCheck} à vérifier, ${r.blocking} bloquant(s)</div>`
-        + (r.issues.length ? '<ul>' + r.issues.slice(0, 6).map(i => `<li class="${i.level}">${esc(i.text)}</li>`).join('') + '</ul>' : '')
-        + (p.sample.length ? '<details><summary>Exemples de lignes signalées</summary><ul>' + p.sample.map(x =>
-          `<li>${esc(x.ean)} · ${esc(x.name || '?')} · ${x.price != null ? x.price.toFixed(2).replace('.', ',') + ' €' : 'prix vide'} — ${esc(x.flags.join(', '))}</li>`).join('') + '</ul></details>' : '');
-    }).join('') + (result.affiches.total
-      ? `<div class="gc-head">🖼️ ${result.affiches.total} affiche(s) de la centrale, ${result.affiches.linked} rattachée(s) automatiquement à un produit${result.affiches.total - result.affiches.linked ? ` — ${result.affiches.total - result.affiches.linked} à rattacher dans l'outil` : ''}.</div>` : '')
-      + (worst === 'error' ? '<div class="gc-foot">Les lignes bloquantes ne seront <b>jamais envoyées automatiquement</b> : elles restent à corriger dans l\'outil.</div>' : '');
-    return result;
-  }
-
-  async function onUploadShared(id) {
-    const cfg = SHARED[id];
-    const input = el('ds-file-' + id);
-    const files = input && input.files ? [...input.files] : [];
-    if (!files.length) { toast('Choisissez d’abord un fichier', true); return; }
-    if (cfg.check) {
-      const res = await inspectShared(id);
-      const bad = !res || !res.plans.length;
-      const blocking = res && res.plans.reduce((n, p) => n + p.report.blocking, 0);
-      if (bad && !confirm(`Le contrôle n'a reconnu aucun produit dans ce fichier.\nPublier « ${cfg.name} » quand même ?`)) return;
-      if (!bad && blocking && !confirm(`${blocking} ligne(s) du plan ont un prix illisible ou incohérent : elles ne seront pas imprimées sans correction.\nPublier quand même ?`)) return;
-    }
-    const btn = document.querySelector(`[data-upload="${id}"]`);
-    if (btn) { btn.disabled = true; btn.textContent = 'Téléversement…'; }
-    try {
-      let mediaNum = '';
-      if (cfg.hasMediaNum) {
-        const minput = el('ds-medianum-' + id);
-        if (minput) mediaNum = minput.value.trim().replace(/^[mM][ée]dia\s*/i, '').trim();
-      }
-      await publishSharedFiles(id, files, mediaNum);
-      input.value = ''; const nm = el('ds-name-' + id); if (nm) nm.textContent = '';
-    } catch (e) {
-      toast('Échec de la publication : ' + (e.message || e), true);
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Téléverser'; }
-    }
-  }
-
-  /* Publication d'un document partagé : fichiers déposés dans le bucket
-     « shared », fiche shared_docs mise à jour, outils ouverts rechargés.
-     Utilisée par ⚙️ Documents et par l'écran « Publier » de la console admin.
+  /* ---------- Publication des documents partagés (admin) ----------
+     Fichiers déposés dans le bucket « shared », fiche shared_docs mise à
+     jour, outils ouverts rechargés. Utilisée par l'écran « Publier les
+     plans » de la console admin (le seul endroit où l'on publie).
      Lève une erreur en cas d'échec (l'appelant l'affiche). */
   async function publishSharedFiles(id, files, mediaNum) {
     const cfg = SHARED[id];
@@ -1499,6 +1471,7 @@
           updated_at: new Date().toISOString(), updated_by: CURRENT.userId,
         });
         sharedFiles[id] = files; delete corrState[id];   // nouveau plan : corrections remises à zéro
+        if (corrPending[id]) { delete corrPending[id]; notifyPending(); }
       } else {
         const f = files[0];
         const path = pathFor(id, f.name);
@@ -1524,18 +1497,15 @@
       tryInjectShared(id);
       const mediaLabel = mediaNum ? ` (Média ${mediaNum})` : '';
       toast(cfg.name + mediaLabel + (files.length > 1 ? ` (${files.length} fichiers)` : '') + ' publié pour tous les magasins ✓');
-      try { refreshSharedStatus(id); } catch (e) {}
       document.dispatchEvent(new CustomEvent('gefec:shared-published', { detail: { id } }));
     }
   }
 
-  async function onDeleteShared(id) {
+  // retire un document pour tous les magasins (console admin : « Retirer »)
+  async function unpublishShared(id) {
     const cfg = SHARED[id];
     const meta = await fetchSharedMeta(id);
-    if (!meta || !meta.file_path) { toast('Aucun document à retirer pour ' + cfg.name + '.'); return; }
-    if (!confirm(`Retirer « ${cfg.name} » pour tous les magasins ?\nLe document ne sera plus disponible dans l'outil.`)) return;
-    const btn = document.querySelector(`[data-delshared="${id}"]`);
-    if (btn) { btn.disabled = true; btn.textContent = 'Retrait…'; }
+    if (!meta || !meta.file_path) { toast('Aucun document à retirer pour ' + cfg.name + '.'); return false; }
     try {
       // supprime le(s) fichier(s) : dossier complet (multi) ou fichier unique
       const toRemove = isFolder(meta.file_path) ? await listShared(meta.file_path) : [meta.file_path];
@@ -1547,8 +1517,6 @@
         try { await sb.storage.from('shared').remove(['affiches-cetelem_meta.json']); } catch(e) {}
         window.CETELEM_MEDIA_NUM = '';
         broadcastMediaNum('');
-        const minput = el('ds-medianum-affiches-cetelem');
-        if (minput) minput.value = '';
       }
       // On "vide" la fiche (file_path = '') plutôt que de la supprimer : l'UPDATE
       // est autorisé par les policies existantes, aucune migration SQL requise.
@@ -1556,11 +1524,11 @@
       await clearSharedDoc(id);
       forgetShared(id);
       toast(cfg.name + ' retiré pour tous les magasins.');
-      refreshSharedStatus(id);
+      document.dispatchEvent(new CustomEvent('gefec:shared-published', { detail: { id } }));
+      return true;
     } catch (e) {
       toast('Échec du retrait : ' + (e.message || e), true);
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = cfg.multi ? 'Tout retirer' : 'Retirer'; }
+      return false;
     }
   }
 
@@ -1576,45 +1544,6 @@
   function forgetShared(id) {
     delete sharedFiles[id]; delete sharedLoadedAt[id]; delete corrState[id];
     document.querySelectorAll('.tool-frame').forEach(fr => { fr['__inj_' + id] = false; });
-  }
-
-  async function onDeleteSharedFile(id, path, btn) {
-    const cfg = SHARED[id];
-    const name = storedName(path);
-    if (!confirm(`Supprimer « ${name} » (${cfg.name}) pour tous les magasins ?`)) return;
-    if (btn) { btn.disabled = true; btn.textContent = 'Suppression…'; }
-    try {
-      const { error } = await sb.storage.from('shared').remove([path]);
-      if (error) throw error;
-      const meta = await fetchSharedMeta(id);
-      const left = meta && isFolder(meta.file_path) ? await listShared(meta.file_path) : [];
-      if (left.length) {
-        // il reste des fichiers : libellé + date mis à jour (les magasins rechargent le jeu)
-        const prefix = meta.mediaNum ? `Média ${meta.mediaNum} · ` : '';
-        const { error: e2 } = await sb.from('shared_docs').update({
-          file_name: prefix + left.length + ' fichier(s)',
-          updated_at: new Date().toISOString(), updated_by: CURRENT.userId,
-        }).eq('id', id);
-        if (e2) throw e2;
-      } else {
-        // plus aucun fichier : le document n'est plus publié
-        if (id === 'affiches-cetelem') {
-          try { await sb.storage.from('shared').remove(['affiches-cetelem_meta.json']); } catch (e) {}
-          window.CETELEM_MEDIA_NUM = '';
-          broadcastMediaNum('');
-          const minput = el('ds-medianum-affiches-cetelem');
-          if (minput) minput.value = '';
-        }
-        await clearSharedDoc(id);
-      }
-      forgetShared(id);
-      if (left.length) ensureSharedLoaded(id, await fetchSharedMeta(id));
-      toast(`« ${name} » supprimé${left.length ? ` — ${left.length} fichier(s) restant(s)` : ` — ${cfg.name} n'est plus publié`}.`);
-    } catch (e) {
-      toast('Échec de la suppression : ' + (e.message || e), true);
-      if (btn) { btn.disabled = false; btn.textContent = 'Supprimer'; }
-    }
-    refreshSharedStatus(id);
   }
 
   /* ---------- Masques personnalisés partagés (admin) ----------
@@ -1840,18 +1769,17 @@
   }
 
   /* ---------- Modale admin : comptes ---------- */
-  /* Une seule modale, quatre sections : chaque case de l'accueil administrateur
-     ouvre la sienne. Rien n'est rechargé inutilement — on ne rafraîchit que la
+  /* Une seule modale, quatre sections : chaque entrée « Réglages » du menu de
+     la console ouvre la sienne. Rien n'est rechargé inutilement — on ne rafraîchit que la
      section demandée. */
   const ADM_SECTIONS = {
-    docs:    { titre: '📤 Plans promo & documents partagés', charge: refreshAllSharedStatus },
     masks:   { titre: '🎭 Masques personnalisés',            charge: refreshMasksList },
     base:    { titre: '🔄 Base article NOSICA',              charge: refreshBaseStatus },
     mail:    { titre: "✉️ Réglages d'envoi des campagnes",   charge: refreshMailSettings },
     comptes: { titre: '👥 Comptes utilisateurs',             charge: () => { syncStoreFields(); refreshAccounts(); } },
   };
   async function openAdmin(section) {
-    const cle = ADM_SECTIONS[section] ? section : 'docs';
+    const cle = ADM_SECTIONS[section] ? section : 'mail';
     const conf = ADM_SECTIONS[cle];
     el('admTitle').textContent = conf.titre;
     document.querySelectorAll('#adminModal [data-adm]').forEach(bloc => {

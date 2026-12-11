@@ -259,7 +259,15 @@ async function buildInputs() {
           const p = new Promise(r => frame.onload = r); document.body.appendChild(frame); await p; } return frame; },
         publish: async (id, f, m) => { files[id] = f; meta[id] = { file_path: 'x', file_name: f[0].name, updated_at: new Date().toISOString() };
           window.__pub.push([id, f.map(x => x.name), m]); document.dispatchEvent(new CustomEvent('gefec:shared-published', { detail: { id } })); },
-        saveCorrections: async (id, rows) => { window.__corr.push([id, rows]); }, saveCorrection: () => {},
+        saveCorrections: async (id, rows) => { window.__corr.push([id, rows]); },
+        // corrections en attente, enregistrées d'un bloc (« 💾 Enregistrer »)
+        __pend: {}, saveCorrection(id, k, f, v) { const r = this.__pend[id] || (this.__pend[id] = {}); r[k] = Object.assign(r[k] || {}, { [f]: v });
+          document.dispatchEvent(new CustomEvent('gefec:corrections-pending', { detail: { count: this.pendingCount() } })); },
+        pendingCorrections(id) { return this.__pend[id] || {}; },
+        pendingCount() { return Object.values(this.__pend).reduce((n, r) => n + Object.keys(r).length, 0); },
+        async commitCorrections() { for (const [id, rows] of Object.entries(this.__pend)) window.__corr.push([id, rows]); this.__pend = {};
+          document.dispatchEvent(new CustomEvent('gefec:corrections-pending', { detail: { count: 0 } })); return true; },
+        dropCorrections() { this.__pend = {}; }, unpublish: async () => true,
         openSection: (s) => { window.__sec = s; }, openStores: () => { window.__sec = 'stores'; }, toast: () => {} };
       const g = document.getElementById('authGate'); if (g) g.remove();
       window.applyUserMode({ role: 'admin' });
@@ -273,7 +281,8 @@ async function buildInputs() {
       tabs: getComputedStyle(document.getElementById('tabNav')).display, view: document.querySelector('.shell').dataset.view,
       camp: document.querySelector('.view-tool[data-view="campagne"] .tool-frame').src }));
     eq(k1.console, '1', 'console administrateur montée');
-    eq(k1.links, 16, 'menu latéral : 16 entrées');
+    eq(k1.links, 12, 'menu latéral : 12 entrées');
+    eq(await ad.evaluate(() => !!document.querySelector('.view-tool[data-view="solde"]')), false, 'outil Soldes retiré de la console');
     eq(k1.tabs, 'none', "barre d'onglets masquée");
     eq(k1.view, 'campagne', 'arrivée sur le tableau de bord (écran Envois)');
     ok(/campagne\.html\?console=1&tab=envois/.test(k1.camp), 'écran Envois chargé en mode console');
@@ -281,23 +290,45 @@ async function buildInputs() {
     const al = await ad.textContent('#dashAlerts');
     ok(/1 magasin\(s\) sans valorisation/.test(al), 'alerte : magasin sans valorisation');
     ok(/Dernière tournée : 1 alerte/.test(al), 'alerte : dernière tournée');
-    ok(/Déposez votre valorisation/.test(al), 'alerte : valorisation admin absente');
+    ok(/Déposez la valorisation de Conflans/.test(al), 'alerte : valorisation de Conflans absente');
+    ok(/Demain/.test(await ad.textContent('#dashGrid')), 'bloc « Demain » affiché');
+    await ad.click('[data-nav="stocks"]');
+    const st = await ad.evaluate(() => ({ view: document.querySelector('.shell').dataset.view,
+      bar: !!document.querySelector('.view-tool[data-view="sisto"] .stock_bar'), act: document.querySelector('.sidebar_link.is-active').dataset.nav }));
+    ok(st.view === 'sisto' && st.bar && st.act === 'stocks', 'Gestion des Stocks : SISTO + barre commune');
+    await ad.click('.view-tool[data-view="sisto"] [data-stock="perso"]');
+    eq(await ad.evaluate(() => document.querySelector('.shell').dataset.view), 'perso', 'Gestion des Stocks : bascule vers Promo Perso');
     await ad.click('[data-nav="mail"]');
     eq(await ad.evaluate(() => window.__sec), 'mail', "Réglages d'envoi : fenêtre ouverte");
     // publication : une seule zone de dépôt, type reconnu
     await ad.click('[data-nav="publier"]');
     eq(await ad.evaluate(() => document.querySelector('.shell').dataset.view), 'publier', 'écran Publier ouvert');
     await ad.setInputFiles('#pubInput', [fTv, fZip]);
-    await ad.waitForFunction(() => { const tv = document.querySelector('[data-pub="tv"]'), pem = document.querySelector('[data-pub="pem"]');
-      return tv && pem && !tv.disabled && !pem.disabled; }, null, { timeout: 90000 });
-    const pend = await ad.evaluate(() => [...document.querySelectorAll('#pubPending .plan_card')].map(c => c.querySelector('.plan_name').textContent));
-    ok(pend.includes('Plan Promo TV') && pend.includes('Plan Promo PEM'), 'PDF TV et ZIP PEM reconnus : ' + pend.join(', '));
-    await ad.click('[data-pubAll]');
-    await ad.waitForFunction(() => window.__pub.length >= 2, null, { timeout: 30000 });
+    // aucune ligne bloquante : les deux plans partent seuls
+    await ad.waitForFunction(() => window.__pub.length >= 2, null, { timeout: 90000 });
     const pubs = await ad.evaluate(() => window.__pub.map(p => p[0]).sort());
-    eq(pubs.join(','), 'plan-promo-pem,plan-promo-tv', 'les deux plans publiés');
+    eq(pubs.join(','), 'plan-promo-pem,plan-promo-tv', 'PDF TV et ZIP PEM reconnus et publiés automatiquement');
     await ad.waitForFunction(() => /Publié le/.test((document.getElementById('live-tv') || {}).textContent || ''), null, { timeout: 60000 });
-    ok(true, 'plan TV listé dans « Plans en ligne »');
+    ok(true, 'plan TV listé dans « En ligne »');
+    await ad.waitForFunction(() => /Publié le/.test((document.getElementById('live-pem') || {}).textContent || ''), null, { timeout: 60000 });
+    ok(true, 'plan PEM listé dans « En ligne » après publication automatique');
+    // correction dans le plan publié : en attente, sans relecture, puis enregistrée d'un bloc
+    await ad.waitForSelector('#live-tv [data-field="price"]');
+    const before = await ad.evaluate(() => document.querySelector('#live-tv .plan_meta').textContent);
+    await ad.fill('#live-tv [data-field="price"]', '12,34');
+    await ad.press('#live-tv [data-field="price"]', 'Tab');
+    await ad.waitForSelector('#saveBar:not([hidden])');
+    ok(/1 correction/.test(await ad.textContent('#saveBarTxt')), 'bouton « Enregistrer » : 1 correction en attente');
+    eq(await ad.evaluate(() => document.querySelector('#live-tv .plan_meta').textContent), before, 'pas de relecture du plan à la saisie');
+    await ad.click('#saveBarGo');
+    await ad.waitForSelector('#saveBar[hidden]', { state: 'attached' });
+    const sv = await ad.evaluate(() => window.__corr.find(c => c[0] === 'plan-promo-tv'));
+    ok(sv && Object.values(sv[1]).some(r => r.price === 12.34), 'correction enregistrée au clic');
+    // recherche produit dans les plans publiés
+    const ean = await ad.evaluate(() => document.querySelector('#live-tv .fix_table td').textContent.trim());
+    await ad.fill('#consoleSearch', ean);
+    await ad.waitForSelector('#searchPanel .search_row');
+    ok((await ad.textContent('#searchPanel')).includes(ean), 'recherche produit : EAN trouvé dans les plans');
     if (SHOTS) await ad.waitForFunction(() => document.querySelectorAll('#pubLive .plan_meta').length && ![...document.querySelectorAll('#pubLive .plan_meta')].some(m => m.textContent === 'lecture…'), null, { timeout: 60000 });
     await shot(ad, 'console-publier');
     await ad.click('[data-nav="dash"]');
