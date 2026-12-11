@@ -249,9 +249,9 @@
           <label>Adresse 3 (facultatif)<input id="suMail3" type="email" autocapitalize="none" spellcheck="false"></label>
           <div class="agate-group">Valorisation du stock</div>
           <div class="agate-drop" id="suDrop" tabindex="0" role="button">
-            <span id="suDropT">Déposez votre valorisation (PDF)</span>
-            <small>ou cliquez pour la choisir · .pdf</small>
-            <input type="file" id="suFile" accept="application/pdf,.pdf" hidden>
+            <span id="suDropT">Déposez votre valorisation (PDF ou XPS)</span>
+            <small>ou cliquez pour la choisir · .pdf ou .xps</small>
+            <input type="file" id="suFile" accept="application/pdf,.pdf,.xps,.oxps" hidden>
           </div>
           <a class="agate-dl" href="docs/Comment-ajouter-sa-valorisation.pdf" download>⬇️ Comment ajouter sa valorisation (PDF)</a>
           <div class="agate-err" id="suErr"></div>
@@ -574,9 +574,9 @@
           <div class="vgate-title">Ma valorisation</div>
           <div class="vgate-sub" id="spValoInfo">Chargement…</div>
           <div class="agate-drop sp-drop" id="spDrop" tabindex="0" role="button">
-            <span>Déposez votre nouvelle valorisation (PDF)</span>
-            <small>ou cliquez pour la choisir · .pdf</small>
-            <input type="file" id="spFile" accept="application/pdf,.pdf" hidden>
+            <span>Déposez votre nouvelle valorisation (PDF ou XPS)</span>
+            <small>ou cliquez pour la choisir · .pdf ou .xps</small>
+            <input type="file" id="spFile" accept="application/pdf,.pdf,.xps,.oxps" hidden>
           </div>
           <a class="agate-dl sp-dl" href="docs/Comment-ajouter-sa-valorisation.pdf" download>⬇️ Comment ajouter sa valorisation (PDF)</a>
           <div class="vgate-msg" id="spValoMsg"></div>
@@ -790,8 +790,13 @@
       + (late ? ` <span style="color:#f87171;font-weight:700">Plus de ${VALO_REMIND_DAYS} jours : mettez-la à jour.</span>` : '');
   }
   async function onPortalValo(file) {
+    if (window.GefecXps && GefecXps.isXps(file)) {          // XPS → PDF texte
+      spValoMsg('Conversion XPS → PDF…', 'wait');
+      try { file = await GefecXps.toPdf(file); }
+      catch (x) { spValoMsg('Échec : XPS illisible — ' + (x.message || x), 'err'); return; }
+    }
     const isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name || '');
-    if (!isPdf) { spValoMsg('Format invalide — un PDF est attendu.', 'err'); return; }
+    if (!isPdf) { spValoMsg('Format invalide — un PDF ou un XPS est attendu.', 'err'); return; }
     spValoMsg('Vérification de la valorisation…', 'wait');
     try {
       let n = null;
@@ -861,9 +866,14 @@
     el('agErr').classList.remove('show'); el('suErr').classList.remove('show');
   }
   function suError(t) { const e = el('suErr'); e.textContent = t; e.classList.add('show'); }
-  function suPick(file) {
+  async function suPick(file) {
+    if (file && window.GefecXps && GefecXps.isXps(file)) {  // XPS → PDF texte
+      el('suDropT').textContent = 'Conversion XPS → PDF…';
+      try { file = await GefecXps.toPdf(file); }
+      catch (x) { suFile = null; el('suDropT').textContent = 'Déposez votre valorisation (PDF ou XPS)'; suError('XPS illisible — ' + (x.message || x)); return; }
+    }
     const ok = file && ((file.type === 'application/pdf') || /\.pdf$/i.test(file.name || ''));
-    if (!ok) { suFile = null; el('suDropT').textContent = 'Déposez votre valorisation (PDF)'; suError('Format invalide — un PDF est attendu.'); return; }
+    if (!ok) { suFile = null; el('suDropT').textContent = 'Déposez votre valorisation (PDF ou XPS)'; suError('Format invalide — un PDF ou un XPS est attendu.'); return; }
     suFile = file;
     el('suErr').classList.remove('show');
     el('suDropT').textContent = '📄 ' + file.name;

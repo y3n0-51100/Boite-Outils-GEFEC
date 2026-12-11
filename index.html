@@ -11,6 +11,7 @@
 <script src="gefec-ui.js"></script>
 <script src="col-resize.js"></script>
 <script src="vendor/pdf.min.js"></script>
+<script src="xps-valo.js"></script>
 <script defer src="base-eco.js"></script>
 <script defer src="base-checked.js"></script>
 <script src="vendor/supabase.js"></script>
@@ -303,13 +304,13 @@ main{flex:1;position:relative;overflow:hidden}
         <div class="valo-section">
           <div class="vs-label">Valorisation NOSICA — requise pour CETELEM et Plan Promo</div>
           <label class="home-drop" id="homeDrop" for="homeFile">
-            <input type="file" id="homeFile" accept="application/pdf,.pdf">
+            <input type="file" id="homeFile" accept="application/pdf,.pdf,.xps,.oxps">
             <div class="drop-icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
             <div class="drop-text">
               <div class="drop-title" id="dropTitle">Glissez le PDF de valorisation</div>
-              <div class="drop-hint" id="dropHint">ou cliquez pour parcourir · .pdf</div>
+              <div class="drop-hint" id="dropHint">ou cliquez pour parcourir · .pdf ou .xps</div>
             </div>
             <div class="parsing-bar"><div class="parsing-bar-fill"></div></div>
           </label>
@@ -483,6 +484,7 @@ main{flex:1;position:relative;overflow:hidden}
 <script src="vendor/pdf.min.js"><\/script>
 <script src="vendor/jszip.min.js"><\/script>
 <script src="vendor/pdf-lib.min.js"><\/script>
+<script src="xps-valo.js"><\/script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1081,12 +1083,12 @@ main{flex:1;position:relative;overflow:hidden}
           <div class="section-hint">EXPO PAMPU</div>
         </div>
         <label class="dropzone" id="zone1">
-          <input type="file" id="file1" accept="application/pdf">
+          <input type="file" id="file1" accept="application/pdf,.pdf,.xps,.oxps">
           <div class="dropzone-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           </div>
           <div class="dropzone-text" id="zone1-text">Déposer le PDF</div>
-          <div class="dropzone-info" id="zone1-info">.pdf · contient les EANs exposés</div>
+          <div class="dropzone-info" id="zone1-info">.pdf ou .xps · contient les EANs exposés</div>
         </label>
         <div class="progress hidden" id="prog1"><div class="progress-fill" id="progFill1"></div></div>
         <div class="console">
@@ -1333,8 +1335,13 @@ main{flex:1;position:relative;overflow:hidden}
   }
 
   async function handleValorisation(file) {
-    if (!file || file.type !== 'application/pdf') {
-      log1.log('error', 'Format invalide — un fichier .pdf est attendu');
+    // Valorisation XPS (postes Mac) : convertie en PDF texte avant lecture
+    if (file && window.GefecXps && GefecXps.isXps(file)) {
+      try { log1.log('info', `Conversion XPS → PDF : ${file.name}`); file = await GefecXps.toPdf(file); }
+      catch (err) { log1.log('error', `XPS illisible : ${err.message}`); return; }
+    }
+    if (!file || (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name || ''))) {
+      log1.log('error', 'Format invalide — un fichier .pdf ou .xps est attendu');
       return;
     }
     hideAlerts();
@@ -2832,8 +2839,13 @@ const homeDrop=document.getElementById('homeDrop'), homeFile=document.getElement
 
 async function setValoFile(file, opts={}){
   if (!file) return;
+  // Valorisation XPS (postes Mac) : convertie en PDF texte, le reste de la suite ne voit que du PDF
+  if (window.GefecXps && GefecXps.isXps(file)){
+    try { dropHint.textContent='conversion XPS → PDF…'; file=await GefecXps.toPdf(file); }
+    catch(e){ showToast('XPS illisible — '+(e.message||e), true); return; }
+  }
   if (file.type && file.type!=='application/pdf' && !file.name.toLowerCase().endsWith('.pdf')){
-    showToast('Format invalide — un PDF est attendu', true); return;
+    showToast('Format invalide — un PDF ou un XPS est attendu', true); return;
   }
   state.valoFile=file; state.injected.clear(); state.valoEanCount=null;
   homeDrop.classList.remove('loaded'); homeDrop.classList.add('parsing');
@@ -2854,7 +2866,7 @@ async function setValoFile(file, opts={}){
 function clearValoFile(){
   state.valoFile=null; state.valoEanCount=null; clearInjections();
   homeDrop.classList.remove('loaded','parsing');
-  dropTitle.textContent='Glissez le PDF de valorisation'; dropHint.textContent='ou cliquez pour parcourir · .pdf';
+  dropTitle.textContent='Glissez le PDF de valorisation'; dropHint.textContent='ou cliquez pour parcourir · .pdf ou .xps';
   homeFile.value=''; valoPill.hidden=true;
   document.querySelectorAll('.tool-card:not([data-novalo])').forEach(c=>c.classList.remove('ready'));
   switchView('home');
