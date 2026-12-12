@@ -1,0 +1,22 @@
+# Cloudflare Pages — en-têtes HTTP
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: SAMEORIGIN
+
+# bibliothèques et polices : figées, cache long
+/vendor/*
+  Cache-Control: public, max-age=2592000, immutable
+/directeurs/vendor/*
+  Cache-Control: public, max-age=2592000, immutable
+
+# code de l'outil : toujours revalidé (une mise à jour est vue tout de suite)
+/*.js
+  Cache-Control: public, max-age=0, must-revalidate
+/*.css
+  Cache-Control: public, max-age=0, must-revalidate
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json

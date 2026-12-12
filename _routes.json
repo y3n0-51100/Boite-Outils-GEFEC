@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "include": [
+    "/base-eco.js", "/base-checked.js",
+    "/tests/*", "/scripts/*", "/supabase/*", "/functions/*", "/tools/*", "/.github/*",
+    "/package.json", "/package-lock.json", "/bun.lock", "/server.js", "/README.md", "/metadata.json"
+  ],
+  "exclude": []
+}

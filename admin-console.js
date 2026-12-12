@@ -109,6 +109,19 @@
         <span class="sidebar_icon" aria-hidden="true">${i.icon}</span><span class="sidebar_label">${esc(i.label)}</span>
         <span class="sidebar_badge" data-badge="${i.id}" hidden></span></button>`).join('')}</div>`).join('');
     body.append(side, main);
+    const sub = $('#brandSub'); if (sub) sub.innerHTML = `<b>${esc(STORE_LABEL)}</b> · Administrateur`;
+    const burger = document.createElement('button');
+    burger.type = 'button'; burger.className = 'burger_button'; burger.id = 'burgerBtn';
+    burger.setAttribute('aria-label', 'Ouvrir le menu');
+    burger.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    burger.addEventListener('click', () => document.body.classList.toggle('is-drawer'));
+    const hero = $('.hero'); if (hero) hero.insertBefore(burger, hero.firstChild);
+    const scrim = document.createElement('div');
+    scrim.className = 'drawer_scrim';
+    scrim.addEventListener('click', () => document.body.classList.remove('is-drawer'));
+    body.appendChild(scrim);
+    // numéro de raccourci (Alt + n) en infobulle
+    side.querySelectorAll('.sidebar_link').forEach((b, i) => { b.title = b.textContent.trim() + (i < 9 ? ` (Alt+${i + 1})` : ''); });
     side.addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); });
     mountSearch();
 
@@ -185,7 +198,14 @@
     });
     document.addEventListener('gefec:my-valo', () => refreshDash(false));
 
-    go('dash');
+    // arrivée : l'écran de l'adresse (#publier, #histo…) sinon le tableau de bord
+    const fromHash = decodeURIComponent(location.hash.slice(1));
+    const known = NAV.flatMap(g => g.items).some(i => i.id === fromHash && !i.modal) || STOCK_VIEWS[fromHash];
+    go(known ? fromHash : 'dash');
+    window.addEventListener('hashchange', () => {
+      const h = decodeURIComponent(location.hash.slice(1));
+      if (NAV.flatMap(g => g.items).some(i => i.id === h) || STOCK_VIEWS[h]) go(h);
+    });
   }
 
   let schedTimer = null;
@@ -218,6 +238,9 @@
     const navId = STOCK_VIEWS[id] ? 'stocks' : id;
     document.querySelectorAll('.sidebar_link').forEach(b => b.classList.toggle('is-active', b.dataset.nav === navId));
     closeSearch();
+    document.body.classList.remove('is-drawer');
+    // chaque écran a son adresse : un favori ou un lien rouvre le bon écran
+    try { if (location.hash.slice(1) !== id) history.replaceState(null, '', id === 'dash' ? location.pathname + location.search : '#' + id); } catch (e) {}
   }
 
   /* ════════════════ LECTURE DES PLANS (cadre caché) ════════════════
@@ -360,29 +383,51 @@
     return '<span class="tag_component is-ok">OK</span>';
   }
   const RUN_LABEL = { ok: ['réussie', 'is-ok'], alertes: ['avec alertes', 'is-warn'], echec: ['en échec', 'is-bad'], en_cours: ['en cours', 'is-info'], inactif: ['inactive', ''] };
+  let weekSel = '';
   function drawDash() {
     const grid = $('#dashGrid'); if (!grid) return;
     const d = dashData, alerts = [];
     const autoOn = !!(d.auto && d.auto.enabled);
 
-    // ── demain
+    // ── les 7 prochains jours (J0 = aujourd'hui) : démarrages, fins, blocages
     const tomorrow = parisDay(1);
-    const starting = [], blockedTomorrow = [];
+    const plansRead = ['tv', 'pem'].every(t => live[t]);
+    const offers = [];
     for (const t of ['tv', 'pem']) {
       const l = live[t];
-      (l && l.plan && l.plan.all || []).filter(p => p.from === tomorrow).forEach(p => (p.check === 'bloquant' ? blockedTomorrow : starting).push({ ...p, plan: t }));
+      (l && l.plan && l.plan.all || []).forEach(p => offers.push({ ...p, plan: t }));
     }
-    const plansRead = ['tv', 'pem'].every(t => live[t]);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const day = parisDay(i);
+      const starts = offers.filter(p => p.from === day);
+      return { i, day, starts, ends: offers.filter(p => p.to === day),
+        blocked: starts.filter(p => p.check === 'bloquant') };
+    });
+    if (!days.some(d => d.day === weekSel)) weekSel = tomorrow;
+    const blockedTomorrow = days[1].blocked;
     const off = (d.stores || []).map(s => ({ s, why: storeBlock(s, 1) })).filter(x => x.why);
     let demHtml;
-    if (!plansRead) demHtml = '<div class="dash_line"><span class="dash_txt">Lecture des plans…</span></div>';
+    if (!plansRead) demHtml = '<div class="week_grid">' + days.map(() => '<div class="week_day is-loading"><span class="skeleton_line"></span><span class="skeleton_line is-short"></span></div>').join('') + '</div>';
     else {
-      const n = (p) => starting.filter(o => o.plan === p).length;
-      demHtml = `<div class="dash_line"><span class="dash_big">${starting.length}</span><span class="dash_txt">offre(s) démarrent le ${esc(dm(tomorrow))} · TV ${n('tv')} · PEM ${n('pem')}</span>${
-        autoOn ? '' : '<span class="tag_component is-warn">envoi auto coupé</span>'}</div>` +
-        (blockedTomorrow.length ? `<div class="dash_line"><span class="dash_txt"><b>${blockedTomorrow.length} bloquée(s)</b> : ne partiront pas sans correction</span><button class="dash_card-action" data-act="publier:${blockedTomorrow[0].plan}" type="button">Corriger</button></div>` : '') +
-        (off.length ? `<div class="dash_line"><span class="dash_txt">Ne recevront rien : ${off.slice(0, 6).map(x => `<b>${esc(x.s.name || x.s.id)}</b> (${esc(x.why)})`).join(', ')}${off.length > 6 ? ` et ${off.length - 6} autre(s)` : ''}</span></div>`
-          : (d.stores ? '<div class="dash_line"><span class="dash_txt">Tous les magasins recevront leurs affiches ✓</span></div>' : ''));
+      const WD = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+      const label = (x) => x.i === 0 ? "Aujourd'hui" : x.i === 1 ? 'Demain' : WD[new Date(x.day + 'T12:00:00Z').getUTCDay()] + ' ' + dm(x.day);
+      const max = Math.max(1, ...days.map(x => x.starts.length));
+      demHtml = '<div class="week_grid" role="tablist" aria-label="Les 7 prochains jours">' + days.map(x => `
+        <button class="week_day${x.day === weekSel ? ' is-active' : ''}${x.i === 1 ? ' is-tomorrow' : ''}${x.blocked.length ? ' is-bad' : ''}" data-day="${x.day}" type="button" role="tab" aria-selected="${x.day === weekSel}">
+          <span class="week_label">${esc(label(x))}${x.i <= 1 ? ` <small>${esc(dm(x.day))}</small>` : ''}</span>
+          <span class="week_count">${x.starts.length}<small> offre(s)</small></span>
+          <span class="week_bar"><span style="width:${Math.round(x.starts.length / max * 100)}%"></span></span>
+          <span class="week_meta">${x.ends.length ? `<span title="Offres qui se terminent : affiches à retirer le lendemain">⏹ ${x.ends.length} fin(s)</span>` : '<span class="is-mute">aucune fin</span>'}${x.blocked.length ? `<span class="is-bad">⛔ ${x.blocked.length}</span>` : ''}</span>
+        </button>`).join('') + '</div>';
+      const sd = days.find(x => x.day === weekSel) || days[1];
+      const row = (p) => `<div class="week_row"><span class="tag_component${p.check === 'bloquant' ? ' is-bad' : ''}">${p.plan.toUpperCase()}</span><span class="week_name">${esc(p.name || p.ean)}${p.brand ? ` <span class="is-mute">· ${esc(p.brand)}</span>` : ''}</span><span class="week_price">${euro(p.price)}</span></div>`;
+      const list = (arr, title) => arr.length ? `<div class="week_col"><div class="week_col-title">${title} (${arr.length})</div>${arr.slice(0, 8).map(row).join('')}${arr.length > 8 ? `<div class="week_more">… et ${arr.length - 8} autre(s)</div>` : ''}</div>` : '';
+      const detail = list(sd.starts, '▶ Démarrent') + list(sd.ends, '⏹ Se terminent');
+      demHtml += `<div class="week_detail">${detail || `<div class="week_empty">Aucune offre ne démarre ni ne se termine ${sd.i === 0 ? "aujourd'hui" : sd.i === 1 ? 'demain' : 'ce jour-là'}.</div>`}</div>`;
+      demHtml += (blockedTomorrow.length ? `<div class="dash_line"><span class="dash_txt"><b>Demain : ${blockedTomorrow.length} bloquée(s)</b> — ne partiront pas sans correction</span><button class="dash_card-action" data-act="publier:${blockedTomorrow[0].plan}" type="button">Corriger</button></div>` : '') +
+        (off.length ? `<div class="dash_line"><span class="dash_txt">Demain, ne recevront rien : ${off.slice(0, 6).map(x => `<b>${esc(x.s.name || x.s.id)}</b> (${esc(x.why)})`).join(', ')}${off.length > 6 ? ` et ${off.length - 6} autre(s)` : ''}</span></div>`
+          : (d.stores ? '<div class="dash_line"><span class="dash_txt">Demain, tous les magasins recevront leurs affiches ✓</span></div>' : ''));
+      if (!autoOn) demHtml += '<div class="dash_line"><span class="tag_component is-warn">envoi auto coupé</span></div>';
       if (blockedTomorrow.length) alerts.push({ cls: '', txt: `Demain : ${blockedTomorrow.length} offre(s) bloquée(s) ne partiront pas`, act: `publier:${blockedTomorrow[0].plan}`, cta: 'Corriger' });
     }
 
@@ -435,7 +480,7 @@
     else if (age > VALO_MAX_DAYS) alerts.push({ cls: 'is-warn', txt: `Valorisation de ${STORE_LABEL} : ${age} jours`, act: 'myvalo', cta: 'Remplacer' });
 
     grid.innerHTML = `
-      <div class="dash_card is-wide"><div class="dash_card-head"><span class="dash_card-title">Demain · ${esc(dm(tomorrow))}</span><button class="dash_card-action" data-act="dash" type="button">Calendrier ↓</button></div>${demHtml}</div>
+      <div class="dash_card is-wide"><div class="dash_card-head"><span class="dash_card-title">Les 7 prochains jours · Demain ${esc(dm(tomorrow))}</span><button class="dash_card-action" data-act="dash" type="button">Calendrier 45 jours ↓</button></div>${demHtml}</div>
       <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Plans publiés</span><button class="dash_card-action" data-act="publier" type="button">Publier</button></div>${planLines}</div>
       <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Tournée de 6 h</span><button class="dash_card-action" data-act="histo" type="button">Historique</button></div>${runHtml}
         <div class="dash_line"><span class="dash_txt">Envoi automatique</span><button class="tag_component ${autoOn ? 'is-ok' : 'is-warn'}" data-act="ops" type="button">${autoOn ? 'actif' : 'inactif'}</button></div></div>
@@ -450,6 +495,7 @@
     const dash = $('#consoleDash');
     dash.querySelectorAll('[data-goplan]').forEach(b => b.onclick = () => go('publier', b.dataset.goplan));
     dash.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
+    dash.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { weekSel = b.dataset.day; drawDash(); });
   }
   function act(a) {
     if (a === 'myvalo') { const f = document.getElementById('homeFile'); if (f) f.click(); return; }
@@ -874,5 +920,16 @@
       (body ? `<div class="plan_body">${body}</div>` : '');
   }
 
-  window.GefecConsole = { mount, go, refresh: () => { refreshDash(true); renderLive(true); } };
+  window.GefecConsole = {
+    mount, go, nav: NAV,
+    refresh: () => { refreshDash(true); renderLive(true); },
+    // produits des plans publiés déjà lus (palette de commandes)
+    products: () => PLAN_TYPES.flatMap(t => ((live[t] && live[t].plan && live[t].plan.all) || []).map(p => ({ ...p, plan: t, planLabel: DOCS[t].label }))),
+    openSearch: (q) => {
+      const inp = $('#consoleSearch'); if (!inp) return;
+      if (window.matchMedia && matchMedia('(max-width: 900px)').matches) document.body.classList.add('is-drawer');
+      inp.value = q || ''; inp.focus();
+      if (q) runSearch();
+    },
+  };
 })();

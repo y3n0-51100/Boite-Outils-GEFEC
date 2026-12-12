@@ -1,0 +1,118 @@
+/* ════════════════════════════════════════════════════════════════
+   GEFEC v3 — palette de commandes, fenêtres, raccourcis, finitions
+   Nommage Client-First ; couleurs : variables --g-* de gefec-ui.css.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Finitions globales ────────────────────────────────────────── */
+:focus-visible { outline: 2px solid var(--g-primary); outline-offset: 2px; border-radius: 6px; }
+::selection { background: var(--g-primary-soft); }
+* { scrollbar-width: thin; scrollbar-color: var(--g-border) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--g-border); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--g-text-3); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* logo : l'icône de l'application remplace la lettre */
+.logo-mark.is-app {
+  background: url("icons/icon.svg") center / cover no-repeat !important;
+  color: transparent !important; font-size: 0 !important;
+  box-shadow: 0 6px 16px -8px rgba(227, 6, 19, .7) !important;
+}
+.brand-sub b { color: var(--g-text-2); font-weight: 800; }
+
+/* ── Touches clavier ───────────────────────────────────────────── */
+.kbd_component {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 6px; border: 1px solid var(--g-border); border-bottom-width: 2px; background: var(--g-surface-2);
+  font: 700 11px/1 var(--g-font); color: var(--g-text-2); white-space: nowrap;
+}
+.kbd_component + .kbd_component { margin-left: 4px; }
+
+/* ── Bouton d'ouverture dans l'en-tête ─────────────────────────── */
+.palette_trigger {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 12px; min-width: 220px;
+  border: 1px solid var(--g-border); border-radius: 11px; background: var(--g-surface-2);
+  color: var(--g-text-3); font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.palette_trigger:hover { border-color: var(--g-primary); background: var(--g-surface); box-shadow: 0 0 0 4px var(--g-ring); }
+.palette_trigger svg { width: 16px; height: 16px; flex-shrink: 0; }
+.palette_trigger-txt { flex: 1; text-align: left; }
+@media (max-width: 900px) {
+  .palette_trigger { min-width: 0; padding: 0 10px; }
+  .palette_trigger-txt, .palette_trigger .kbd_component { display: none; }
+}
+
+/* ── Palette ───────────────────────────────────────────────────── */
+.palette_component, .sheet_component {
+  position: fixed; inset: 0; z-index: 10050; display: flex; align-items: flex-start; justify-content: center;
+  padding: 12vh 16px 16px;
+}
+.palette_component[hidden] { display: none; }
+.palette_backdrop { position: absolute; inset: 0; background: var(--g-overlay); backdrop-filter: blur(3px); animation: gfade .15s ease; }
+.palette_card, .sheet_card {
+  position: relative; width: min(640px, 100%); max-height: 70vh; display: flex; flex-direction: column;
+  background: var(--g-surface); border: 1px solid var(--g-border); border-radius: 16px; box-shadow: var(--g-shadow-lg);
+  overflow: hidden; animation: gpop .18s cubic-bezier(.34, 1.4, .5, 1);
+}
+.palette_field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--g-border); color: var(--g-text-3); }
+.palette_field svg { width: 20px; height: 20px; flex-shrink: 0; }
+.palette_input { flex: 1; border: 0 !important; outline: 0 !important; box-shadow: none !important; padding: 0 !important; height: auto !important; background: none !important; font: 600 16px var(--g-font); color: var(--g-text); min-width: 0; }
+.palette_input::placeholder { color: var(--g-text-3); font-weight: 500; }
+.palette_input:focus-visible { outline: 0; }
+.palette_list { overflow-y: auto; padding: 6px; }
+.palette_group { padding: 10px 10px 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--g-text-3); }
+.palette_item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 10px; text-align: left;
+  color: var(--g-text); font-size: 14px; font-weight: 600;
+}
+.palette_item.is-active { background: var(--g-primary-soft); }
+.palette_item.is-active .palette_icon { background: var(--g-primary); color: #fff; }
+.palette_icon {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+  background: var(--g-surface-2); font-size: 15px; transition: background .12s;
+}
+.palette_text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.palette_label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette_hint { font-size: 12px; font-weight: 600; color: var(--g-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette_sub { font: 600 12px var(--g-mono); color: var(--g-text-3); }
+.palette_empty { padding: 28px 16px; text-align: center; color: var(--g-text-3); font-size: 13.5px; line-height: 1.6; }
+.palette_foot {
+  display: flex; gap: 18px; padding: 9px 16px; border-top: 1px solid var(--g-border); background: var(--g-surface-2);
+  font-size: 11.5px; font-weight: 600; color: var(--g-text-3);
+}
+.palette_foot span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── Fenêtres (raccourcis, nouveautés) ─────────────────────────── */
+.sheet_card { max-height: 78vh; }
+.sheet_head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--g-border); }
+.sheet_title { font-size: 17px; font-weight: 800; }
+.sheet_close { width: 32px; height: 32px; border-radius: 9px; color: var(--g-text-2); }
+.sheet_close:hover { background: var(--g-surface-2); }
+.sheet_body { overflow-y: auto; padding: 14px 18px 18px; }
+.keys_list { display: flex; flex-direction: column; }
+.keys_row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--g-border-2); font-size: 14px; font-weight: 600; }
+.keys_row:last-child { border-bottom: 0; }
+.news_list { display: flex; flex-direction: column; gap: 14px; }
+.news_item { display: flex; gap: 12px; align-items: flex-start; }
+.news_icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: var(--g-primary-soft); font-size: 17px; }
+.news_title { font-size: 14.5px; font-weight: 800; margin-bottom: 2px; }
+.news_text { font-size: 13px; line-height: 1.5; color: var(--g-text-2); }
+
+/* ── Notification légère ───────────────────────────────────────── */
+.apptoast_component {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 10060;
+  padding: 10px 16px; border-radius: 11px; background: var(--g-text); color: var(--g-surface); font-size: 13.5px; font-weight: 700;
+  box-shadow: var(--g-shadow-lg); transition: opacity .2s, transform .2s;
+}
+.apptoast_component.is-show { opacity: 1; transform: translate(-50%, 0); }
+
+@keyframes gfade { from { opacity: 0; } }
+@keyframes gpop { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+
+@media (max-width: 640px) {
+  .palette_component, .sheet_component { padding: 8px; }
+  .palette_card, .sheet_card { max-height: 86vh; }
+  .palette_foot { display: none; }
+}

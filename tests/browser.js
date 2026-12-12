@@ -292,6 +292,8 @@ async function buildInputs() {
     ok(/Dernière tournée : 1 alerte/.test(al), 'alerte : dernière tournée');
     ok(/Déposez la valorisation de Conflans/.test(al), 'alerte : valorisation de Conflans absente');
     ok(/Demain/.test(await ad.textContent('#dashGrid')), 'bloc « Demain » affiché');
+    await ad.waitForFunction(() => document.querySelectorAll('.week_day:not(.is-loading)').length === 7, null, { timeout: 30000 });
+    ok(true, 'semaine : 7 jours affichés');
     await ad.click('[data-nav="stocks"]');
     const st = await ad.evaluate(() => ({ view: document.querySelector('.shell').dataset.view,
       bar: !!document.querySelector('.view-tool[data-view="sisto"] .stock_bar'), act: document.querySelector('.sidebar_link.is-active').dataset.nav }));
@@ -329,6 +331,23 @@ async function buildInputs() {
     await ad.fill('#consoleSearch', ean);
     await ad.waitForSelector('#searchPanel .search_row');
     ok((await ad.textContent('#searchPanel')).includes(ean), 'recherche produit : EAN trouvé dans les plans');
+    // v3 : palette de commandes, adresse directe, semaine
+    eq(await ad.evaluate(() => location.hash), '#publier', 'adresse directe : #publier');
+    await ad.keyboard.press('Escape');
+    await ad.click('.view-tool[data-view="publier"]', { position: { x: 5, y: 5 } }).catch(() => {});
+    await ad.keyboard.press('Control+k');
+    await ad.waitForSelector('.palette_component:not([hidden])');
+    await ad.fill('#paletteInput', ean);
+    await ad.waitForSelector('.palette_item .palette_sub');
+    ok((await ad.textContent('#paletteList')).includes(ean), 'palette : produit retrouvé par EAN');
+    await shot(ad, 'v3-palette');
+    await ad.fill('#paletteInput', 'histor');
+    await ad.keyboard.press('Enter');
+    await ad.waitForFunction(() => location.hash === '#histo');
+    ok(await ad.evaluate(() => document.querySelector('.palette_component').hidden), 'palette : commande « Historique » exécutée');
+    await ad.keyboard.press('Alt+1');
+    await ad.waitForFunction(() => document.querySelector('.sidebar_link.is-active').dataset.nav === 'dash');
+    ok(true, 'raccourci Alt+1 : tableau de bord');
     if (SHOTS) await ad.waitForFunction(() => document.querySelectorAll('#pubLive .plan_meta').length && ![...document.querySelectorAll('#pubLive .plan_meta')].some(m => m.textContent === 'lecture…'), null, { timeout: 60000 });
     await shot(ad, 'console-publier');
     await ad.click('[data-nav="dash"]');
