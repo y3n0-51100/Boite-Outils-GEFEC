@@ -6,9 +6,14 @@
 <title>Boîte à Outils GEFEC</title>
 <meta name="theme-color" content="#e30613">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GEFEC">
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <link rel="stylesheet" href="admin-console.css">
+<link rel="stylesheet" href="gefec-app.css">
 <script src="gefec-ui.js"></script>
 <script src="col-resize.js"></script>
 <script src="vendor/pdf.min.js"></script>
@@ -255,10 +260,10 @@ main{flex:1;position:relative;overflow:hidden}
 
   <header class="hero">
     <div class="brand" id="brand" title="Retour à l'accueil">
-      <div class="logo-mark" aria-hidden="true">G</div>
+      <div class="logo-mark is-app" aria-hidden="true">G</div>
       <div class="brand-info">
         <div class="brand-name">Boîte à Outils GEFEC</div>
-        <div class="brand-sub">Magasins BUT · v2</div>
+        <div class="brand-sub" id="brandSub">Magasins BUT · v3</div>
       </div>
     </div>
     <div class="hero-right">
@@ -2863,6 +2868,7 @@ function showToast(msg,isErr=false){
 }
 </script>
 <script src="admin-console.js"></script>
+<script src="gefec-app.js"></script>
 <script src="app-auth.js"></script>
 </body>
 </html>

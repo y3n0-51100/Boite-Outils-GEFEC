@@ -218,3 +218,90 @@ body[data-console="1"] .view-tool[data-view="campagne"] .pane-loader { display: 
 .stock_tab { padding: 6px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--g-text-2); }
 .stock_tab:hover { background: var(--g-surface-2); color: var(--g-text); }
 .stock_tab.is-active { background: var(--g-primary-soft); color: var(--g-primary); }
+
+/* ════════════════════════════════════════════════════════════════
+   v3 — semaine, menu repliable, tiroir mobile
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Les 7 prochains jours ─────────────────────────────────────── */
+.week_grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week_day {
+  display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border-radius: 10px; text-align: left;
+  border: 1px solid var(--g-border-2); background: var(--g-surface-2); min-width: 0;
+  transition: border-color .12s, background .12s, transform .12s;
+}
+.week_day:hover { border-color: var(--g-primary); transform: translateY(-1px); }
+.week_day.is-active { border-color: var(--g-primary); background: var(--g-primary-soft); box-shadow: inset 0 0 0 1px var(--g-primary); }
+.week_day.is-bad .week_count { color: var(--g-bad); }
+.week_label { font-size: 11.5px; font-weight: 800; color: var(--g-text-2); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week_label small { font-weight: 700; color: var(--g-text-3); }
+.week_day.is-tomorrow .week_label { color: var(--g-primary); }
+.week_count { font-size: 22px; font-weight: 800; line-height: 1; color: var(--g-text); }
+.week_count small { font-size: 11px; font-weight: 700; color: var(--g-text-3); }
+.week_bar { height: 4px; border-radius: 999px; background: var(--g-border-2); overflow: hidden; }
+.week_bar span { display: block; height: 100%; border-radius: inherit; background: var(--g-primary); transition: width .3s; }
+.week_meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; font-weight: 700; color: var(--g-text-2); }
+.week_meta .is-bad { color: var(--g-bad); }
+.is-mute { color: var(--g-text-3); font-weight: 600; }
+.week_detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 18px; padding: 4px 2px 2px; }
+.week_col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.week_col-title { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--g-text-3); padding-bottom: 2px; }
+.week_row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; min-width: 0; }
+.week_name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--g-text); }
+.week_price { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--g-text); }
+.week_more, .week_empty { font-size: 12px; font-weight: 600; color: var(--g-text-3); }
+.week_empty { padding: 4px 0; }
+
+/* squelettes de chargement */
+.skeleton_line {
+  display: block; height: 10px; border-radius: 6px; width: 80%;
+  background: linear-gradient(90deg, var(--g-border-2) 25%, var(--g-surface-3) 50%, var(--g-border-2) 75%);
+  background-size: 200% 100%; animation: gshimmer 1.2s linear infinite;
+}
+.skeleton_line.is-short { width: 45%; height: 18px; }
+.week_day.is-loading { min-height: 78px; justify-content: center; pointer-events: none; }
+@keyframes gshimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* cartes : léger relief au survol */
+.dash_card { transition: box-shadow .15s, border-color .15s; }
+.dash_card:hover { box-shadow: var(--g-shadow); }
+.dash_grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+/* ── Menu replié en icônes (Alt + B) ───────────────────────────── */
+@media (min-width: 901px) {
+  body.is-rail .sidebar_component { width: 64px; padding-left: 8px; padding-right: 8px; }
+  body.is-rail .sidebar_heading, body.is-rail .sidebar_label, body.is-rail .sidebar_search,
+  body.is-rail .sidebar_link.is-modal::after { display: none; }
+  body.is-rail .sidebar_link { justify-content: center; padding: 10px 0; position: relative; }
+  body.is-rail .sidebar_badge { position: absolute; top: 2px; right: 2px; min-width: 16px; font-size: 10px; padding: 0 4px; }
+}
+.sidebar_component { transition: width .18s ease; }
+
+/* ── Mobile / tablette : menu en tiroir ────────────────────────── */
+.burger_button { display: none; }
+.drawer_scrim { display: none; }
+@media (max-width: 900px) {
+  body[data-console="1"] .burger_button {
+    display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    border: 1px solid var(--g-border); background: var(--g-surface); color: var(--g-text);
+  }
+  .burger_button svg { width: 20px; height: 20px; }
+  .console_body { position: relative; }
+  .sidebar_component {
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); z-index: 10040;
+    transform: translateX(-102%); transition: transform .22s ease; box-shadow: var(--g-shadow-lg);
+  }
+  body.is-drawer .sidebar_component { transform: none; }
+  body.is-drawer .drawer_scrim { display: block; position: fixed; inset: 0; z-index: 10039; background: var(--g-overlay); }
+  .week_grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dash_component { padding: 12px; }
+}
+@media (max-width: 560px) {
+  .week_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-console="1"] .brand-info { display: none; }
+}
+@media (min-width: 901px) { body.is-rail .search_panel { left: 74px; width: min(920px, calc(100vw - 98px)); } }
+@media (max-width: 900px) {
+  .search_panel { left: 8px; right: 8px; top: 64px; width: auto; z-index: 10045; }
+  .search_row { grid-template-columns: 1fr auto !important; }
+}
