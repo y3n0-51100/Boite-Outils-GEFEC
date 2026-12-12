@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-tool="etiquette">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -512,12 +512,13 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
   #printArea .sheet:last-child{page-break-after:auto}
 }
 </style>
+<link rel="stylesheet" href="gefec-kit.css">
 </head>
 <body>
 
 <header class="app">
   <div class="brandbox">
-    <div class="logo">BUT</div>
+    <div class="logo" id="appLogo" aria-hidden="true">🏷</div>
     <div style="min-width:0">
       <h1 id="appTitle">Plan Promo TV, PEM &amp; Star</h1>
       <div class="sub" id="appSub">Plans nationaux × stock du magasin → affiches prix</div>
@@ -3554,7 +3555,9 @@ function applySimpleMode() {
     return;
   }
   state.plan = 'perso';
-  document.getElementById('appTitle').textContent = 'PROMO PERSO';
+  document.documentElement.dataset.tool = 'perso';
+  document.getElementById('appLogo').textContent = '⭐';
+  document.getElementById('appTitle').textContent = 'Promo Perso';
   document.getElementById('appSub').textContent =
     'Vos propres promos magasin : composez votre sélection → impression des affiches prix';
   // un seul espace de travail : la barre d'onglets de plans n'a plus d'objet
@@ -3703,7 +3706,8 @@ window.addEventListener('message', e => {
 });
 (function applyVpMode() {
   if (!VP_MODE) return;
-  document.getElementById('appTitle').textContent = 'VENTE PRIVÉE';
+  document.getElementById('appLogo').textContent = '🛍';
+  document.getElementById('appTitle').textContent = 'Vente privée';
   document.getElementById('appSub').textContent =
     'Votre listing Vente Privée → saisie des prix → affiches sur le masque Vente Privée';
   document.title = 'Vente Privée — affiches prix';

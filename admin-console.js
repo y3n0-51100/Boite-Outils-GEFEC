@@ -622,11 +622,14 @@
 
   /* ════════════════ ÉCRAN « PUBLIER LES PLANS » ════════════════ */
   function publierHtml() {
-    return `<div class="page_container">
-      <div class="page_head"><div>
-        <div class="page_title">Publier les plans et documents</div>
-        <div class="page_sub">Déposez tout ce que la centrale envoie : chaque fichier est reconnu (Plan TV, Plan PEM, Produits Star, CETELEM, médias Soldes, médias Ventes privées) et contrôlé. Un plan sans ligne bloquante est publié tout seul.</div>
-      </div></div>
+    return `<header class="k_toolhead">
+        <div class="k_toolhead-icon" aria-hidden="true">📤</div>
+        <div class="k_toolhead-text">
+          <h1 class="k_toolhead-title">Publier les plans et documents</h1>
+          <div class="k_toolhead-sub">Tout ce que la centrale envoie, au même endroit : chaque fichier est reconnu et contrôlé ; un plan sans ligne bloquante part tout seul.</div>
+        </div>
+      </header>
+      <div class="page_container">
       <label class="drop_component" id="pubDrop">
         <input type="file" id="pubInput" multiple accept=".pdf,.zip,.xlsx,.xls,.csv,application/pdf,application/zip" hidden>
         <div class="drop_title">Glissez ici les PDF, Excel et ZIP de la centrale</div>

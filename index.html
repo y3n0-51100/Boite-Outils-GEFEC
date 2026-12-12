@@ -246,6 +246,7 @@ main{flex:1;position:relative;overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="gefec-kit.css">
 </head>
 <body>
 
@@ -481,7 +482,7 @@ main{flex:1;position:relative;overflow:hidden}
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Affiches Financemement CETELEM</title>
+<title>Affiches CETELEM</title>
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"><\/script>
@@ -1058,6 +1059,7 @@ main{flex:1;position:relative;overflow:hidden}
     .topbar-meta { display: none; }
   }
 </style>
+<link rel="stylesheet" href="gefec-kit.css">
 </head>
 <body>
 
@@ -1065,10 +1067,10 @@ main{flex:1;position:relative;overflow:hidden}
 
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">B</div>
+      <div class="brand-mark" aria-hidden="true">💳</div>
       <div class="brand-text">
-        <div class="brand-title">Matcher Affiches Financemement CETELEM</div>
-        <div class="brand-sub">BUT Cosy · Conflans</div>
+        <div class="brand-title">Affiches CETELEM</div>
+        <div class="brand-sub">Dépliant de la centrale × produits exposés → affiches financement</div>
       </div>
     </div>
     <div class="topbar-meta">
@@ -1098,11 +1100,11 @@ main{flex:1;position:relative;overflow:hidden}
         <div class="progress hidden" id="prog1"><div class="progress-fill" id="progFill1"></div></div>
         <div class="console">
           <div class="console-bar" id="consoleBar1">
-            <div><span class="led"></span>Console — Valorisation</div>
+            <div><span class="led"></span>Journal — valorisation</div>
             <div id="consoleStat1">en attente</div>
           </div>
           <div class="console-body" id="console1">
-            <div class="console-empty">$ aucun fichier traité</div>
+            <div class="console-empty">Aucun fichier lu pour l'instant.</div>
           </div>
         </div>
       </section>
@@ -1124,11 +1126,11 @@ main{flex:1;position:relative;overflow:hidden}
         <div class="progress hidden" id="prog2"><div class="progress-fill" id="progFill2"></div></div>
         <div class="console">
           <div class="console-bar" id="consoleBar2">
-            <div><span class="led"></span>Console — Affiches</div>
+            <div><span class="led"></span>Journal — lecture du dépliant</div>
             <div id="consoleStat2">en attente</div>
           </div>
           <div class="console-body" id="console2">
-            <div class="console-empty">$ aucun fichier traité</div>
+            <div class="console-empty">Aucun fichier lu pour l'instant.</div>
           </div>
         </div>
       </section>
@@ -2102,27 +2104,28 @@ input[type=file]{display:none}
 /* thème sombre : le vert est clair, le texte posé dessus passe en foncé */
 html[data-theme="dark"] .button.is-primary,html[data-theme="dark"] .solde_step.is-done,html[data-theme="dark"] .solde_slot.is-filled .solde_slot-icon{color:#0b0e14}
 </style>
+<link rel="stylesheet" href="gefec-kit.css">
 </head>
 <body>
 <div class="page-wrapper">
+<header class="k_toolhead">
+  <div class="k_toolhead-icon" aria-hidden="true">🧾</div>
+  <div class="k_toolhead-text">
+    <h1 class="k_toolhead-title solde_title">Soldes — listing à intégrer</h1>
+    <div class="k_toolhead-sub">Vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans le fichier de la centrale.</div>
+  </div>
+  <div class="k_toolhead-actions">
+    <a class="button is-small" title="Application Windows" id="dlIntegration" href="https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe" download="IntegrationEAN.exe" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Outil Intégration EAN
+              </a>
+  </div>
+</header>
   <main class="main-wrapper">
     <section class="section_solde">
       <div class="padding-global">
         <div class="container-medium">
 
-          <header class="solde_header">
-            <div>
-              <h1 class="solde_title">Soldes — listing à intégrer</h1>
-              <p class="solde_subtitle">Déposez vos deux regroupements (Verrou et Vieux stock) : l'outil garde les produits <b>en stock</b> qui <b>ne sont pas</b> dans le fichier de la centrale.</p>
-            </div>
-            <div>
-              <a class="button" id="dlIntegration" href="https://github.com/y3n0-51100/Boite-Outils-GEFEC/raw/main/IntegrationEAN.exe" download="IntegrationEAN.exe" target="_blank" rel="noopener">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Outil Intégration EAN
-              </a>
-              <div class="solde_tool-note">Application Windows</div>
-            </div>
-          </header>
 
           <!-- 1. fichier de la centrale -->
           <div class="solde_card">
