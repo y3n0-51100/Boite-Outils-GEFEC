@@ -218,6 +218,7 @@ Mise en place : étape 11 de [`supabase/SETUP.md`](./supabase/SETUP.md).
 | Document | Public | Régénération |
 | --- | --- | --- |
 | `docs/Tutoriel-Directeurs-GEFEC.pdf` | **Directeurs de magasin** — 9 pages : une page de présentation, puis deux pages par outil (à quoi il sert, la marche à suivre, une capture annotée, un mémo « 30 secondes »). | `node scripts/make-tutoriel.js` |
+| `docs/Tutoriel-Campagnes-Directeurs.pdf` | **Directeurs de magasin** — 5 pages : le site Campagnes promo (connexion, valorisation et règle des 20 jours, date de publication et « nouveau plan », format A4 / A5, période PEM / TV, Star, CETELEM, 1er Prix, mémo). | `node scripts/shoot-campagnes.js` puis `node scripts/make-tuto-campagnes.js` |
 | `docs/Guide-Utilisation-GEFEC.pdf` | Magasins & directeurs régionaux — connexion, valorisation, principes généraux. | `node scripts/make-guide.js` |
 | `docs/Guide-Outil-Promo-GEFEC.pdf` | Outil promo (historique). | `node scripts/make-flyer.js` |
 
