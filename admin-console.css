@@ -38,9 +38,7 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 .sidebar_badge.is-warn { background: var(--g-warn-soft); color: var(--g-warn); }
 .sidebar_link.is-modal::after { content: '↗'; font-size: 11px; color: var(--g-text-3); }
 
-/* ── Tableau de bord (au-dessus de l'écran Envois) ─────────────── */
-.view-tool[data-view="campagne"] .tool-pane { display: flex; flex-direction: column; }
-.view-tool[data-view="campagne"] .tool-frame { flex: 1; height: auto; min-height: 0; }
+/* ── Tableau de bord (écran d'arrivée de la console) ─────────────── */
 .dash_component {
   flex-shrink: 0; padding: 14px 16px 12px; background: var(--g-bg);
   border-bottom: 1px solid var(--g-border); display: flex; flex-direction: column; gap: 10px;
@@ -164,7 +162,6 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 }
 
 /* le tableau de bord reste visible pendant le chargement de l'écran Envois */
-body[data-console="1"] .view-tool[data-view="campagne"] .pane-loader { display: none; }
 
 /* ── Recherche produit (en tête du menu) ───────────────────────── */
 .sidebar_search { padding: 0 2px; }

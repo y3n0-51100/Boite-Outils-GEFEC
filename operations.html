@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr" data-tool="campagne">
+<html lang="fr" data-tool="operations">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Envoi Campagne Mail — GEFEC</title>
+<title>Opérations commerciales — GEFEC</title>
 <link rel="stylesheet" href="vendor/fonts.css">
 <link rel="stylesheet" href="gefec-ui.css">
 <script src="gefec-ui.js"></script>
@@ -12,7 +12,7 @@
 <script src="app-config.js"></script>
 <style>
 /* ════════════════════════════════════════════════════════════════
-   ENVOI CAMPAGNE MAIL — outil administrateur
+   OPÉRATIONS COMMERCIALES — outil administrateur
    Nommage Client-First (Finsweet) : [composant]_[élément], is-[variante],
    classes utilitaires (text-size-*, text-color-*, margin-*).
    Charte identique à la coque (index.html) : chargé en iframe, l'outil
@@ -231,28 +231,19 @@ body.is-console .container-large{padding-top:14px}
 <main class="container-large">
 
   <header class="header_component">
-    <div class="header_icon">✉️</div>
+    <div class="header_icon">📅</div>
     <div class="header_text">
-      <h1 class="heading-style-h3">Envoi Campagne Mail</h1>
-      <div class="header_sub">Les affiches TV et PEM partent seules, le jour où chaque offre démarre, sur le masque de l'opération commerciale.</div>
+      <h1 class="heading-style-h3">Opérations commerciales</h1>
+      <div class="header_sub">Le masque de chaque période, utilisé à l'impression des affiches TV et PEM (Boîte à Outils et site directeurs « Campagnes »).</div>
     </div>
     <div class="header_actions">
-      <span class="status-chip" id="autoChip"><span class="status-chip_dot"></span><span id="autoChipTxt">Envoi automatique…</span></span>
       <button class="button is-small" id="btnReload" type="button">↻ Actualiser</button>
     </div>
   </header>
 
   <div class="guard" id="guard" hidden></div>
 
-  <nav class="tabs_menu" id="tabs" role="tablist" hidden>
-    <button class="tabs_link is-active" data-tab="ops" role="tab" type="button">📅 Opérations <span class="tabs_count" id="cntOps">0</span></button>
-    <button class="tabs_link" data-tab="envois" role="tab" type="button">📬 Envois programmés <span class="tabs_count" id="cntDays">0</span></button>
-    <button class="tabs_link" data-tab="histo" role="tab" type="button">🕘 Historique</button>
-  </nav>
-
-  <!-- ═════════════ ONGLET 1 · OPÉRATIONS ═════════════ -->
-  <section class="tabs_pane" data-pane="ops" hidden>
-
+  <section class="tabs_pane" id="pane" hidden>
     <div class="card_component">
       <div class="card_head">
         <div>
@@ -284,105 +275,6 @@ body.is-console .container-large{padding-top:14px}
       <div class="op_list" id="opList"><div class="empty">Chargement…</div></div>
     </div>
 
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Envoi automatique</div>
-          <div class="card_desc">Chaque matin à 6 h, chaque magasin inscrit reçoit un seul mail : les affiches des offres qui démarrent ce jour-là, uniquement pour les produits de sa valorisation. Pas d'affiche à mettre en place : pas de mail.</div>
-        </div>
-      </div>
-      <label class="switch_component">
-        <input class="switch_input" type="checkbox" id="setEnabled">
-        <span class="switch_track"></span>
-        <span><span class="switch_label">Activer l'envoi automatique</span><br>
-          <span class="switch_sub" id="lastRunTxt">Dernière tournée : —</span></span>
-      </label>
-      <label class="switch_component" style="margin-top:14px">
-        <input class="switch_input" type="checkbox" id="setFin">
-        <span class="switch_track"></span>
-        <span><span class="switch_label">Mail « affiches à retirer »</span><br>
-          <span class="switch_sub">Le lendemain de la fin d'une offre, chaque magasin reçoit la liste PDF des affiches à retirer (EAN, référence), selon sa valorisation et les affiches qu'il a reçues.</span></span>
-      </label>
-      <div class="form_grid" style="margin-top:16px">
-        <label class="form_field">Mise en service le
-          <input class="form_input" type="date" id="setSince"></label>
-        <label class="form_field">Papier
-          <select class="form_input" id="setBg">
-            <option value="1">Papier blanc — fond imprimé</option>
-            <option value="0">Papier pré-imprimé — contenu seul</option>
-          </select></label>
-      </div>
-      <div class="form_hint">Les offres qui ont démarré avant la mise en service ne partent pas. Les problèmes (valorisation périmée, offre sans opération, échec d'envoi, base NOSICA en panne) s'affichent sur le tableau de bord et dans l'historique : aucun mail d'alerte.</div>
-      <details class="form_details">
-        <summary>Personnaliser le mail envoyé aux magasins</summary>
-        <div class="form_grid">
-          <label class="form_field is-full">Objet
-            <input class="form_input" type="text" id="setSubject"></label>
-          <label class="form_field is-full">Message
-            <textarea class="form_input" id="setMessage" rows="9"></textarea></label>
-        </div>
-        <div class="form_hint">Champs remplacés : <code>{magasin}</code> <code>{code}</code> <code>{operations}</code>
-          <code>{plans}</code> <code>{affiches}</code> <code>{pages}</code> <code>{date}</code></div>
-      </details>
-      <div class="form_actions">
-        <button class="button is-primary" id="setSave" type="button">Enregistrer les réglages</button>
-        <span class="msg" id="setMsg"></span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═════════════ ONGLET 2 · ENVOIS PROGRAMMÉS ═════════════ -->
-  <section class="tabs_pane" data-pane="envois" hidden>
-
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Prochains envois</div>
-          <div class="card_desc">Offres des plans TV et PEM publiés, par jour de démarrage. Chaque magasin ne reçoit que les références présentes dans sa valorisation, et jamais deux fois la même affiche.</div>
-        </div>
-        <div class="card_tools"><span class="msg" id="planMsg"></span></div>
-      </div>
-      <div class="schedule_list" id="schedule"><div class="empty">Chargement…</div></div>
-    </div>
-
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Magasins</div>
-          <div class="card_desc">« Aperçu » télécharge les affiches qu'un magasin recevra le jour choisi. « Envoyer maintenant » envoie ce qui est à mettre en place aujourd'hui et pas encore parti.</div>
-        </div>
-        <div class="card_tools">
-          <label class="form_field" style="flex-direction:row;align-items:center;gap:8px">Jour
-            <input class="form_input" type="date" id="previewDate" style="width:auto"></label>
-          <button class="button is-primary" id="btnRunNow" type="button">▶️ Lancer la tournée du jour</button>
-        </div>
-      </div>
-      <div class="pills" id="pills"></div>
-      <div class="store_list" id="stores"><div class="empty">Chargement…</div></div>
-    </div>
-
-  </section>
-
-  <!-- ═════════════ ONGLET 3 · HISTORIQUE ═════════════ -->
-  <section class="tabs_pane" data-pane="histo" hidden>
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Tournées</div>
-          <div class="card_desc">Une ligne par tournée, automatique (6 h) ou lancée à la main.</div>
-        </div>
-      </div>
-      <div class="table_wrap" id="runs"><div class="empty">Chargement…</div></div>
-    </div>
-    <div class="card_component">
-      <div class="card_head">
-        <div>
-          <div class="card_title">Derniers mails envoyés</div>
-          <div class="card_desc">Les 60 derniers envois aux magasins, automatiques et manuels.</div>
-        </div>
-      </div>
-      <div class="table_wrap" id="mails"><div class="empty">Chargement…</div></div>
-    </div>
   </section>
 
 </main>
@@ -390,7 +282,6 @@ body.is-console .container-large{padding-top:14px}
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="auto-engine.js"></script>
-<script src="campagne.js"></script>
+<script src="operations.js"></script>
 </body>
 </html>

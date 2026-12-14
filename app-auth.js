@@ -137,14 +137,10 @@
   .gmask-name textarea{padding:10px 12px;border:1px solid var(--border,#2a334a);border-radius:9px;font-size:13px;
     font-family:inherit;line-height:1.55;background:var(--surface-2,#1a2030);color:var(--text,#e6e9f0);resize:vertical;outline:none}
   .gmask-name textarea:focus{border-color:var(--primary,#5b8cff)}
-  .gmail-test{flex:1;min-width:180px;border:1.5px solid var(--border,#2a334a);border-radius:9px;padding:9px 11px;
-    font-size:13px;font-family:inherit;background:var(--surface-2,#1a2030);color:var(--text,#e6e9f0);outline:none}
-  .gmail-test:focus{border-color:var(--primary,#5b8cff)}
 
   /* Générateur d'affiches : l'outil Étiquettes chargé hors écran, sans
-     interface, pour fabriquer le PDF envoyé au directeur. */
+     interface (contrôle de lecture des plans avant publication). */
   #gefecExportFrame{position:fixed;left:-20000px;top:0;width:1200px;height:1600px;border:0;z-index:-1}
-  .stmail{font-size:11px;font-weight:700;color:var(--text-3,#5c6478)}
 
   /* Création de compte (écran de connexion) */
   #authGate{overflow:auto}
@@ -171,11 +167,8 @@
   .sp-title b{font-size:18px;font-weight:800}
   .sp-title span{font-size:12px;color:var(--text-3,#5c6478);font-weight:600}
   #storePortal .sp-card{max-width:none;width:100%;box-sizing:border-box}
-  .sp-mails{display:flex;flex-direction:column;gap:12px;margin-top:16px}
-  .sp-mails .gate-lbl{display:flex;flex-direction:column;gap:6px;margin:0}
-  .sp-switch{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;font-weight:700;cursor:pointer}
-  .sp-switch input{width:18px;height:18px;accent-color:var(--primary,#5b8cff)}
   .sp-actions{margin-top:16px}
+  .sp-camp{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
   .sp-drop{margin-top:16px}
   .sp-drop[hidden],.sp-valo_replace[hidden]{display:none}
   .sp-valo_replace{margin-top:14px}
@@ -185,21 +178,11 @@
   .sp-valo.is-late .sp-valo_dot{background:rgba(248,113,113,.18)}
   .sp-valo.is-late b.sp-valo_state{color:#f87171}
   .sp-valo.is-ok b.sp-valo_state{color:#4ade80}
-  .sp-today .vgate-title{font-size:20px}
-  .sp-today_main{margin-top:8px;font-size:15px;font-weight:600;line-height:1.45}
-  .sp-today_main b{font-size:28px;font-weight:800;margin-right:6px}
-  .sp-today_actions{display:flex;flex-wrap:wrap;gap:10px}
-  .sp-today_actions:empty{display:none}
-  .sp-today_pack{margin-top:18px;padding-top:14px;border-top:1px solid var(--border,#2a334a)}
   .sp-banner{display:flex;align-items:center;gap:14px;padding:18px 22px;border-radius:16px;
     background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1205;box-shadow:0 10px 30px rgba(251,191,36,.25)}
   .sp-banner_icon{font-size:28px;line-height:1;flex-shrink:0}
   .sp-banner_text{font-size:17px;font-weight:800;letter-spacing:-.2px;line-height:1.35}
   .sp-dl{display:inline-block;margin-top:10px}
-  .sp-hist{margin-top:14px;overflow-x:auto}
-  .sp-table{width:100%;border-collapse:collapse;font-size:12.5px}
-  .sp-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--text-3,#5c6478);padding:8px 6px;border-bottom:1px solid var(--border,#2a334a)}
-  .sp-table td{padding:9px 6px;border-bottom:1px solid var(--border-2,#1f2638);vertical-align:top}
   @media(max-width:560px){.sp-head{flex-wrap:wrap}.vgate-card{padding:24px 18px}}
   .vgate-card{width:100%;max-width:560px;background:var(--surface,#11151e);border:1px solid var(--border,#2a334a);
     border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);padding:34px 32px;animation:agFade .4s ease both;color:var(--text,#e6e9f0)}
@@ -248,10 +231,6 @@
           <label>Nom du magasin<input id="suName" autocomplete="organization" placeholder="ex : BUT Reims" required></label>
           <label>Mot de passe<input id="suPass" type="password" autocomplete="new-password" placeholder="8 caractères minimum" required></label>
           <label>Confirmer le mot de passe<input id="suPass2" type="password" autocomplete="new-password" required></label>
-          <div class="agate-group">Adresses de réception des affiches</div>
-          <label>Adresse 1 (obligatoire)<input id="suMail1" type="email" autocapitalize="none" spellcheck="false" placeholder="magasin@but.fr" required></label>
-          <label>Adresse 2 (facultatif)<input id="suMail2" type="email" autocapitalize="none" spellcheck="false"></label>
-          <label>Adresse 3 (facultatif)<input id="suMail3" type="email" autocapitalize="none" spellcheck="false"></label>
           <div class="agate-group">Valorisation du stock</div>
           <div class="agate-drop" id="suDrop" tabindex="0" role="button">
             <span id="suDropT">Déposez votre valorisation (PDF ou XPS)</span>
@@ -323,29 +302,6 @@
 
         </div>
 
-        <div data-adm="mail">
-        <div class="gpromo-sub" style="margin-top:0">Envoi des campagnes mail — l'adresse depuis laquelle part chaque mail de l'outil « ✉️ Envoi Campagne Mail », ainsi que l'objet et le message proposés par défaut. Ces réglages sont lus par la fonction d'envoi : les changer ici suffit, il n'y a rien à redéployer. Avec une voie SMTP, l'adresse d'expédition doit être celle du compte SMTP configuré (sinon le serveur refuse l'envoi).</div>
-        <div class="gpromo">
-          <div class="gform">
-            <label>Nom de l'expéditeur<input id="mailFromName" placeholder="ex : Boîte à Outils GEFEC"></label>
-            <label>Adresse d'expédition<input id="mailFromEmail" type="email" autocapitalize="none" spellcheck="false" placeholder="ex : promo@mondomaine.fr" style="text-transform:none"></label>
-            <label>Adresse de réponse (facultatif)<input id="mailReplyTo" type="email" autocapitalize="none" spellcheck="false" placeholder="ex : remi.schaff@but.fr" style="text-transform:none"></label>
-            <label>Objet par défaut<input id="mailSubject" placeholder="Votre plan promo — {plans} — {magasin}"></label>
-          </div>
-          <label class="gmask-name">Message par défaut
-            <textarea id="mailMessage" rows="8" placeholder="Bonjour,&#10;&#10;Voici la campagne promo à mettre en place…"></textarea>
-          </label>
-          <div class="gpromo-sub">Champs remplacés à l'envoi : <b>{magasin}</b> <b>{code}</b> <b>{plans}</b> <b>{affiches}</b> <b>{pages}</b> <b>{date}</b>.</div>
-          <div class="gpromo-actions">
-            <button class="gbtn" id="mailSave">💾 Enregistrer</button>
-            <input class="gmail-test" id="mailTestTo" type="email" autocapitalize="none" spellcheck="false" placeholder="adresse pour un mail de test">
-            <button class="gbtn alt" id="mailTest">✉️ Envoyer un test</button>
-          </div>
-          <div class="gmsg" id="mailMsg"></div>
-        </div>
-
-        </div>
-
         <div data-adm="base">
         <div class="gpromo-sub" style="margin-top:0">La base article NOSICA (éco-participations, libellés, prix de vente) se met à jour automatiquement chaque nuit. Ce bouton relance la même mise à jour tout de suite : téléchargement de la base, conversion, publication. Comptez 1 à 3 minutes, puis rechargez la page.</div>
         <div class="gpromo">
@@ -392,9 +348,6 @@
     el('maskFilePdfA5').addEventListener('change', () => { const f = el('maskFilePdfA5').files[0]; el('maskNamePdfA5').textContent = f ? f.name : ''; });
     el('maskAdd').addEventListener('click', onAddMask);
 
-    // réglages d'envoi des campagnes mail (expéditeur + modèle de message)
-    el('mailSave').addEventListener('click', onSaveMailSettings);
-    el('mailTest').addEventListener('click', onTestMailSettings);
 
     // mise à jour manuelle de la base NOSICA
     el('baseUpdate').addEventListener('click', onBaseUpdate);
@@ -450,9 +403,9 @@
     help.addEventListener('click', e => { if (e.target === help) help.classList.remove('show'); });
     el('helpReport').addEventListener('click', reportProblem);
 
-    // Espace magasin : l'unique écran d'un compte magasin. Pas d'outil, pas
-    // de dépôt : l'historique des mails reçus, les adresses de réception et
-    // l'interrupteur des envois — rien d'autre.
+    // Espace magasin : l'unique écran d'un compte magasin. Pas d'outil : sa
+    // valorisation, et le lien vers le site « Campagnes » où il imprime ses
+    // affiches PEM, TV, Star, CETELEM et 1er Prix.
     const sp = document.createElement('div'); sp.id = 'storePortal';
     sp.innerHTML = `
       <div class="sp-wrap">
@@ -467,28 +420,10 @@
           <span class="sp-banner_text">Si je mets un produit à l'expo, je mets à jour ma valo :)</span>
         </div>
 
-        <section class="vgate-card sp-card sp-today">
-          <div class="vgate-title" id="spTodayTitle">Aujourd'hui</div>
-          <div class="sp-today_main" id="spToday">Chargement…</div>
-          <div class="sp-actions sp-today_actions" id="spTodayActions"></div>
-          <div class="sp-today_pack">
-            <div class="vgate-sub" id="spPackInfo">Chargement…</div>
-            <div class="sp-actions"><button class="gbtn alt" id="spPackDl" type="button" hidden>🗂 Tout imprimer</button></div>
-          </div>
-          <div class="vgate-msg" id="spPackMsg"></div>
-        </section>
-
         <section class="vgate-card sp-card">
-          <div class="vgate-title">Adresses de réception</div>
-          <div class="vgate-sub">Les affiches de votre magasin sont envoyées à ces adresses (3 au maximum).</div>
-          <div class="sp-mails">
-            <label class="gate-lbl">Adresse 1 (obligatoire)<input class="gate-input" id="spMail1" type="email" autocapitalize="none" spellcheck="false" placeholder="magasin@but.fr"></label>
-            <label class="gate-lbl">Adresse 2 (facultatif)<input class="gate-input" id="spMail2" type="email" autocapitalize="none" spellcheck="false"></label>
-            <label class="gate-lbl">Adresse 3 (facultatif)<input class="gate-input" id="spMail3" type="email" autocapitalize="none" spellcheck="false"></label>
-          </div>
-          <label class="sp-switch"><input type="checkbox" id="spEnabled"> <span>Recevoir les affiches par mail</span></label>
-          <div class="sp-actions"><button class="gbtn" id="spSave" type="button">Enregistrer</button></div>
-          <div class="vgate-msg" id="spMsg"></div>
+          <div class="vgate-title">Imprimer mes affiches</div>
+          <div class="vgate-sub">PEM, TV, Produits Star, CETELEM et 1er Prix : choisissez la campagne, le format (A4 / A5) et la période, puis imprimez. Seuls les produits de votre valorisation sont imprimés. Connectez-vous avec le même identifiant et le même mot de passe.</div>
+          <div class="sp-actions"><a class="gbtn sp-camp" href="campagnes/">🖨 Ouvrir le site Campagnes</a></div>
         </section>
 
         <section class="vgate-card sp-card">
@@ -503,16 +438,9 @@
           <a class="agate-dl sp-dl" href="docs/Comment-ajouter-sa-valorisation.pdf" download>⬇️ Comment ajouter sa valorisation (PDF)</a>
           <div class="vgate-msg" id="spValoMsg"></div>
         </section>
-
-        <section class="vgate-card sp-card">
-          <div class="vgate-title">Historique des mails envoyés</div>
-          <div class="sp-hist" id="spHist"><div class="gempty">Chargement…</div></div>
-        </section>
       </div>`;
     document.body.appendChild(sp);
     el('spLogout').addEventListener('click', doLogout);
-    el('spSave').addEventListener('click', onPortalSave);
-    el('spPackDl').addEventListener('click', onPortalPack);
     el('spValoReplace').addEventListener('click', () => { el('spDrop').hidden = false; el('spValoReplace').hidden = true; el('spFile').click(); });
     const spDrop = el('spDrop');
     spDrop.addEventListener('click', () => el('spFile').click());
@@ -634,7 +562,7 @@
      L'administrateur est directeur d'un magasin (profil.store_id, ex.
      Conflans) : sa valorisation EST celle de ce magasin — même dépôt que
      les magasins (bucket « valorisations », table valorisations), donc un
-     seul fichier sert ses outils ET la tournée de 6 h de son magasin.
+     seul fichier sert ses outils ET le site « Campagnes » de son magasin.
      Sans magasin rattaché : mémorisée dans le bucket « shared », sous
      admin/<id utilisateur>/. Rechargée à chaque connexion. */
   const myValoPath = () => `admin/${CURRENT.userId}/valorisation.pdf`;
@@ -687,139 +615,36 @@
   }
 
   /* ---------- Espace magasin ----------
-     Un compte magasin ne voit jamais la coque : ni outil, ni dépôt. Il
-     consulte l'historique des mails envoyés à ses adresses, modifie ces
-     adresses (1 à 3) et peut couper la réception. L'enregistrement passe par
-     la fonction SQL set_my_mail_settings(), qui ne touche que ces deux champs. */
+     Un compte magasin ne voit jamais la coque : ni outil, ni dépôt d'autre
+     chose que sa valorisation. Il imprime ses affiches sur le site
+     « Campagnes » (dossier campagnes/), avec le même identifiant. */
   let STORE_ROW = null;
   const isStoreUser = () => !!(CURRENT && CURRENT.role === 'store' && CURRENT.storeId);
 
   async function loadStoreRow() {
     try {
-      const { data } = await sb.from('stores')
-        .select('id, name, emails, mail_enabled').eq('id', CURRENT.storeId).maybeSingle();
+      const { data } = await sb.from('stores').select('id, name').eq('id', CURRENT.storeId).maybeSingle();
       STORE_ROW = data || null;
     } catch (e) { STORE_ROW = null; }
     return STORE_ROW;
-  }
-
-  function spMsg(text, cls) {
-    const m = el('spMsg'); if (m) { m.className = 'vgate-msg ' + (cls || ''); m.textContent = text; }
   }
 
   async function openStorePortal() {
     document.body.classList.add('is-portal');
     el('storePortal').classList.add('show');
     el('spName').textContent = (STORE_ROW && STORE_ROW.name) || CURRENT.name;
-    const mails = (STORE_ROW && STORE_ROW.emails) || [];
-    ['spMail1', 'spMail2', 'spMail3'].forEach((id, i) => { el(id).value = mails[i] || ''; });
-    el('spEnabled').checked = !STORE_ROW || STORE_ROW.mail_enabled !== false;
-    spMsg('');
-    await Promise.all([renderPortalValo(), renderPortalHistory(), renderPortalPack(), renderPortalToday()]);
+    await renderPortalValo();
   }
 
-  /* « Aujourd'hui » : ce que la tournée de 6 h a préparé pour le magasin ce
-     jour — les affiches qui démarrent (à imprimer en un clic) et, s'il y en
-     a, la liste des affiches à retirer. Les PDF sont ceux joints au mail,
-     déposés dans son dossier du bucket « affiches ». */
-  const parisToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-  async function renderPortalToday() {
-    const host = el('spToday'), acts = el('spTodayActions');
-    el('spTodayTitle').textContent = "Aujourd'hui · " + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    acts.innerHTML = '';
-    try {
-      const { data, error } = await sb.from('campagne_mails')
-        .select('plans, files, products, pages, sent_at')
-        .eq('store_id', CURRENT.storeId).order('sent_at', { ascending: false }).limit(20);
-      if (error) throw error;
-      const today = parisToday();
-      const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(d));
-      const rows = (data || []).filter(m => day(m.sent_at) === today && Array.isArray(m.files) && m.files.length);
-      // une ligne par adresse servie : on dédoublonne par fichier
-      const seen = new Set(), files = [];
-      let fins = null, n = 0;
-      for (const m of rows) {
-        if (m.plans === "Fins d'offres") { if (!fins) fins = m.files[0]; continue; }
-        for (const f of m.files) { if (f && f.path && !seen.has(f.path)) { seen.add(f.path); files.push(f); n += f.products || 0; } }
-      }
-      host.innerHTML = files.length
-        ? `<b>${n || ''}</b>affiche(s) à mettre en place aujourd'hui.`
-        : "Aucune nouvelle affiche aujourd'hui.";
-      files.forEach(f => acts.appendChild(printBtn(`🖨 Imprimer ${files.length > 1 ? (f.label || 'les affiches') : "les affiches du jour"}`, f.path, 'gbtn')));
-      if (fins) acts.appendChild(printBtn('📋 Affiches à retirer', fins.path, 'gbtn alt'));
-    } catch (e) {
-      host.textContent = 'Indisponible : ' + (e.message || e);
-    }
-  }
-  // bouton qui ouvre un PDF du dossier du magasin (lien signé de 5 min)
-  function printBtn(label, path, cls) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = cls; b.textContent = label;
-    b.addEventListener('click', async () => {
-      const w = window.open('', '_blank');           // ouvert tout de suite : pas de blocage du navigateur
-      b.disabled = true;
-      try {
-        const { data, error } = await sb.storage.from('affiches').createSignedUrl(path, 300);
-        if (error || !data || !data.signedUrl) throw new Error((error && error.message) || 'lien indisponible');
-        if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
-      } catch (e) {
-        if (w) w.close();
-        el('spPackMsg').className = 'vgate-msg err'; el('spPackMsg').textContent = 'Échec : ' + (e.message || e);
-      } finally { b.disabled = false; }
-    });
-    return b;
-  }
-
-  /* Pack « toutes les offres en cours ou à venir » : PDF refait chaque matin
-     par la tournée automatique (auto-engine.js → buildPack) dans le dossier
-     du magasin du bucket « affiches », que le compte magasin peut lire. */
-  const PACK_FILE = 'toutes-offres.pdf';
-  const packPath = () => `${CURRENT.storeId}/campagne/${PACK_FILE}`;
-  async function renderPortalPack() {
-    const info = el('spPackInfo'), btn = el('spPackDl');
-    el('spPackMsg').textContent = '';
-    btn.hidden = true;
-    try {
-      const { data, error } = await sb.storage.from('affiches')
-        .list(`${CURRENT.storeId}/campagne`, { search: PACK_FILE, limit: 10 });
-      if (error) throw error;
-      const f = (data || []).find(x => x.name === PACK_FILE);
-      if (!f) {
-        info.textContent = "Aucun PDF disponible pour le moment : il est préparé chaque matin pour les magasins inscrits à l'envoi automatique, avec une valorisation à jour.";
-        return;
-      }
-      const d = new Date(f.updated_at || f.created_at);
-      info.innerHTML = 'Toutes les affiches TV et PEM de votre magasin — offres en cours et à venir — en un seul PDF'
-        + (isNaN(d.getTime()) ? '.' : ` — mis à jour le <b>${esc(d.toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }))}</b>.`);
-      btn.hidden = false;
-    } catch (e) {
-      info.textContent = 'PDF indisponible : ' + (e.message || e);
-    }
-  }
-  async function onPortalPack() {
-    const btn = el('spPackDl'), msg = el('spPackMsg');
-    btn.disabled = true; msg.className = 'vgate-msg wait'; msg.textContent = 'Préparation du lien…';
-    try {
-      const day = new Date().toISOString().slice(0, 10);
-      const { data, error } = await sb.storage.from('affiches')
-        .createSignedUrl(packPath(), 300, { download: `affiches-toutes-offres-${CURRENT.storeId}-${day}.pdf` });
-      if (error || !data || !data.signedUrl) throw new Error((error && error.message) || 'lien indisponible');
-      window.location.href = data.signedUrl;   // téléchargement direct
-      msg.textContent = '';
-    } catch (e) {
-      msg.className = 'vgate-msg err'; msg.textContent = 'Échec : ' + (e.message || e);
-    } finally { btn.disabled = false; }
-  }
-
-  /* Valorisation : le magasin la met à jour lui-même. Au-delà de 30 jours,
-     la tournée quotidienne lui envoie un rappel toutes les 72 h. */
+  /* Valorisation : le magasin la met à jour lui-même. Au-delà de 20 jours,
+     le site « Campagnes » ne lui donne plus accès à ses campagnes. */
   function spValoMsg(text, cls) {
     const m = el('spValoMsg'); if (m) { m.className = 'vgate-msg ' + (cls || ''); m.textContent = text; }
   }
   /* Statut en un coup d'œil. La zone de dépôt ne s'affiche que s'il faut
-     déposer (aucune valorisation, ou trop ancienne pour recevoir les
-     affiches) ; sinon un bouton « Remplacer » suffit. */
-  const VALO_SEND_DAYS = 20;        // au-delà, la tournée n'envoie plus rien (auto-engine.js)
+     déposer (aucune valorisation, ou trop ancienne pour imprimer ses
+     campagnes) ; sinon un bouton « Remplacer » suffit. */
+  const VALO_SEND_DAYS = 20;        // au-delà, le site « Campagnes » est verrouillé
   async function renderPortalValo() {
     const info = el('spValoInfo');
     const upd = await getValoUpdatedAt(CURRENT.storeId);
@@ -828,9 +653,9 @@
     const late = none || age > VALO_SEND_DAYS;
     info.className = 'sp-valo ' + (late ? 'is-late' : 'is-ok');
     info.innerHTML = none
-      ? '<span class="sp-valo_dot">⚠️</span><span><b class="sp-valo_state">À déposer</b> — sans valorisation, vous ne recevez aucune affiche.</span>'
+      ? '<span class="sp-valo_dot">⚠️</span><span><b class="sp-valo_state">À déposer</b> — sans valorisation, vous ne pouvez imprimer aucune campagne.</span>'
       : `<span class="sp-valo_dot">${late ? '⚠️' : '✅'}</span><span><b class="sp-valo_state">${late ? 'À remplacer' : 'À jour'}</b> — déposée le ${esc(upd.toLocaleDateString('fr-FR', { dateStyle: 'long' }))} (${age} jour${age > 1 ? 's' : ''})`
-        + (late ? `. Au-delà de ${VALO_SEND_DAYS} jours, vos affiches ne sont plus envoyées.` : '.') + '</span>';
+        + (late ? `. Au-delà de ${VALO_SEND_DAYS} jours, vos campagnes ne sont plus accessibles.` : '.') + '</span>';
     el('spDrop').hidden = !late;
     el('spValoReplace').hidden = late;
   }
@@ -861,45 +686,8 @@
     } catch (e) { spValoMsg('Échec : ' + (e.message || e), 'err'); }
   }
 
-  async function onPortalSave() {
-    const emails = ['spMail1', 'spMail2', 'spMail3'].map(id => el(id).value.trim().toLowerCase()).filter(Boolean);
-    if (!emails.length) { spMsg('Au moins une adresse e-mail est requise.', 'err'); return; }
-    if (emails.some(e => !isMail(e))) { spMsg('Adresse e-mail invalide.', 'err'); return; }
-    if (new Set(emails).size !== emails.length) { spMsg('Une même adresse est saisie deux fois.', 'err'); return; }
-    const enabled = el('spEnabled').checked;
-    const btn = el('spSave'); btn.disabled = true;
-    spMsg('Enregistrement…', 'wait');
-    try {
-      const { error } = await sb.rpc('set_my_mail_settings', { p_emails: emails, p_enabled: enabled });
-      if (error) throw new Error(error.message);
-      STORE_ROW = Object.assign({}, STORE_ROW || {}, { emails, mail_enabled: enabled });
-      spMsg(enabled ? 'Enregistré ✓' : 'Enregistré ✓ — la réception des mails est désactivée.', 'ok');
-    } catch (e) { spMsg('Erreur : ' + (e.message || e), 'err'); }
-    finally { btn.disabled = false; }
-  }
-
-  async function renderPortalHistory() {
-    const host = el('spHist');
-    try {
-      const { data, error } = await sb.from('campagne_mails')
-        .select('email, subject, plans, operations, products, pages, sent_at')
-        .eq('store_id', CURRENT.storeId).order('sent_at', { ascending: false }).limit(200);
-      if (error) throw error;
-      if (!data || !data.length) { host.innerHTML = '<div class="gempty">Aucun mail envoyé pour le moment.</div>'; return; }
-      host.innerHTML = `<table class="sp-table"><thead><tr><th>Date</th><th>Destinataire</th><th>Contenu</th><th>Affiches</th></tr></thead><tbody>${
-        data.map(m => `<tr>
-          <td>${esc(new Date(m.sent_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</td>
-          <td>${esc(m.email)}</td>
-          <td>${esc(m.operations || m.plans || m.subject || '')}</td>
-          <td>${m.products != null ? esc(m.products) : '—'}</td></tr>`).join('')
-      }</tbody></table>`;
-    } catch (e) {
-      host.innerHTML = `<div class="gempty">Historique indisponible : ${esc(e.message || e)}</div>`;
-    }
-  }
-
   /* ---------- Création de compte magasin (sans session) ----------
-     Nom du magasin, mot de passe, 1 à 3 adresses, valorisation PDF : tout est
+     Nom du magasin, mot de passe, valorisation PDF : tout est
      obligatoire. Le PDF est relu ici pour vérifier qu'il contient bien des
      codes EAN (une valorisation), puis tout part à la fonction Edge
      « store-signup », qui crée le compte en une seule fois. */
@@ -941,13 +729,9 @@
     el('suErr').classList.remove('show');
     const name = el('suName').value.trim().replace(/\s+/g, ' ');
     const pass = el('suPass').value, pass2 = el('suPass2').value;
-    const emails = ['suMail1', 'suMail2', 'suMail3'].map(id => el(id).value.trim().toLowerCase()).filter(Boolean);
     if (loginSlug(name).length < 2) return suError('Indiquez le nom de votre magasin.');
     if (pass.length < 8) return suError('Le mot de passe doit faire au moins 8 caractères.');
     if (pass !== pass2) return suError('Les deux mots de passe ne correspondent pas.');
-    if (!emails.length) return suError('Au moins une adresse e-mail est requise.');
-    if (emails.some(m => !isMail(m))) return suError('Adresse e-mail invalide.');
-    if (new Set(emails).size !== emails.length) return suError('Une même adresse est saisie deux fois.');
     if (!suFile) return suError('La valorisation PDF est obligatoire.');
 
     const btn = el('suSubmit'); btn.disabled = true; btn.textContent = 'Vérification de la valorisation…';
@@ -960,7 +744,6 @@
       const fd = new FormData();
       fd.append('store_name', name);
       fd.append('password', pass);
-      fd.append('emails', JSON.stringify(emails));
       if (n != null) fd.append('ean_count', String(n));
       fd.append('file', suFile, suFile.name || 'valorisation.pdf');
       const res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/store-signup`, {
@@ -1282,7 +1065,7 @@
      L'outil Plan Promo appelle gefecSavePlanCorrection() à chaque prix /
      libellé corrigé dans le tableau d'un plan publié. Les corrections sont
      rangées dans « 99_gefec-corrections.json », DANS le dossier du plan :
-     magasins, envoi automatique et campagne relisent ce dossier et les
+     magasins et site directeurs « Campagnes » relisent ce dossier et les
      réappliquent. Republier le plan vide le dossier, donc les corrections. */
   const CORR_NAME = 'gefec-corrections.json';
   const corrState = {};        // docId -> { rows, timer }
@@ -1301,7 +1084,7 @@
     try {
       const { error } = await sb.storage.from('shared').upload(folderFor(docId) + '99_' + CORR_NAME, blob, { upsert: true, contentType: 'application/json', cacheControl: '0' });
       if (error) throw error;
-      // nouvelle date de publication : magasins et envoi automatique relisent le plan
+      // nouvelle date de publication : magasins et site « Campagnes » relisent le plan
       const now = new Date().toISOString();
       const { data: row, error: e2 } = await sb.from('shared_docs').update({ updated_at: now, updated_by: CURRENT.userId })
         .eq('id', docId).select('updated_at').maybeSingle();
@@ -1782,11 +1565,10 @@
   const ADM_SECTIONS = {
     masks:   { titre: '🎭 Masques personnalisés',            charge: refreshMasksList },
     base:    { titre: '🔄 Base article NOSICA',              charge: refreshBaseStatus },
-    mail:    { titre: "✉️ Réglages d'envoi des campagnes",   charge: refreshMailSettings },
     comptes: { titre: '👥 Comptes utilisateurs',             charge: () => { syncStoreFields(); refreshAccounts(); } },
   };
   async function openAdmin(section) {
-    const cle = ADM_SECTIONS[section] ? section : 'mail';
+    const cle = ADM_SECTIONS[section] ? section : 'comptes';
     const conf = ADM_SECTIONS[cle];
     el('admTitle').textContent = conf.titre;
     document.querySelectorAll('#adminModal [data-adm]').forEach(bloc => {
@@ -1799,135 +1581,6 @@
   window.openAdminSection = openAdmin;
   window.openStoresModal = () => openStores();
 
-  /* ---------- Réglages d'envoi des campagnes mail (admin) ----------
-     Stockés dans la table « app_settings », clé « mail » :
-       { from_name, from_email, reply_to, subject, message }
-     La fonction Edge « send-campagne-mail » les relit en service_role, ce qui
-     permet de changer l'adresse d'expédition sans redéployer la fonction.
-     Sans adresse ici, la fonction retombe sur son secret MAIL_FROM. */
-  const MAIL_SETTINGS_KEY = 'mail';
-  const MAIL_DEFAULT_SUBJECT = 'Votre plan promo — {plans} — {magasin}';
-  const MAIL_DEFAULT_MESSAGE = [
-    'Bonjour,',
-    '',
-    'Voici la campagne promo à mettre en place dans votre magasin : {plans}.',
-    '',
-    'Vous trouverez en pièces jointes les affiches prix correspondant aux produits',
-    'réellement présents chez vous ({affiches} affiche(s), {pages} page(s) à imprimer).',
-    'Elles ont été générées à partir de la valorisation que vous avez déposée.',
-    '',
-    "Il n'y a plus qu'à imprimer et à poser en rayon.",
-    '',
-    'Bonne vente,',
-  ].join('\n');
-
-  async function refreshMailSettings() {
-    const msg = el('mailMsg'); if (!msg) return;
-    msg.className = 'gmsg'; msg.textContent = '';
-    let v = {};
-    try {
-      const { data, error } = await sb.from('app_settings')
-        .select('value').eq('key', MAIL_SETTINGS_KEY).maybeSingle();
-      if (error) throw error;
-      v = (data && data.value) || {};
-    } catch (e) {
-      msg.className = 'gmsg err';
-      msg.textContent = "Réglages d'envoi illisibles — la migration « add-campagne-mail.sql » a-t-elle été exécutée ? (" + (e.message || e) + ')';
-    }
-    el('mailFromName').value = v.from_name || '';
-    el('mailFromEmail').value = v.from_email || '';
-    el('mailReplyTo').value = v.reply_to || '';
-    el('mailSubject').value = v.subject || MAIL_DEFAULT_SUBJECT;
-    el('mailMessage').value = v.message || MAIL_DEFAULT_MESSAGE;
-  }
-
-  function readMailSettings() {
-    return {
-      from_name: el('mailFromName').value.trim(),
-      from_email: el('mailFromEmail').value.trim(),
-      reply_to: el('mailReplyTo').value.trim(),
-      subject: el('mailSubject').value.trim() || MAIL_DEFAULT_SUBJECT,
-      message: el('mailMessage').value.trim() || MAIL_DEFAULT_MESSAGE,
-    };
-  }
-
-  async function onSaveMailSettings() {
-    const msg = el('mailMsg'), btn = el('mailSave');
-    const v = readMailSettings();
-    if (!isMail(v.from_email)) {
-      msg.className = 'gmsg err';
-      msg.textContent = "Renseignez une adresse d'expédition valide.";
-      return;
-    }
-    if (v.reply_to && !isMail(v.reply_to)) {
-      msg.className = 'gmsg err';
-      msg.textContent = 'Adresse de réponse invalide.';
-      return;
-    }
-    btn.disabled = true;
-    msg.className = 'gmsg'; msg.textContent = 'Enregistrement…';
-    try {
-      const { error } = await sb.from('app_settings').upsert({
-        key: MAIL_SETTINGS_KEY, value: v,
-        updated_at: new Date().toISOString(), updated_by: CURRENT.userId,
-      }, { onConflict: 'key' });
-      if (error) throw error;
-      msg.className = 'gmsg ok';
-      msg.textContent = `Expéditeur enregistré : ${v.from_name ? v.from_name + ' <' + v.from_email + '>' : v.from_email} ✓`;
-      toast('Réglages d\'envoi enregistrés ✓');
-    } catch (e) {
-      msg.className = 'gmsg err';
-      msg.textContent = 'Échec : ' + (e.message || e);
-    } finally { btn.disabled = false; }
-  }
-
-  // Un vrai mail, sans pièce jointe, pour vérifier la voie d'envoi et
-  // l'expéditeur avant de lancer une campagne sur les 16 magasins.
-  async function onTestMailSettings() {
-    const msg = el('mailMsg'), btn = el('mailTest');
-    const to = el('mailTestTo').value.trim();
-    if (!isMail(to)) {
-      msg.className = 'gmsg err';
-      msg.textContent = 'Indiquez une adresse valide pour le test.';
-      return;
-    }
-    const v = readMailSettings();
-    btn.disabled = true;
-    msg.className = 'gmsg'; msg.textContent = 'Envoi du test…';
-    try {
-      const { data, error } = await sb.functions.invoke('send-campagne-mail', {
-        body: {
-          test: true, to, store_id: '', store_name: 'Test de configuration',
-          subject: 'Test — Boîte à Outils GEFEC',
-          message: 'Ceci est un test de configuration envoyé depuis ⚙️ Réglages.\n\n'
-            + 'Si vous lisez ce message, l\'envoi automatique des campagnes fonctionne : '
-            + 'expéditeur ' + (v.from_email || '(secret MAIL_FROM)') + '.',
-          files: [],
-        },
-      });
-      if (error) {
-        // le motif réel est dans le corps de la réponse : supabase-js n'en
-        // remonte qu'un message générique
-        let m = error.message || 'Erreur';
-        try {
-          const raw = (await error.context?.text?.() || '').trim();
-          if (raw) {
-            try { const j = JSON.parse(raw); m = j.error || j.message || (j.code ? 'code ' + j.code : m); }
-            catch (x) { m = raw.slice(0, 300); }
-          }
-        } catch (x) {}
-        const st = error.context && error.context.status;
-        throw new Error(m + (st ? ` (HTTP ${st})` : ''));
-      }
-      if (data && data.ok === false) throw new Error(data.error || 'envoi non configuré');
-      if (data && data.error) throw new Error(data.error);
-      msg.className = 'gmsg ok';
-      msg.textContent = `Test envoyé à ${to} via ${(data && data.provider) || 'la voie configurée'} ✓`;
-    } catch (e) {
-      msg.className = 'gmsg err';
-      msg.textContent = 'Échec du test : ' + (e.message || e);
-    } finally { btn.disabled = false; }
-  }
   /* ---------- Base NOSICA : mise à jour manuelle (admin) ----------
      La fonction Edge « trigger-base-update » lance le workflow GitHub
      update-base.yml (celui de la mise à jour de nuit) puis on suit la
@@ -2116,14 +1769,8 @@
     list.innerHTML = '<div class="gempty">Chargement…</div>';
     try {
       // 1) magasins (noms) + 2) métadonnées éventuelles
-      // adresses de réception (1 à 3) et interrupteur : migration comptes-autonomes.sql
-      const { data: stores, error: serr } = await sb.from('stores').select('id, name, region, emails, mail_enabled').order('id');
+      const { data: stores, error: serr } = await sb.from('stores').select('id, name, region').order('id');
       if (serr) throw serr;
-      // s.email = adresse principale, seulement si le magasin reçoit ses mails
-      (stores || []).forEach(s => {
-        s.emails = s.emails || [];
-        s.email = s.mail_enabled !== false && s.emails.length ? s.emails[0] : null;
-      });
       let metaBy = {};
       try {
         const { data: metas } = await sb.from('valorisations').select('store_id, ean_count, updated_at');
@@ -2180,12 +1827,10 @@
           ? `${e.meta && e.meta.ean_count != null ? e.meta.ean_count + ' EAN · ' : ''}maj ${e.dt ? e.dt.toLocaleDateString('fr-FR') : '?'}`
           : 'aucune valorisation déposée';
         const seenTxt = e.seen ? `connexion ${relAge(e.seen)}` : 'jamais connecté';
-        const mailTxt = e.s.mail_enabled === false ? `<span style="color:#f87171">Réception des mails désactivée</span>` : (e.s.emails.length ? `✉️ ${esc(e.s.emails.join(', '))}` : '');
         return `<div class="grow">
           ${badge}
           <div class="gr-main"><b>${esc(e.s.name || e.s.id)}</b>
-            <div class="gr-sub">${esc(e.s.id)}${e.s.region ? ' · ' + esc(e.s.region) : ''} — ${esc(sub)} · ${esc(seenTxt)}</div>
-            ${mailTxt ? `<div class="stmail">${mailTxt}</div>` : ''}</div>
+            <div class="gr-sub">${esc(e.s.id)}${e.s.region ? ' · ' + esc(e.s.region) : ''} — ${esc(sub)} · ${esc(seenTxt)}</div></div>
           ${e.has ? `<button data-load="${esc(e.s.id)}">Charger dans les outils</button>
                      <button data-dl="${esc(e.s.id)}">Télécharger</button>` : ''}
         </div>`;
@@ -2208,8 +1853,6 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch (e) { toast('Téléchargement impossible : ' + (e.message || e), true); }
   }
-
-  const isMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || '').trim());
 
   // l'outil Étiquettes, chargé une seule fois, hors écran : contrôle de
   // lecture des plans avant publication (gefecInspect)

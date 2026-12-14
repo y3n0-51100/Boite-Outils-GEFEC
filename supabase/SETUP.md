@@ -59,180 +59,48 @@ supabase functions deploy admin-create-user --project-ref <ref-du-projet>
 Dans **Authentication → URL Configuration**, ajouter l'URL du site GitHub Pages
 dans **Site URL** et **Redirect URLs** (ex : `https://<vous>.github.io/Boite-Outils-GEFEC/`).
 
-## 6. Le mail « vos affiches sont prêtes » (facultatif mais recommandé)
+## 6. Opérations commerciales
 
-Permet à l'administrateur d'envoyer au directeur d'un magasin, en un clic, le
-PDF de **toutes** les affiches de ce magasin (bouton **✉️ Affiches** dans
-📂 Valorisations). Le directeur reçoit un lien : il clique, le PDF se télécharge.
-
-### 6.1 Le schéma
-**SQL Editor → New query** → coller [`add-affiches-mail.sql`](./add-affiches-mail.sql)
-→ **Run**. Cela ajoute l'adresse mail sur la fiche magasin, le bucket privé
-`affiches` et le journal des envois.
-
-### 6.2 La fonction d'envoi
-**Edge Functions → Deploy a new function**, nom `send-affiches-mail`, coller
-[`functions/send-affiches-mail/index.ts`](./functions/send-affiches-mail/index.ts)
-→ **Deploy**. (En CLI : `supabase functions deploy send-affiches-mail --project-ref <ref>`.)
-
-### 6.3 Par où les mails partent
-Dans **Edge Functions → Secrets**. `MAIL_FROM` est **toujours** requis ; pour le
-reste, **une seule des trois voies suffit** — la première configurée l'emporte.
-
-**Voie 1 — votre messagerie existante (aucun compte à créer, aucun domaine).**
-C'est la plus simple, et les magasins reçoivent le mail depuis une adresse
-qu'ils connaissent déjà.
-
-| Secret | Valeur |
-| --- | --- |
-| `SMTP_HOST` | `smtp.gmail.com` (Gmail) · `smtp-mail.outlook.com` (Outlook) · le serveur de la centrale |
-| `SMTP_PORT` | `465` (TLS direct, par défaut) ou `587` (STARTTLS) |
-| `SMTP_USER` | l'adresse du compte, ex : `remi.schaff@gmail.com` |
-| `SMTP_PASS` | un **mot de passe d'application**, jamais le mot de passe du compte |
-| `MAIL_FROM` | ex : `Boîte à Outils GEFEC <remi.schaff@gmail.com>` |
-
-> Gmail : la double authentification doit être active, puis
-> [créer un mot de passe d'application](https://myaccount.google.com/apppasswords)
-> (16 caractères) à coller dans `SMTP_PASS`. Limite ~500 envois/jour, très
-> au-delà des 16 magasins.
-
-**Voie 2 — Brevo** (`BREVO_API_KEY`) : 300 mails/jour gratuits, un simple
-expéditeur validé par clic suffit, pas de domaine exigé.
-
-**Voie 3 — Resend** (`RESEND_API_KEY`) : 3 000 mails/mois, mais l'envoi vers des
-destinataires quelconques réclame un **domaine vérifié**.
-
-`MAIL_REPLY_TO` est facultatif partout (adresse de réponse).
-
-**Sans aucun de ces secrets, rien ne casse** : l'outil génère quand même le PDF
-et le lien, puis ouvre le message tout rédigé dans la messagerie de
-l'administrateur, qui n'a plus qu'à l'envoyer. C'est un dépannage, pas le mode
-normal — et seul l'envoi groupé aux 16 magasins exige une vraie voie d'envoi.
-
-### 6.4 Les adresses des directeurs
-Elles ne sont pas dans les comptes (les identifiants de connexion utilisent un
-domaine interne, `@gefec.local`). L'adresse réelle est demandée **au premier
-envoi** pour chaque magasin, puis mémorisée sur sa fiche.
-
----
-
-## 7. L'outil « ✉️ Envoi Campagne Mail » (administrateur)
-
-L'administrateur ouvre l'outil, voit **tous les magasins en liste**, et pour
-chacun un bouton. Un clic et l'outil, seul : il contrôle que la valorisation du
-magasin a **moins de 20 jours**, croise les plans promo publiés avec cette
-valorisation, fabrique **un PDF d'affiches par plan** (Plan Promo TV et Plan
-Promo PEM) et envoie le mail au magasin, **les deux PDF en pièces jointes**.
-Aucune messagerie tierce : tout part de l'outil.
-
-### 7.1 Le schéma
-**SQL Editor → New query** → coller [`add-campagne-mail.sql`](./add-campagne-mail.sql)
-→ **Run**. Cela ajoute :
-- `stores.email` — l'adresse de chaque magasin (une par magasin, jamais générique) ;
-- `app_settings` — les réglages d'envoi, dont **l'adresse d'expédition** ;
-- `campagne_mails` — le journal des campagnes envoyées ;
-- le bucket privé `affiches` et ses règles (il peut déjà exister).
-
-### 7.2 La fonction d'envoi
-**Edge Functions → Deploy a new function**, nom `send-campagne-mail`, coller
-[`functions/send-campagne-mail/index.ts`](./functions/send-campagne-mail/index.ts)
-→ **Deploy**. (En CLI : `supabase functions deploy send-campagne-mail --project-ref <ref>`.)
-
-C'est elle qui relit les PDF dans le bucket et les attache au mail : les
-mégaoctets ne repassent jamais par le navigateur de l'administrateur.
-
-### 7.3 Par où les mails partent
-**Exactement les mêmes secrets qu'à l'étape 6.3** (`SMTP_HOST` / `SMTP_PORT` /
-`SMTP_USER` / `SMTP_PASS`, ou `BREVO_API_KEY`, ou `RESEND_API_KEY`) : si l'étape 6
-est déjà faite, il n'y a **rien à ajouter**. Contrairement au mail « affiches
-prêtes », il n'y a pas de repli sur la messagerie de l'administrateur : une
-campagne avec pièces jointes part de l'outil ou ne part pas.
-
-### 7.4 L'adresse d'expédition, réglée depuis l'interface
-Dans **⚙️ Réglages → « Envoi des campagnes mail »** : nom de l'expéditeur,
-**adresse d'expédition**, adresse de réponse, objet et message par défaut. Ces
-valeurs sont enregistrées dans `app_settings` et lues par la fonction — les
-changer ne demande **aucun redéploiement**. Le secret `MAIL_FROM` ne sert plus
-que de repli si le champ est laissé vide.
-
-> Avec une voie **SMTP**, l'adresse d'expédition doit être celle du compte SMTP
-> configuré (`SMTP_USER`) : les serveurs refusent d'expédier au nom d'une autre.
-
-Le bouton **« ✉️ Envoyer un test »**, juste à côté, envoie un vrai mail sans
-pièce jointe : de quoi valider la voie d'envoi et l'expéditeur avant de lancer
-une campagne sur les 16 magasins.
-
-### 7.5 Les adresses des magasins — c'est le magasin qui décide
-
-Vous n'avez aucune adresse à saisir vous-même. À sa première connexion, juste
-après avoir déposé sa valorisation, chaque magasin voit une question :
-
-> « Souhaitez-vous recevoir le plan promo TV et PEM spécifique à votre magasin
-> automatiquement par mail ? »
-
-- **Oui** → il saisit son adresse et le format voulu (A4 ou A5) pour chacun des
-  trois jeux d'affiches. Son périmètre se réduit alors à **SISTO Checker** : la
-  centrale fabrique et lui envoie ses affiches, il n'a plus à les croiser
-  lui-même. Il garde le dépôt de sa valorisation et peut revenir sur son choix
-  à tout moment par **✉️ Mes envois mail**.
-- **Non** → `stores.email` vaut `REFUSE`. L'outil de campagne l'affiche comme
-  « Ne souhaite pas d'affiches par mail » et l'exclut des envois groupés ; le
-  magasin garde ses outils pour imprimer lui-même.
-
-Tant que la question n'a pas été posée, `stores.email` reste `NULL`.
-
-### 7.6 Les migrations complémentaires
-
-Trois scripts se sont ajoutés après la mise en place initiale. Ils sont
-idempotents : les rejouer ne casse rien.
-
-| Script | Ce qu'il fait |
-| --- | --- |
-| [`update-campagne-mail-prefs.sql`](./update-campagne-mail-prefs.sql) | Colonne `stores.mail_prefs` : le format choisi par le magasin pour chaque jeu d'affiches. |
-| [`fix-delete-user.sql`](./fix-delete-user.sql) | Passe les clés étrangères `…_by` en `on delete set null` : sans cela, la suppression d'un compte échouait sur les traces qu'il avait laissées. |
-| [`update-campagne-mail-cetelem.sql`](./update-campagne-mail-cetelem.sql) | Reprend les deux précédents en un seul passage. |
-
-`add-campagne-mail.sql` a par ailleurs gagné la policy **`stores_self_update`**,
-sans laquelle un magasin ne peut pas enregistrer sa propre adresse : si vous
-aviez exécuté ce fichier avant, rejouez-le.
-
----
-
-## 8. L'envoi automatique des affiches (tous les matins à 6 h)
-
-### 8.1 Le schéma
 SQL Editor → coller [`add-envoi-auto.sql`](./add-envoi-auto.sql) → **Run**
-(tables `operations`, `auto_sent`, `auto_runs`, deux colonnes de plus dans
-`campagne_mails`). Idempotent.
+(table `operations` ; les anciennes tables d'envoi qu'il crée restent en
+historique). Idempotent. Les opérations se saisissent dans la console
+administrateur → **📅 Opérations commerciales** : elles décident du masque des
+affiches TV / PEM.
 
-### 8.2 Le compte robot
-La tournée tourne sur GitHub, sans navigateur ouvert : elle se connecte avec
-un compte **administrateur dédié**. Dans l'outil, **Comptes** → créer par
-exemple `robot-affiches`, rôle **Administrateur**, avec un mot de passe long.
+---
 
-### 8.3 Les secrets GitHub
-Dépôt GitHub → **Settings → Secrets and variables → Actions** :
+## 7. Site directeurs « Campagnes promo » (`campagnes/`)
 
-| Secret | Valeur |
-| --- | --- |
-| `GEFEC_ROBOT_USER` | l'identifiant du compte robot (ex. `robot-affiches`) |
-| `GEFEC_ROBOT_PASS` | son mot de passe |
+SQL Editor → coller [`add-campagnes-directeurs.sql`](./add-campagnes-directeurs.sql)
+→ **Run**. Il ajoute :
+- `campagne_link_store()` — rattache un compte directeur VP/Soldes au magasin
+  du même identifiant (fiche `stores` créée si besoin) ;
+- la lecture des `operations` pour tout compte connecté ;
+- `campagne_impressions` — la dernière impression de chaque campagne par
+  magasin, avec la date de publication du plan imprimé (« nouveau plan »).
+- l'arrêt de la tournée de 6 h (tâches pg_cron `tournee-affiches%`).
 
-### 8.4 Activer
-Outil **✉️ Envoi Campagne Mail** → onglet **Opérations** → saisir les
-opérations, puis cocher **Activer l'envoi automatique**, renseigner la date de
-mise en service et l'adresse d'alerte → **Enregistrer**.
+Les comptes se créent avec la fonction Edge `vps-signup` (étape 11). Le site
+est servi tel quel par Cloudflare Pages, à l'adresse `/campagnes/`.
 
-Pour tester sans attendre 6 h : GitHub → **Actions → Envoi automatique des
-affiches → Run workflow** (option « Forcer »), ou le bouton **▶️ Lancer la
-tournée du jour** dans l'outil.
+---
+
+## 8. Envoi des affiches par mail — supprimé
+
+Plus aucun mail n'est envoyé aux directeurs : ils impriment eux-mêmes sur le
+site Campagnes. Les fonctions Edge `send-campagne-mail`, `send-affiches-mail`
+et `cron-auto-run` répondent désormais **410** sans rien envoyer (elles
+peuvent être supprimées depuis le tableau de bord Supabase), les secrets SMTP /
+Brevo / Resend et les secrets GitHub `GEFEC_ROBOT_*` ne servent plus. Les
+tables d'historique (`auto_runs`, `auto_sent`, `campagne_mails`…) sont
+conservées.
 
 ---
 
 ## 9. Comptes magasins en autonomie
 
 1. SQL Editor → coller [`comptes-autonomes.sql`](./comptes-autonomes.sql) → **Run**
-   (colonnes `stores.emails` / `stores.mail_enabled`, fonction `set_my_mail_settings`).
+   (les colonnes d'adresses mail qu'il ajoute ne servent plus).
 2. Edge Functions → déployer [`functions/store-signup/index.ts`](./functions/store-signup/index.ts)
    sous le nom `store-signup`, **sans vérification JWT** (`verify_jwt = false`) :
    personne n'est connecté au moment de la création du compte.

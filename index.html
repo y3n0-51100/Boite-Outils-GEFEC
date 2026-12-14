@@ -31,7 +31,7 @@
    ════════════════════════════════════════════════════════════════ */
 :root{
   --c-cetelem:#f26b0f; --c-etiquette:#e30613; --c-solde:#16a34a;
-  --c-sisto:#0891b2; --c-perso:#d97706; --c-campagne:#7c3aed; --c-premier:#be123c;
+  --c-sisto:#0891b2; --c-perso:#d97706; --c-operations:#7c3aed; --c-premier:#be123c;
   --radius:16px; --radius-sm:11px;
   --ease:cubic-bezier(.22,.61,.36,1);
   --spring:cubic-bezier(.34,1.4,.5,1);
@@ -85,7 +85,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .tab[data-tab="perso"] .dot{background:var(--c-perso)}
 .tab[data-tab="sisto"] .dot{background:var(--c-sisto)}
 .tab[data-tab="premier"] .dot{background:var(--c-premier)}
-.tab[data-tab="campagne"] .dot{background:var(--c-campagne)}
+.tab[data-tab="operations"] .dot{background:var(--c-operations)}
 .tab.active{color:var(--g-text)}
 .tab-indicator{position:absolute;top:4px;bottom:4px;border-radius:9px;background:var(--g-surface);
   box-shadow:var(--g-shadow-sm),0 0 0 1px var(--g-border-2);transition:left .35s var(--spring),width .35s var(--spring);opacity:0}
@@ -154,7 +154,7 @@ main{flex:1;position:relative;overflow:hidden}
 .tc-bar{position:absolute;top:0;left:0;right:0;height:4px;z-index:3}
 .tc-bar--orange{background:var(--c-cetelem)} .tc-bar--red{background:var(--c-etiquette)}
 .tc-bar--amber{background:var(--c-perso)} .tc-bar--green{background:var(--c-solde)}
-.tc-bar--cyan{background:var(--c-sisto)} .tc-bar--violet{background:var(--c-campagne)}
+.tc-bar--cyan{background:var(--c-sisto)} .tc-bar--violet{background:var(--c-operations)}
 .tc-bar--rose{background:var(--c-premier)} .tc-icon--rose{background:var(--c-premier)}
 .tool-card[data-tool="premier"]:hover .tc-cta,.tool-card[data-tool="premier"]:hover .tc-arrow{color:var(--c-premier)}
 .view-tool[data-view="premier"] .loader-spinner{border-top-color:var(--c-premier)}
@@ -164,7 +164,7 @@ main{flex:1;position:relative;overflow:hidden}
 .tc-icon svg{width:22px;height:22px;color:#fff}
 .tc-icon--orange{background:var(--c-cetelem)} .tc-icon--red{background:var(--c-etiquette)}
 .tc-icon--amber{background:var(--c-perso)} .tc-icon--green{background:var(--c-solde)}
-.tc-icon--cyan{background:var(--c-sisto)} .tc-icon--violet{background:var(--c-campagne)}
+.tc-icon--cyan{background:var(--c-sisto)} .tc-icon--violet{background:var(--c-operations)}
 .tc-badge{font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;letter-spacing:.02em}
 .tc-badge--green{background:var(--g-ok-soft);color:var(--g-ok)}
 .tc-badge--amber{background:var(--g-warn-soft);color:var(--g-warn)}
@@ -188,7 +188,7 @@ main{flex:1;position:relative;overflow:hidden}
 .tool-card[data-tool="perso"]:hover .tc-cta,.tool-card[data-tool="perso"]:hover .tc-arrow{color:var(--c-perso)}
 .tool-card[data-tool="solde"]:hover .tc-cta,.tool-card[data-tool="solde"]:hover .tc-arrow{color:var(--c-solde)}
 .tool-card[data-tool="sisto"]:hover .tc-cta,.tool-card[data-tool="sisto"]:hover .tc-arrow{color:var(--c-sisto)}
-.tool-card[data-tool="campagne"]:hover .tc-cta,.tool-card[data-tool="campagne"]:hover .tc-arrow{color:var(--c-campagne)}
+.tool-card[data-tool="operations"]:hover .tc-cta,.tool-card[data-tool="operations"]:hover .tc-arrow{color:var(--c-operations)}
 
 /* dépôt de la valorisation */
 .valo-section{margin:0 0 26px;animation:fadeUp .45s var(--ease) .05s both}
@@ -226,7 +226,7 @@ main{flex:1;position:relative;overflow:hidden}
 .view-tool[data-view="perso"] .loader-spinner{border-top-color:var(--c-perso)}
 .view-tool[data-view="solde"] .loader-spinner{border-top-color:var(--c-solde)}
 .view-tool[data-view="sisto"] .loader-spinner{border-top-color:var(--c-sisto)}
-.view-tool[data-view="campagne"] .loader-spinner{border-top-color:var(--c-campagne)}
+.view-tool[data-view="operations"] .loader-spinner{border-top-color:var(--c-operations)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loader-text{color:var(--g-text-3);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
 
@@ -280,7 +280,7 @@ main{flex:1;position:relative;overflow:hidden}
         <button class="tab" data-tab="perso" type="button"><span class="dot"></span>Promo Perso</button>
         <button class="tab" data-tab="solde" type="button"><span class="dot"></span>Soldes</button>
         <button class="tab" data-tab="sisto" type="button"><span class="dot"></span>SISTO Checker</button>
-        <button class="tab" data-tab="campagne" type="button"><span class="dot"></span>Campagne Mail</button>
+        <button class="tab" data-tab="operations" type="button"><span class="dot"></span>Opérations</button>
       </nav>
       <div class="valo-pill" id="valoPill" hidden>
         <span class="valo-dot"></span>
@@ -433,19 +433,19 @@ main{flex:1;position:relative;overflow:hidden}
               <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
           </button>
 
-          <!-- ENVOI CAMPAGNE MAIL — administrateur uniquement (retirée du DOM
-               pour tout autre profil par applyUserMode) -->
-          <button class="tool-card ready" data-tool="campagne" data-novalo data-admin type="button">
+          <!-- OPÉRATIONS COMMERCIALES — administrateur uniquement (retirée du
+               DOM pour tout autre profil par applyUserMode) -->
+          <button class="tool-card ready" data-tool="operations" data-novalo data-admin type="button">
             <div class="tc-bar tc-bar--violet"></div>
             <div class="tc-header">
               <div class="tc-icon tc-icon--violet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 7 9 6 9-6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
               </div>
               <span class="tc-badge tc-badge--violet">Administrateur</span>
             </div>
-            <div class="tc-title">Envoi Campagne Mail</div>
-            <div class="tc-sub">Affiches en PDF &middot; envoi automatique</div>
-            <div class="tc-desc">Tous les magasins en liste, un bouton par magasin : l'outil contr&ocirc;le la valorisation (moins de 20 jours), croise les plans promo publi&eacute;s, g&eacute;n&egrave;re un PDF d'affiches par plan et envoie le mail au magasin, pi&egrave;ces jointes comprises.</div>
+            <div class="tc-title">Opérations commerciales</div>
+            <div class="tc-sub">Masques par p&eacute;riode &middot; TV &amp; PEM</div>
+            <div class="tc-desc">Pour chaque p&eacute;riode commerciale, le masque des offres PROMO et celui des offres BON PLAN : les directeurs impriment leurs affiches TV et PEM sur le bon masque depuis le site &laquo;&nbsp;Campagnes&nbsp;&raquo;.</div>
             <div class="tc-footer"><span class="tc-cta">Ouvrir l'outil</span>
               <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
           </button>
@@ -494,12 +494,11 @@ main{flex:1;position:relative;overflow:hidden}
         <iframe class="tool-frame" data-src="sisto.html" title="SISTO Checker" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </section>
-    <!-- Envois (outil Campagne) : administrateur seul. La console admin le
-         charge dès l'arrivée, sous son tableau de bord. -->
-    <section class="view view-tool" data-view="campagne" role="tabpanel" aria-label="Envoi Campagne Mail">
+    <!-- Opérations commerciales : administrateur seul. -->
+    <section class="view view-tool" data-view="operations" role="tabpanel" aria-label="Opérations commerciales">
       <div class="tool-pane">
         <div class="pane-loader"><div class="loader-spinner"></div><div class="loader-text">chargement de l'outil…</div></div>
-        <iframe class="tool-frame" data-src="campagne.html" data-lazy title="Envoi Campagne Mail" allow="clipboard-read; clipboard-write"></iframe>
+        <iframe class="tool-frame" data-src="operations.html" data-lazy title="Opérations commerciales" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </section>
   </main>
@@ -2636,30 +2635,22 @@ document.addEventListener('DOMContentLoaded', () => {
    ════════════════════════════════════════════════════════════════ */
 let USER_MODE = null;                                  // 'simple' (magasin) | 'full'
 const SIMPLE_TOOLS = ['match', 'etiquette', 'premier', 'solde', 'sisto'];  // périmètre magasin
-/* Magasin qui a demandé à recevoir ses affiches par mail : la centrale les
-   fabrique et les lui envoie. Il ne lui reste donc rien à croiser ni à
-   imprimer lui-même — seulement SISTO Checker, Soldes (comparer son
-   regroupement aux fichiers Média Centrale), le dépôt de sa valorisation
-   (qui alimente justement les envois) et le choix du format de ses affiches. */
-// (1er Prix n'est pas envoyé par mail : le magasin l'imprime lui-même)
-const MAIL_TOOLS = ['premier', 'sisto', 'solde'];
 const isSimple = () => USER_MODE === 'simple';
 
 window.applyUserMode = function(user){
   if (USER_MODE) return;                               // profil déjà appliqué
   USER_MODE = (user && user.role === 'store') ? 'simple' : 'full';
   document.body.dataset.mode = USER_MODE;
-  if (user && user.mailOptIn) document.body.dataset.mail = 'auto';
   // le habillage ne doit jamais empêcher les outils de démarrer : ce serait
   // un magasin authentifié devant une coque vide
   try {
-    if (isSimple()) restrictToStoreScope(user && user.mailOptIn);
+    if (isSimple()) restrictToStoreScope();
     if (!user || user.role !== 'admin') restrictAdminScope();
     else applyAdminHome();
   } finally { bootTools(); }
 };
-/* Outils d'administration (Envoi Campagne Mail) : ils pilotent les envois vers
-   TOUS les magasins. Comme pour le périmètre magasin, les nœuds sont retirés
+/* Outils d'administration (Opérations commerciales) : ils valent pour TOUS
+   les magasins. Comme pour le périmètre magasin, les nœuds sont retirés
    du DOM plutôt que masqués — un directeur régional ne doit pas pouvoir les
    atteindre, et leur cadre ne doit même pas être chargé. */
 function restrictAdminScope(){
@@ -2671,30 +2662,24 @@ function restrictAdminScope(){
   });
 }
 /* Administrateur : console à menu latéral (admin-console.js) — tableau de
-   bord, publication des plans, envois, réglages. Remplace l'accueil à cases. */
+   bord, publication des plans, opérations, réglages. Remplace l'accueil à cases. */
 let ADMIN_HOME = false;
 function applyAdminHome(){
   ADMIN_HOME = true;
   if (window.GefecConsole) window.GefecConsole.mount();
 }
 
-function restrictToStoreScope(mailOptIn){
-  // Promo Perso sort du périmètre magasin, et tout le reste sort de celui du
-  // magasin servi par mail : on retire les nœuds (carte, onglet, vue + iframe)
-  // plutôt que de les masquer, pour qu'aucun outil hors périmètre ne soit
-  // chargé ni atteignable.
-  const garde = mailOptIn ? MAIL_TOOLS : SIMPLE_TOOLS;
+function restrictToStoreScope(){
+  // Promo Perso sort du périmètre magasin : on retire les nœuds (carte,
+  // onglet, vue + iframe) plutôt que de les masquer, pour qu'aucun outil hors
+  // périmètre ne soit chargé ni atteignable.
+  const garde = SIMPLE_TOOLS;
   document.querySelectorAll('.tool-card,.tab,.view-tool').forEach(n => {
     const view = n.dataset.tool || n.dataset.tab || n.dataset.view;
     if (view && garde.indexOf(view) < 0) n.remove();
   });
-  // magasin servi par mail : Soldes vient en bas de l'accueil, sous SISTO
-  if (mailOptIn) document.querySelectorAll('.tool-card[data-tool="solde"],.tab[data-tab="solde"]')
-    .forEach(n => n.parentNode.appendChild(n));
   const sub = document.querySelector('.hw-sub');
-  if (sub) sub.textContent = mailOptIn
-    ? 'Vos affiches vous sont envoyées par mail — gardez seulement votre valorisation à jour'
-    : 'Votre valorisation est à jour — choisissez un outil';
+  if (sub) sub.textContent = 'Votre valorisation est à jour — choisissez un outil';
   const lab = document.querySelector('.vs-label');
   if (lab) lab.textContent = 'Votre valorisation — déposez-en une nouvelle pour la mettre à jour';
   // retirer sa valorisation n'a pas de sens ici : elle est obligatoire

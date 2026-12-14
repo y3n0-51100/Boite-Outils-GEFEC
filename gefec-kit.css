@@ -3,8 +3,8 @@
    ────────────────────────────────────────────────────────────────
    Chargé en DERNIER dans chaque outil (après ses propres styles) :
    Plan Promo / Promo Perso (etiquette.html), Affiches CETELEM et Soldes
-   (gabarits de index.html), SISTO Checker (sisto.html), Envoi Campagne
-   Mail (campagne.html) et la console (écran Publier).
+   (gabarits de index.html), SISTO Checker (sisto.html), Opérations
+   commerciales (operations.html) et la console (écran Publier).
 
    Règles communes, quel que soit l'outil :
      · en-tête : barre de 60 px, icône carrée à la couleur de l'outil,
@@ -25,14 +25,14 @@ html[data-tool="perso"]     { --k-accent: #d97706; }
 html[data-tool="cetelem"]   { --k-accent: #f26b0f; }
 html[data-tool="solde"]     { --k-accent: #16a34a; }
 html[data-tool="sisto"]     { --k-accent: #0891b2; }
-html[data-tool="campagne"]  { --k-accent: #7c3aed; }
+html[data-tool="operations"]  { --k-accent: #7c3aed; }
 html[data-theme="dark"] { --k-red-soft: rgba(255, 77, 88, .12); }
 
 /* ── 2. En-tête d'outil ─────────────────────────────────────────── */
 header.app,
 html[data-tool="cetelem"] .topbar,
 html[data-tool="sisto"] .top,
-html[data-tool="campagne"] .header_component,
+html[data-tool="operations"] .header_component,
 .k_toolhead {
   position: sticky; top: 0; z-index: 50;
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
@@ -40,12 +40,12 @@ html[data-tool="campagne"] .header_component,
   background: var(--g-glass); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
   border: 0; border-bottom: 1px solid var(--g-border); box-shadow: none;
 }
-html[data-tool="campagne"] .header_component { margin: -1px -1px 14px; }
+html[data-tool="operations"] .header_component { margin: -1px -1px 14px; }
 /* icône */
 header.app .logo,
 html[data-tool="cetelem"] .brand-mark,
 html[data-tool="sisto"] .t-mark,
-html[data-tool="campagne"] .header_icon,
+html[data-tool="operations"] .header_icon,
 .k_toolhead-icon {
   width: 38px; height: 38px; min-width: 38px; padding: 0; border-radius: 11px; flex-shrink: 0;
   display: grid; place-items: center;
@@ -58,14 +58,14 @@ html[data-tool="sisto"] .t-mark svg { width: 20px; height: 20px; color: #fff; }
 header.app h1,
 html[data-tool="cetelem"] .brand-title,
 html[data-tool="sisto"] .t-name,
-html[data-tool="campagne"] .header_component h1,
+html[data-tool="operations"] .header_component h1,
 .k_toolhead-title {
   font: 800 16px/1.2 var(--g-font); letter-spacing: -.15px; text-transform: none; color: var(--g-text); margin: 0;
 }
 header.app .sub,
 html[data-tool="cetelem"] .brand-sub,
 html[data-tool="sisto"] .t-sub,
-html[data-tool="campagne"] .header_sub,
+html[data-tool="operations"] .header_sub,
 .k_toolhead-sub {
   font: 600 12px/1.35 var(--g-font); color: var(--g-text-3); letter-spacing: 0; text-transform: none; margin-top: 2px;
 }
@@ -73,11 +73,11 @@ html[data-tool="cetelem"] .brand { display: flex; align-items: center; gap: 12px
 html[data-tool="cetelem"] .brand-text { gap: 0; }
 .k_toolhead-text { min-width: 0; flex: 1; }
 .k_toolhead-actions,
-html[data-tool="campagne"] .header_actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+html[data-tool="operations"] .header_actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* pastilles d'état d'en-tête : même dessin partout */
 header.app .chip,
-html[data-tool="campagne"] .status-chip,
+html[data-tool="operations"] .status-chip,
 html[data-tool="cetelem"] .topbar-meta > div,
 html[data-tool="sisto"] .t-meta > *,
 .k_chip {
@@ -92,7 +92,7 @@ html[data-tool="cetelem"] .topbar-meta .dot { width: 7px; height: 7px; border-ra
 /* base commune (secondaire) */
 html[data-tool="sisto"] .btn,
 html[data-tool="cetelem"] .btn,
-html[data-tool="campagne"] .button,
+html[data-tool="operations"] .button,
 html[data-tool="solde"] .button,
 .button_component {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -104,7 +104,7 @@ html[data-tool="solde"] .button,
 }
 html[data-tool="sisto"] .btn:hover:not(:disabled),
 html[data-tool="cetelem"] .btn:hover:not(:disabled),
-html[data-tool="campagne"] .button:hover:not(:disabled),
+html[data-tool="operations"] .button:hover:not(:disabled),
 html[data-tool="solde"] .button:hover:not(:disabled),
 .button_component:hover:not(:disabled) {
   background: var(--g-surface-2); border-color: var(--g-text-3); color: var(--g-text); transform: none; filter: none;
@@ -112,7 +112,7 @@ html[data-tool="solde"] .button:hover:not(:disabled),
 /* principal : rouge BUT partout */
 html[data-tool="sisto"] .btn.pri,
 html[data-tool="cetelem"] .btn.primary,
-html[data-tool="campagne"] .button.is-primary,
+html[data-tool="operations"] .button.is-primary,
 html[data-tool="solde"] .button.is-primary,
 .button_component.is-primary {
   background: var(--k-red); border-color: var(--k-red); color: #fff;
@@ -120,7 +120,7 @@ html[data-tool="solde"] .button.is-primary,
 }
 html[data-tool="sisto"] .btn.pri:hover:not(:disabled),
 html[data-tool="cetelem"] .btn.primary:hover:not(:disabled),
-html[data-tool="campagne"] .button.is-primary:hover:not(:disabled),
+html[data-tool="operations"] .button.is-primary:hover:not(:disabled),
 html[data-tool="solde"] .button.is-primary:hover:not(:disabled),
 .button_component.is-primary:hover:not(:disabled) {
   background: var(--k-red-2); border-color: var(--k-red-2); color: #fff; filter: none;
@@ -131,7 +131,7 @@ html[data-tool="sisto"] .btn.gold { background: #ffd500; border-color: #ffd500; 
 html[data-tool="sisto"] .btn.ghost,
 html[data-tool="cetelem"] .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--g-text-2); }
 /* petit */
-html[data-tool="campagne"] .button.is-small,
+html[data-tool="operations"] .button.is-small,
 html[data-tool="solde"] .button.is-small,
 .button_component.is-small { min-height: 30px; padding: 0 11px; font-size: 12px; border-radius: 9px; }
 /* le gros bouton « Générer » de Soldes : même taille que les autres principaux */
@@ -139,7 +139,7 @@ html[data-tool="solde"] .button.is-primary { font-size: 13.5px; padding: 0 18px;
 /* désactivé */
 html[data-tool="sisto"] .btn:disabled,
 html[data-tool="cetelem"] .btn:disabled,
-html[data-tool="campagne"] .button:disabled,
+html[data-tool="operations"] .button:disabled,
 html[data-tool="solde"] .button:disabled,
 .button_component:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 
@@ -171,7 +171,7 @@ html[data-tool="sisto"] .drop-h { font: 600 12.3px/1.5 var(--g-font); color: var
 
 /* ── 5. Cartes et sections ─────────────────────────────────────── */
 html[data-tool="solde"] .solde_card,
-html[data-tool="campagne"] .card,
+html[data-tool="operations"] .card,
 html[data-tool="cetelem"] .section {
   background: var(--g-surface); border: 1px solid var(--g-border-2); border-radius: var(--g-radius);
   box-shadow: var(--g-shadow);
@@ -217,10 +217,10 @@ html[data-tool="solde"] .solde_step.is-active { background: var(--k-red); color:
 html[data-tool="cetelem"] .step-badge.done, html[data-tool="cetelem"] .step-badge.is-done,
 html[data-tool="solde"] .solde_step.is-done { background: var(--g-ok); color: #fff; }
 
-/* ── 7. Pastilles (onglets de la Campagne, compteurs) ──────────── */
-html[data-tool="campagne"] .tabs_menu { display: flex; gap: 3px; padding: 4px; background: var(--g-surface-2); border: 1px solid var(--g-border); border-radius: 12px; width: max-content; max-width: 100%; }
-html[data-tool="campagne"] .tabs_link { border-radius: 9px; padding: 7px 13px; font: 700 12.5px var(--g-font); color: var(--g-text-2); border: 0; background: transparent; }
-html[data-tool="campagne"] .tabs_link.is-active { background: var(--g-surface); color: var(--k-red); box-shadow: var(--g-shadow-sm); }
+/* ── 7. Pastilles (onglets, compteurs) ──────────── */
+html[data-tool="operations"] .tabs_menu { display: flex; gap: 3px; padding: 4px; background: var(--g-surface-2); border: 1px solid var(--g-border); border-radius: 12px; width: max-content; max-width: 100%; }
+html[data-tool="operations"] .tabs_link { border-radius: 9px; padding: 7px 13px; font: 700 12.5px var(--g-font); color: var(--g-text-2); border: 0; background: transparent; }
+html[data-tool="operations"] .tabs_link.is-active { background: var(--g-surface); color: var(--k-red); box-shadow: var(--g-shadow-sm); }
 
 /* ── 8. Écran Publier (console) : en-tête d'outil ─────────────── */
 .view-admin .k_toolhead { --k-accent: #2f5bea; margin: 0 0 4px; }
@@ -229,9 +229,9 @@ html[data-tool="campagne"] .tabs_link.is-active { background: var(--g-surface); 
 /* ── 9. Mobile ─────────────────────────────────────────────────── */
 @media (max-width: 700px) {
   header.app, html[data-tool="cetelem"] .topbar, html[data-tool="sisto"] .top,
-  html[data-tool="campagne"] .header_component, .k_toolhead { padding: 8px 12px; gap: 10px; }
+  html[data-tool="operations"] .header_component, .k_toolhead { padding: 8px 12px; gap: 10px; }
   header.app .sub, html[data-tool="cetelem"] .brand-sub, html[data-tool="sisto"] .t-sub,
-  html[data-tool="campagne"] .header_sub, .k_toolhead-sub { display: none; }
+  html[data-tool="operations"] .header_sub, .k_toolhead-sub { display: none; }
 }
 
 /* ── 10. Détails par outil ─────────────────────────────────────── */
@@ -247,8 +247,8 @@ html[data-tool="sisto"] .intro .hint { justify-content: flex-start; }
 /* CETELEM : plus de police machine dans les textes */
 html[data-tool="cetelem"] code { font: inherit; font-weight: 800; color: var(--g-text); background: none; padding: 0; }
 /* messages d'erreur / d'avertissement : lisibles dans les deux thèmes */
-html[data-tool="campagne"] .guard { background: var(--g-bad-soft); border-color: transparent; color: var(--g-bad); }
-html[data-tool="campagne"] .guard b { color: var(--g-bad); }
-html[data-tool="campagne"] .guard code { color: var(--g-bad); }
+html[data-tool="operations"] .guard { background: var(--g-bad-soft); border-color: transparent; color: var(--g-bad); }
+html[data-tool="operations"] .guard b { color: var(--g-bad); }
+html[data-tool="operations"] .guard code { color: var(--g-bad); }
 html[data-tool="cetelem"] .sidebar .section { padding: 16px; margin: 0 0 14px; }
 html[data-tool="cetelem"] .sidebar .section-header { padding: 0 0 12px; }

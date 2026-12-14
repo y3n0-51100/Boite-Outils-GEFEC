@@ -5,15 +5,16 @@
    l'accueil à cases et la barre d'onglets cèdent la place à :
      · un menu latéral fixe (Pilotage · Mon magasin · Réglages) et, en
        tête, une recherche produit dans tous les plans publiés ;
-     · un tableau de bord : « Demain » (offres qui démarrent, magasins qui
-       ne recevront rien), plans publiés, dernière tournée, magasins,
-       valorisation de Conflans, alertes cliquables — au-dessus de l'écran
-       « Envois programmés » (calendrier 45 jours, Aperçu, Envoyer maintenant) ;
+     · un tableau de bord : les 7 prochains jours (offres qui démarrent et
+       qui finissent), plans publiés (avec leur date de publication, vue par
+       les directeurs sur le site « Campagnes »), valorisations des magasins,
+       valorisation de Conflans, alertes cliquables ;
      · « Publier les plans » : LE seul endroit où l'on publie. Une zone de
        dépôt, type de chaque fichier reconnu (TV, PEM, Star, CETELEM, médias
        Soldes, médias Ventes privées), contrôle de lecture, publication
        automatique d'un plan sans ligne bloquante, corrections avant ou
        après publication ;
+     · « Opérations commerciales » : masque de chaque période (TV / PEM) ;
      · « Gestion des Stocks de Conflans » : SISTO Checker + Promo Perso ;
      · un bouton « 💾 Enregistrer les corrections (n) » : les corrections
        s'accumulent pendant le travail et partent d'un bloc à la fin.
@@ -42,7 +43,7 @@
   // date du jour à Paris (AAAA-MM-JJ), décalée de n jours
   const parisDay = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + (n || 0) * 864e5));
   const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const VALO_MAX_DAYS = 20;          // au-delà, la tournée n'envoie plus rien au magasin
+  const VALO_MAX_DAYS = 20;          // au-delà, le site « Campagnes » est verrouillé pour le magasin
   const STORE_LABEL = 'Conflans';
 
   /* Documents publiés depuis l'écran « Publier » */
@@ -64,7 +65,6 @@
     { group: 'Pilotage', items: [
       { id: 'dash',    icon: '🏠', label: 'Tableau de bord' },
       { id: 'publier', icon: '📤', label: 'Publier les plans' },
-      { id: 'histo',   icon: '🕘', label: 'Historique des envois' },
     ] },
     { group: 'Mon magasin', items: [
       { id: 'etiquette', icon: '🏷', label: 'Plan Promo TV · PEM · Star' },
@@ -73,18 +73,16 @@
       { id: 'stocks',    icon: '📦', label: `Gestion des Stocks de ${STORE_LABEL}` },
     ] },
     { group: 'Réglages', items: [
-      { id: 'ops',     icon: '📅', label: 'Opérations & envoi auto' },
+      { id: 'operations', icon: '📅', label: 'Opérations commerciales' },
       { id: 'stores',  icon: '📂', label: 'Valorisations des magasins', modal: true },
-      { id: 'mail',    icon: '✉️', label: "Réglages d'envoi", modal: true },
       { id: 'comptes', icon: '👤', label: 'Comptes utilisateurs', modal: true },
       { id: 'base',    icon: '🔄', label: 'Base NOSICA', modal: true },
       { id: 'masks',   icon: '🎨', label: 'Masques personnalisés', modal: true },
     ] },
   ];
-  const CAMPAGNE_TAB = { dash: 'envois', histo: 'histo', ops: 'ops' };
   const STOCK_VIEWS = { sisto: '📦 SISTO Checker — repérer les produits', perso: '⭐ Promo Perso — faire leurs affiches' };
 
-  let origSwitch = null, campFrame = null, campReady = false, pendingTab = 'envois';
+  let origSwitch = null;
   let lastStock = 'sisto';
 
   /* ════════════════ MONTAGE ════════════════ */
@@ -154,22 +152,15 @@
       }
     });
 
-    // tableau de bord au-dessus de l'écran Envois (outil Campagne)
-    const campView = $('.view-tool[data-view="campagne"]');
-    if (campView) {
-      const pane = $('.tool-pane', campView);
-      campFrame = $('.tool-frame', campView);
-      const dash = document.createElement('div');
-      dash.className = 'dash_component';
-      dash.id = 'consoleDash';
-      dash.innerHTML = '<div class="dash_head"><div class="dash_title">Tableau de bord</div><div class="dash_sub" id="dashSub">Chargement…</div></div><div class="dash_alerts" id="dashAlerts"></div><div class="dash_grid" id="dashGrid"></div>';
-      pane.insertBefore(dash, campFrame);
-      // chargé tout de suite (c'est l'écran d'arrivée), intégré à la console
-      campFrame.dataset.src = 'campagne.html?console=1&tab=envois';
-      campFrame.removeAttribute('data-lazy');
-      campFrame.title = 'Envois';
-      campFrame.addEventListener('load', () => { if (campFrame.src) { campReady = true; postTab(pendingTab); } });
-    }
+    // tableau de bord : écran d'arrivée
+    const dashView = document.createElement('section');
+    dashView.className = 'view view-tool view-admin';
+    dashView.dataset.view = 'dash';
+    dashView.innerHTML = '<div class="dash_component" id="consoleDash"><div class="dash_head"><div class="dash_title">Tableau de bord</div><div class="dash_sub" id="dashSub">Chargement…</div></div><div class="dash_alerts" id="dashAlerts"></div><div class="dash_grid" id="dashGrid"></div></div>';
+    main.appendChild(dashView);
+    // opérations commerciales : intégrées à la console
+    const opsFrame = $('.view-tool[data-view="operations"] .tool-frame');
+    if (opsFrame) opsFrame.dataset.src = 'operations.html?console=1';
 
     // corrections en attente : un bouton, en fin de travail
     const save = document.createElement('div');
@@ -193,14 +184,10 @@
     document.addEventListener('gefec:admin-ready', () => { refreshDash(true); renderLive(); });
     document.addEventListener('gefec:corrections-pending', (e) => updateSaveBar(e.detail && e.detail.count));
     document.addEventListener('gefec:corrections-saved', () => { liveGen++; schedule(); });
-    document.addEventListener('gefec:shared-published', () => {
-      liveGen++; schedule();
-      // l'écran Envois relit les plans publiés (aperçus, calendrier)
-      if (campFrame && campReady) try { campFrame.contentWindow.postMessage({ type: 'gefec:campagne-reload' }, '*'); } catch (err) {}
-    });
+    document.addEventListener('gefec:shared-published', () => { liveGen++; schedule(); });
     document.addEventListener('gefec:my-valo', () => refreshDash(false));
 
-    // arrivée : l'écran de l'adresse (#publier, #histo…) sinon le tableau de bord
+    // arrivée : l'écran de l'adresse (#publier, #operations…) sinon le tableau de bord
     const fromHash = decodeURIComponent(location.hash.slice(1));
     const known = NAV.flatMap(g => g.items).some(i => i.id === fromHash && !i.modal) || STOCK_VIEWS[fromHash];
     go(known ? fromHash : 'dash');
@@ -213,12 +200,6 @@
   let schedTimer = null;
   function schedule() { clearTimeout(schedTimer); schedTimer = setTimeout(() => { refreshDash(false); renderLive(); }, 400); }
 
-  function postTab(tab) {
-    pendingTab = tab;
-    if (!campFrame || !campReady) return;
-    try { campFrame.contentWindow.postMessage({ type: 'gefec:campagne-tab', tab }, '*'); } catch (e) {}
-  }
-
   /* ════════════════ NAVIGATION ════════════════ */
   function go(id, arg) {
     const item = NAV.flatMap(g => g.items).find(i => i.id === id);
@@ -228,15 +209,9 @@
     }
     if (id === 'stocks') id = lastStock;
     if (STOCK_VIEWS[id]) lastStock = id;
-    if (CAMPAGNE_TAB[id]) {
-      origSwitch('campagne');
-      const dash = $('#consoleDash'); if (dash) dash.hidden = id !== 'dash';
-      postTab(CAMPAGNE_TAB[id]);
-      if (id === 'dash') refreshDash(false);
-    } else {
-      origSwitch(id);
-      if (id === 'publier') { renderLive(); if (arg) setTimeout(() => { const c = $('#live-' + arg); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
-    }
+    origSwitch(id);
+    if (id === 'dash') refreshDash(false);
+    if (id === 'publier') { renderLive(); if (arg) setTimeout(() => { const c = $('#live-' + arg); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
     const navId = STOCK_VIEWS[id] ? 'stocks' : id;
     document.querySelectorAll('.sidebar_link').forEach(b => b.classList.toggle('is-active', b.dataset.nav === navId));
     closeSearch();
@@ -333,7 +308,7 @@
   let dashData = { at: 0 };
   async function refreshDash(force) {
     const grid = $('#dashGrid'); if (!grid || !A() || !A().current) return;
-    // magasins, tournée, réglages : relus au plus toutes les 30 s
+    // magasins : relus au plus toutes les 30 s
     if (force || Date.now() - dashData.at > 30000) {
       dashData = { at: Date.now(), ...(await loadDashData()) };
     }
@@ -346,31 +321,14 @@
   async function loadDashData() {
     const sb = A().sb, out = {};
     try {
-      const { data } = await sb.from('auto_runs').select('run_date, status, trigger, started_at, stores_sent, affiches, details')
-        .order('started_at', { ascending: false }).limit(1);
-      out.run = (data || [])[0] || null;
-    } catch (e) { out.run = null; }
-    try {
-      const { data } = await sb.from('app_settings').select('value').eq('key', 'auto').maybeSingle();
-      out.auto = (data && data.value) || {};
-    } catch (e) { out.auto = {}; }
-    try {
       const [{ data: stores }, { data: metas }] = await Promise.all([
-        sb.from('stores').select('id, name, emails, mail_enabled'),
+        sb.from('stores').select('id, name'),
         sb.from('valorisations').select('store_id, updated_at'),
       ]);
       const by = {}; (metas || []).forEach(m => { by[m.store_id] = m; });
       out.stores = (stores || []).map(s => ({ ...s, age: by[s.id] ? daysSince(by[s.id].updated_at) : null }));
     } catch (e) { out.stores = null; }
     return out;
-  }
-  // pourquoi un magasin ne recevra rien à J+n ('' = il recevra ses affiches)
-  function storeBlock(s, n) {
-    if (s.age == null) return 'aucune valorisation';
-    if (s.age + (n || 0) > VALO_MAX_DAYS) return `valorisation de ${s.age + (n || 0)} j`;
-    if (s.mail_enabled === false) return 'réception coupée';
-    if (!(s.emails || []).length) return "pas d'adresse";
-    return '';
   }
   function planTag(type) {
     const l = live[type];
@@ -384,12 +342,10 @@
     if (r.toCheck) return `<span class="tag_component is-warn">${r.toCheck} à vérifier</span>`;
     return '<span class="tag_component is-ok">OK</span>';
   }
-  const RUN_LABEL = { ok: ['réussie', 'is-ok'], alertes: ['avec alertes', 'is-warn'], echec: ['en échec', 'is-bad'], en_cours: ['en cours', 'is-info'], inactif: ['inactive', ''] };
   let weekSel = '';
   function drawDash() {
     const grid = $('#dashGrid'); if (!grid) return;
     const d = dashData, alerts = [];
-    const autoOn = !!(d.auto && d.auto.enabled);
 
     // ── les 7 prochains jours (J0 = aujourd'hui) : démarrages, fins, blocages
     const tomorrow = parisDay(1);
@@ -407,7 +363,6 @@
     });
     if (!days.some(d => d.day === weekSel)) weekSel = tomorrow;
     const blockedTomorrow = days[1].blocked;
-    const off = (d.stores || []).map(s => ({ s, why: storeBlock(s, 1) })).filter(x => x.why);
     let demHtml;
     if (!plansRead) demHtml = '<div class="week_grid">' + days.map(() => '<div class="week_day is-loading"><span class="skeleton_line"></span><span class="skeleton_line is-short"></span></div>').join('') + '</div>';
     else {
@@ -426,17 +381,14 @@
       const list = (arr, title) => arr.length ? `<div class="week_col"><div class="week_col-title">${title} (${arr.length})</div>${arr.slice(0, 8).map(row).join('')}${arr.length > 8 ? `<div class="week_more">… et ${arr.length - 8} autre(s)</div>` : ''}</div>` : '';
       const detail = list(sd.starts, '▶ Démarrent') + list(sd.ends, '⏹ Se terminent');
       demHtml += `<div class="week_detail">${detail || `<div class="week_empty">Aucune offre ne démarre ni ne se termine ${sd.i === 0 ? "aujourd'hui" : sd.i === 1 ? 'demain' : 'ce jour-là'}.</div>`}</div>`;
-      demHtml += (blockedTomorrow.length ? `<div class="dash_line"><span class="dash_txt"><b>Demain : ${blockedTomorrow.length} bloquée(s)</b> — ne partiront pas sans correction</span><button class="dash_card-action" data-act="publier:${blockedTomorrow[0].plan}" type="button">Corriger</button></div>` : '') +
-        (off.length ? `<div class="dash_line"><span class="dash_txt">Demain, ne recevront rien : ${off.slice(0, 6).map(x => `<b>${esc(x.s.name || x.s.id)}</b> (${esc(x.why)})`).join(', ')}${off.length > 6 ? ` et ${off.length - 6} autre(s)` : ''}</span></div>`
-          : (d.stores ? '<div class="dash_line"><span class="dash_txt">Demain, tous les magasins recevront leurs affiches ✓</span></div>' : ''));
-      if (!autoOn) demHtml += '<div class="dash_line"><span class="tag_component is-warn">envoi auto coupé</span></div>';
-      if (blockedTomorrow.length) alerts.push({ cls: '', txt: `Demain : ${blockedTomorrow.length} offre(s) bloquée(s) ne partiront pas`, act: `publier:${blockedTomorrow[0].plan}`, cta: 'Corriger' });
+      demHtml += blockedTomorrow.length ? `<div class="dash_line"><span class="dash_txt"><b>Demain : ${blockedTomorrow.length} bloquée(s)</b> — ne s'impriment pas sans correction</span><button class="dash_card-action" data-act="publier:${blockedTomorrow[0].plan}" type="button">Corriger</button></div>` : '';
+      if (blockedTomorrow.length) alerts.push({ cls: '', txt: `Demain : ${blockedTomorrow.length} offre(s) bloquée(s) ne s'imprimeront pas`, act: `publier:${blockedTomorrow[0].plan}`, cta: 'Corriger' });
     }
 
     // ── plans
     const planLines = TYPES.map(t => {
       const l = live[t];
-      const when = l && l.published ? 'publié le ' + dm(l.meta.updated_at) : '';
+      const when = l && l.published ? 'publié le ' + dm(l.meta.updated_at) + ' à ' + new Date(l.meta.updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
       return `<button class="dash_line" data-goplan="${t}" type="button" style="text-align:left">
         <span class="dash_txt"><b>${esc(DOCS[t].label)}</b>${when ? ' · ' + esc(when) : ''}</span>${planTag(t)}</button>`;
     }).join('');
@@ -446,29 +398,16 @@
       if (l && l.plan && l.plan.report.blocking) alerts.push({ cls: '', txt: `${l.plan.report.blocking} ligne(s) bloquée(s) dans le ${DOCS[t].label}`, act: `publier:${t}`, cta: 'Corriger' });
     }
 
-    // ── tournée
-    let runHtml = '<div class="dash_line">Aucune tournée enregistrée.</div>';
-    if (d.run) {
-      const [lab, cls] = RUN_LABEL[d.run.status] || [d.run.status, ''];
-      const nAl = ((d.run.details && d.run.details.texts) || []).length;
-      runHtml = `<div class="dash_line"><span class="dash_txt"><b>${esc(frDate(d.run.run_date || d.run.started_at))}</b> · ${d.run.trigger === 'cron' ? 'automatique' : 'manuelle'}</span><span class="tag_component ${cls}">${esc(lab)}</span></div>
-        <div class="dash_line"><span class="dash_txt">${d.run.stores_sent || 0} magasin(s) servi(s) · ${d.run.affiches || 0} affiche(s)${nAl ? ` · ${nAl} alerte(s)` : ''}</span></div>`;
-      if (d.run.status === 'echec') alerts.push({ cls: '', txt: 'Dernière tournée en échec', act: 'histo', cta: 'Voir' });
-      else if (nAl) alerts.push({ cls: 'is-warn', txt: `Dernière tournée : ${nAl} alerte(s)`, act: 'histo', cta: 'Voir', title: d.run.details.texts.join('\n') });
-    }
-    if (d.auto && !autoOn) alerts.push({ cls: 'is-warn', txt: "L'envoi automatique est désactivé", act: 'ops', cta: 'Régler' });
-
     // ── magasins
     let stHtml = '<div class="dash_line">Indisponible.</div>';
     if (d.stores) {
       const ok = d.stores.filter(s => s.age != null && s.age <= VALO_MAX_DAYS).length;
       const late = d.stores.filter(s => s.age != null && s.age > VALO_MAX_DAYS);
       const never = d.stores.filter(s => s.age == null);
-      const offMail = d.stores.filter(s => s.mail_enabled === false).length;
       stHtml = `<div class="dash_line"><span class="dash_big">${ok}</span><span class="dash_txt">/ ${d.stores.length} valorisations à jour (≤ ${VALO_MAX_DAYS} j)</span></div>
-        <div class="dash_line"><span class="dash_txt">${late.length} en retard · ${never.length} jamais déposée(s)${offMail ? ` · ${offMail} sans mail` : ''}</span></div>`;
+        <div class="dash_line"><span class="dash_txt">${late.length} en retard · ${never.length} jamais déposée(s)</span></div>`;
       const n = late.length + never.length;
-      if (n) alerts.push({ cls: 'is-warn', txt: `${n} magasin(s) sans valorisation à jour : ils ne reçoivent rien`, act: 'stores', cta: 'Voir', title: late.concat(never).map(s => s.name || s.id).join(', ') });
+      if (n) alerts.push({ cls: 'is-warn', txt: `${n} magasin(s) sans valorisation à jour : campagnes verrouillées`, act: 'stores', cta: 'Voir', title: late.concat(never).map(s => s.name || s.id).join(', ') });
     }
 
     // ── valorisation de Conflans
@@ -482,10 +421,8 @@
     else if (age > VALO_MAX_DAYS) alerts.push({ cls: 'is-warn', txt: `Valorisation de ${STORE_LABEL} : ${age} jours`, act: 'myvalo', cta: 'Remplacer' });
 
     grid.innerHTML = `
-      <div class="dash_card is-wide"><div class="dash_card-head"><span class="dash_card-title">Les 7 prochains jours · Demain ${esc(dm(tomorrow))}</span><button class="dash_card-action" data-act="dash" type="button">Calendrier 45 jours ↓</button></div>${demHtml}</div>
+      <div class="dash_card is-wide"><div class="dash_card-head"><span class="dash_card-title">Les 7 prochains jours · Demain ${esc(dm(tomorrow))}</span><button class="dash_card-action" data-act="operations" type="button">Opérations</button></div>${demHtml}</div>
       <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Plans publiés</span><button class="dash_card-action" data-act="publier" type="button">Publier</button></div>${planLines}</div>
-      <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Tournée de 6 h</span><button class="dash_card-action" data-act="histo" type="button">Historique</button></div>${runHtml}
-        <div class="dash_line"><span class="dash_txt">Envoi automatique</span><button class="tag_component ${autoOn ? 'is-ok' : 'is-warn'}" data-act="ops" type="button">${autoOn ? 'actif' : 'inactif'}</button></div></div>
       <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Magasins</span><button class="dash_card-action" data-act="stores" type="button">Voir</button></div>${stHtml}</div>
       <div class="dash_card"><div class="dash_card-head"><span class="dash_card-title">Valorisation de ${esc(STORE_LABEL)}</span><button class="dash_card-action" data-act="myvalo" type="button">${mv ? 'Remplacer' : 'Déposer'}</button></div>${mvHtml}</div>`;
 
@@ -501,7 +438,6 @@
   }
   function act(a) {
     if (a === 'myvalo') { const f = document.getElementById('homeFile'); if (f) f.click(); return; }
-    if (a === 'dash') { if (campFrame) campFrame.scrollIntoView({ behavior: 'smooth' }); return; }
     const [id, arg] = a.split(':');
     go(id, arg);
   }

@@ -1,7 +1,7 @@
 // Edge Function : création de compte magasin en autonomie (publique).
 // Appelée depuis la page de connexion, SANS session : elle vérifie tout
 // elle-même puis crée, en service_role :
-//   1. la fiche magasin (stores) avec ses 1 à 3 adresses de réception ;
+//   1. la fiche magasin (stores) ;
 //   2. l'utilisateur Auth  <identifiant>@gefec.local  (identifiant = nom du
 //      magasin normalisé, ex. « BUT Reims » -> « but-reims ») ;
 //   3. le profil (rôle « store ») ;
@@ -9,7 +9,7 @@
 // Une étape qui échoue défait les précédentes : pas de compte à moitié créé.
 //
 // Corps attendu : multipart/form-data
-//   store_name, password, emails (JSON : ["a@x.fr", …]), ean_count, file (PDF)
+//   store_name, password, ean_count, file (PDF)
 // À déployer avec verify_jwt = false (aucun utilisateur n'est encore connecté).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -28,7 +28,6 @@ const json = (status: number, obj: unknown) =>
 
 const MAX_PDF = 25 * 1024 * 1024;
 const RESERVED = new Set(["admin", "robot-affiches", "robot", "administrateur"]);
-const isMail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 
 // même normalisation que l'écran de connexion (app-auth.js : loginSlug)
 function slugify(s: string) {
@@ -53,10 +52,6 @@ Deno.serve(async (req) => {
   const storeName = String(form.get("store_name") ?? "").trim().replace(/\s+/g, " ");
   const password = String(form.get("password") ?? "");
   const slug = slugify(storeName);
-  let emails: string[] = [];
-  try { emails = JSON.parse(String(form.get("emails") ?? "[]")); } catch { emails = []; }
-  emails = [...new Set((Array.isArray(emails) ? emails : [])
-    .map((e) => String(e ?? "").trim().toLowerCase()).filter(Boolean))];
   const eanCount = Number(form.get("ean_count")) || null;
   const file = form.get("file");
 
@@ -66,9 +61,6 @@ Deno.serve(async (req) => {
     return json(400, { error: "Ce nom de magasin n'est pas disponible." });
   if (password.length < 8)
     return json(400, { error: "Le mot de passe doit faire au moins 8 caractères." });
-  if (!emails.length) return json(400, { error: "Au moins une adresse e-mail est requise." });
-  if (emails.length > 3) return json(400, { error: "Trois adresses e-mail au maximum." });
-  if (emails.some((e) => !isMail(e))) return json(400, { error: "Adresse e-mail invalide." });
   if (!(file instanceof File) || !file.size)
     return json(400, { error: "La valorisation PDF est obligatoire." });
   if (file.size > MAX_PDF) return json(400, { error: "Valorisation trop lourde (25 Mo maximum)." });
@@ -96,7 +88,7 @@ Deno.serve(async (req) => {
 
   try {
     const { error: serr } = await admin.from("stores").insert({
-      id: slug, name: storeName, emails, mail_enabled: true,
+      id: slug, name: storeName,
     });
     if (serr) throw new Error("Magasin : " + serr.message);
 

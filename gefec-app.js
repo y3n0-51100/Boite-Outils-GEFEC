@@ -197,7 +197,7 @@
       ${li('⌨️', 'Raccourcis clavier', '« / » pour chercher un produit, Alt + 1…9 pour changer d\'écran, « ? » pour la liste complète.')}
       ${li('📱', 'Sur mobile et tablette', 'Le menu se replie dans un tiroir ; sur ordinateur, Alt + B le replie en icônes pour gagner de la place.')}
       ${li('⬇️', 'Application installable', 'Ajoutez l\'outil à l\'écran d\'accueil ou au bureau : démarrage plus rapide, bibliothèques gardées en cache.')}
-      ${li('🔗', 'Liens directs', 'Chaque écran a son adresse (…/#publier, …/#histo) : un favori ouvre directement le bon écran.')}
+      ${li('🔗', 'Liens directs', 'Chaque écran a son adresse (…/#publier, …/#operations) : un favori ouvre directement le bon écran.')}
       ${li('🎨', 'Finitions', 'Nouvelle identité, thème qui suit celui de l\'ordinateur, contrastes et navigation au clavier revus.')}
     </div>`);
   }

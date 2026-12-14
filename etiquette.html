@@ -1010,7 +1010,7 @@ function padCode(s) { return String(s).padStart(13, '0'); }
    L'administrateur corrige une ligne dans le tableau (prix, libellé…) :
    la coque range la correction dans « gefec-corrections.json », dans le
    dossier du plan publié. Ce fichier voyage avec le plan (outil, magasins,
-   envoi automatique, campagne) et est réappliqué à chaque lecture.
+   site directeurs « Campagnes ») et est réappliqué à chaque lecture.
    Republier le plan vide le dossier : les corrections repartent à zéro.
    Format : { rows: { "tv|<code normalisé>|<du>|<au>": { price, oldPrice, name, brand, eco } } } */
 const CORR_FILE = 'gefec-corrections.json';
@@ -2771,7 +2771,8 @@ function maskHasA5(t) {
    bouton « Type d'affiche » sont ajoutés ; le contenu se cale comme
    le masque officiel indiqué (calage).
    Ces masques sont proposés dans tous les outils d'étiquettes (Plan Promo
-   TV & PEM, Promo Perso) et dans l'Envoi Campagne Mail. */
+   TV & PEM, Promo Perso), dans les opérations commerciales et le site
+   directeurs « Campagnes ». */
 window.applyCustomMasks = function (list) {
   if (!Array.isArray(list)) return;
   state.customMasks = list.map(m => ({ id: m.id, name: m.name, calage: m.calage || 'promo', a5: !!m.a5 }));
@@ -2872,7 +2873,7 @@ function getMask(key) { return state.masks[key] || DEFAULT_MASKS[key] || null; }
 
 /* Plan TV : prix barré formellement interdit — l'affiche porte uniquement le
    prix du plan promo. Verrou posé au rendu, il couvre tous les chemins :
-   outil, campagne mail, tournée automatique, saisie manuelle. */
+   outil, site directeurs « Campagnes », saisie manuelle. */
 /* 1er Prix : idem, règle absolue — un premier prix n'a JAMAIS de prix barré. */
 const NO_CROSSED_PLANS = ['tv', 'premier'];
 function labelHtml(p, fmtClass) {
@@ -2882,8 +2883,8 @@ function labelHtml(p, fmtClass) {
   // utilisateur) — BON PLAN si prix fond de rayon seul, PROMO DU MOMENT dès
   // que le produit a une vraie promo (prix barré + pastille de remise).
   const isStar = state.plan === 'star';
-  // _tpl : masque imposé produit par produit par l'envoi automatique
-  // (opération commerciale du jour), prioritaire sur tout le reste
+  // _tpl : masque imposé produit par produit par le site « Campagnes »
+  // (opération commerciale de l'offre), prioritaire sur tout le reste
   const tpl = p && p._tpl ? p._tpl : (isStar ? (p && p.oldPrice != null ? 'promo' : 'bonplan') : state.tpl);
   const showDates = document.getElementById('showDates').checked;
   const showBrand = document.getElementById('showBrand').checked;
@@ -3150,18 +3151,14 @@ async function downloadPdf() {
    EXPORT PDF — cadre caché etiquette.html?export=1
    ------------------------------------------------------------
    Utilisé par la coque (contrôle de lecture avant publication :
-   gefecInspect) et par l'envoi automatique (auto-engine.js :
-   gefecPlanOffers, gefecBuildAuto), sans qu'aucun écran ne soit affiché.
+   gefecInspect) et par le site directeurs « Campagnes » (campagnes/ :
+   gefecBuildCampagne, gefecBuildCetelem), sans qu'aucun écran ne soit affiché.
    ============================================================ */
 const EXPORT_MODE = /(?:^|[?&])export=1(?:&|$)/.test(location.search);
 const H2C_SRC    = 'vendor/html2canvas.min.js';
 const JSPDF_SRC  = 'vendor/jspdf.umd.min.js';
 const PDFLIB_SRC = 'vendor/pdf-lib.min.js';
 
-/* plans promo déjà analysés (jeton = date de publication) : quand
-   l'administrateur envoie les affiches à plusieurs magasins d'affilée, les
-   mêmes PDF n'ont aucune raison d'être relus à chaque fois */
-let lastPlansToken = null;
 
 /* résolue quand init() a fini (base article chargée) : l'export l'attend */
 let exportReady;
@@ -3352,7 +3349,7 @@ async function sheetsToPdf(sheets, fmt, onPage) {
 async function rasterPdf(sheets, fmt, onPage) {
   const { jsPDF } = window.jspdf;
   // une planche = du HTML (format commun `fmt`) ou { html, fmt } quand le
-  // format change d'une planche à l'autre (envoi automatique : un masque
+  // format change d'une planche à l'autre (site « Campagnes » : un masque
   // perso sans planche A5 sort en A4 au milieu d'un jeu A5)
   const isLand = (sh) => ((sh && sh.fmt) || fmt) === 'a5';   // A5 x2 = planche A4 paysage
   const land0 = isLand(sheets[0]);
@@ -3380,43 +3377,13 @@ async function rasterPdf(sheets, fmt, onPage) {
 }
 
 /* ============================================================
-   ENVOI AUTOMATIQUE — « les affiches à mettre en place ce jour »
+   MASQUE PAR PRODUIT (TV / PEM) — utilisé par gefecBuildCampagne
    ------------------------------------------------------------
-   Appelé par auto-engine.js (outil Campagne Mail ET tournée quotidienne
-   GitHub Actions) sur un cadre etiquette.html?export=1.
-
-   · seuls les plans TV et PEM ;
-   · seules les offres EN COURS à la date demandée (du <= date <= au), dont
-     le début est postérieur à la date de mise en service, et jamais déjà
-     envoyées à ce magasin (clé plan|EAN|du|au|prix) ;
-   · masque choisi PAR PRODUIT : PROMO si le prix du plan est inférieur au
-     prix de vente de la base NOSICA (le prix NOSICA est alors barré), sinon
-     BON PLAN ; le masque réel est celui de l'opération commerciale qui
-     couvre le début de l'offre (à défaut, PROMO DU MOMENT / BON PLAN).
+   PROMO si le prix du plan est inférieur au prix de vente de la base
+   NOSICA (prix NOSICA barré, PEM uniquement), sinon BON PLAN ; le masque
+   réel est celui de l'opération commerciale qui couvre le début de l'offre
+   (à défaut, PROMO DU MOMENT / BON PLAN).
    ============================================================ */
-
-/* plans TV / PEM publiés -> state.plans[t].promoProducts (relus une seule
-   fois tant que la publication ne change pas) */
-async function loadExportPlans(o, say) {
-  // jeton préfixé : ce chargement n'inclut pas Produits Star
-  const token = o.plansToken ? 'auto:' + o.plansToken : null;
-  if (token && token === lastPlansToken) return;
-  say('plans');
-  for (const t of ['tv', 'pem', 'star', 'premier']) { state.plans[t].promoProducts = []; state.plans[t].products = []; }
-  state.affiches = []; state.reports = {};
-  for (const t of ['tv', 'pem', 'auto']) {
-    const list = (o.plans && o.plans[t]) || [];
-    if (!list.length) continue;
-    await handlePromoFile(list.map(f => fileFromShell(f.data, f.name)), t === 'auto' ? null : t);
-  }
-  lastPlansToken = token;
-}
-
-const AUTO_PLANS = ['tv', 'pem'];
-const autoKey = (plan, p) => [plan, p.ean || p.key, p.from || '', p.to || '',
-  p.price != null ? (+p.price).toFixed(2) : ''].join('|');
-
-/* PROMO ou BON PLAN : comparaison au prix de vente de la base NOSICA */
 function autoKind(p) {
   const info = state.baseInfo.get(p.key);
   const base = info && info.price != null ? +info.price : null;
@@ -3432,49 +3399,60 @@ function autoOpFor(ops, iso) {
 }
 const autoMaskOk = (id) => id === 'promo' || id === 'bonplan' || state.customMasks.some(m => m.id === id);
 
-/* Offres des plans publiés, sans magasin : calendrier des « envois
-   programmés » de l'outil Campagne Mail.
-   -> { offers:[{plan,ean,name,brand,cat,price,base,kind,from,to}] } */
-window.gefecPlanOffers = async function (opts) {
-  const o = opts || {};
-  const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
-  await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
-  if (o.masks && o.masks.length) { try { applyCustomMasks(o.masks); } catch (e) {} }
-  await loadExportPlans(o, say);
-  const offers = [];
-  for (const t of AUTO_PLANS) {
-    for (const p of state.plans[t].promoProducts) {
-      const k = autoKind(p);
-      offers.push({
-        plan: t, ean: p.ean, name: p.name || (state.baseInfo.get(p.key) || {}).name || '',
-        brand: p.brand || '', cat: t === 'tv' ? 'TÉLÉVISEUR' : (p.cat || ''),
-        price: p.price, base: k.base, kind: k.kind, from: p.from, to: p.to,
-        check: p.check || 'ok', flags: p.flags || [],
-        centrale: !!state.affiches.find(a => !a.ignored && a.keys.includes(p.key)),
-      });
-    }
-  }
-  return { offers };
-};
-
-/* opts = {
-     valo, valoName, plans:{tv,pem,auto}, plansToken, masks,
-     date:'AAAA-MM-JJ'       jour de la tournée
-     since:'AAAA-MM-JJ'      mise en service (offres commencées avant : ignorées)
-     operations:[{id,name,date_from,date_to,mask_promo,mask_bonplan}],
-     sent:[clé, …]           affiches déjà envoyées à ce magasin
-     fmtTV, fmtPEM, printBg, onProgress
-     all:true                toutes les offres en cours ou à venir à J (ignore sent / since)
-     single:true             un seul PDF pour tous les plans
+/* ============================================================
+   SITE CAMPAGNES (campagnes/) — une campagne pour UN magasin
+   ------------------------------------------------------------
+   Le directeur choisit la campagne, le format et (TV / PEM) la période.
+   opts = {
+     valo, valoName,
+     plan: 'tv' | 'pem' | 'star' | 'premier',
+     files: [{ data, name }]       fichiers publiés de la campagne
+     plansToken                    date de publication (cache)
+     masks, operations             masques perso + opérations commerciales
+     fmt: 'a4' | 'a5'
+     period: { mode:'all'|'upcoming'|'range', today, from, to }   (TV / PEM)
+     printBg, onProgress
    }
-   -> { files:[{id,label,blob,pages,products}], items:[…], pages, products,
-        operations:[noms], alerts:[{type,…}], refs }
-   files est vide quand il n'y a rien à mettre en place : pas d'erreur.   */
-window.gefecBuildAuto = async function (opts) {
+   · 'all'      : offres en cours + à venir (fin >= aujourd'hui)
+   · 'upcoming' : offres qui commencent après aujourd'hui
+   · 'range'    : offres qui chevauchent la période du … au …
+   Star et 1er Prix : toute la campagne, sans filtre de dates.
+   Prix barré : jamais en TV ni en 1er Prix (NO_CROSSED_PLANS).
+   -> { blob, pages, products, items, alerts, refs }
+   ============================================================ */
+const CAMP_PLANS = ['tv', 'pem', 'star', 'premier'];
+let lastCampToken = null;
+async function loadCampagnePlan(o, say) {
+  const token = o.plansToken ? 'camp:' + o.plan + ':' + o.plansToken : null;
+  if (token && token === lastCampToken) return;
+  say('plans');
+  for (const t of CAMP_PLANS) { state.plans[t].promoProducts = []; state.plans[t].products = []; state.plans[t].promoFileName = ''; }
+  state.affiches = []; state.reports = {};
+  // Star / 1er Prix : seulement les classeurs (jamais le fichier de corrections)
+  const files = (o.files || []).filter(f => o.plan === 'tv' || o.plan === 'pem' || !/\.json$/i.test(f.name || ''));
+  const list = files.map(f => fileFromShell(f.data, f.name));
+  if (!list.length) throw new Error('aucun fichier publié pour cette campagne');
+  if (o.plan === 'star') { for (const f of list) await handleStarFile(f); }
+  else if (o.plan === 'premier') await handlePremierFiles(list);
+  else await handlePromoFile(list, o.plan);
+  lastCampToken = token;
+}
+/* l'offre passe-t-elle le filtre de période ? */
+function campInPeriod(p, per) {
+  const today = per.today;
+  if (per.mode === 'upcoming') return p.from > today;
+  if (per.mode === 'range') return p.from <= per.to && p.to >= per.from;
+  return p.to >= today;                                      // 'all' : en cours + à venir
+}
+window.gefecBuildCampagne = async function (opts) {
   const o = opts || {};
   const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
-  const date = o.date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('date de tournée invalide');
+  const t = o.plan;
+  if (!CAMP_PLANS.includes(t)) throw new Error('campagne inconnue');
+  const per = o.period || { mode: 'all' };
+  const iso = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  if (!iso(per.today)) per.today = new Date().toISOString().slice(0, 10);
+  if (per.mode === 'range' && (!iso(per.from) || !iso(per.to) || per.to < per.from)) throw new Error('période invalide');
   await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
   say('libs');
   await ensureExportLibs();
@@ -3484,91 +3462,62 @@ window.gefecBuildAuto = async function (opts) {
   await handleValoFile(fileFromShell(o.valo, o.valoName || 'valorisation.pdf'));
   if (!state.storeKeys.size) throw new Error('valorisation illisible (aucune référence trouvée)');
 
-  await loadExportPlans(o, say);
+  await loadCampagnePlan(o, say);
+  const pl = state.plans[t];
+  const alerts = [];
+  const empty = () => ({ blob: null, pages: 0, products: 0, items: [], alerts, refs: state.storeKeys.size });
+  if (!pl.promoProducts.length) { alerts.push({ type: 'plan_vide' }); return empty(); }
 
   say('match');
-  const sent = new Set(o.sent || []);
+  withPlan(t, doMatch);
+  const dated = t === 'tv' || t === 'pem';
   const ops = o.operations || [];
-  const alerts = [];
-  const noOp = new Set(), badMask = new Set();
+  const blocked = [];
   let noDates = 0;
-  const blocked = [], missed = [];
-  const groups = [];
-  // envoi correctif ciblé : certains plans et/ou certains EAN seulement
-  const onlyEans = o.onlyEans ? new Set(o.onlyEans.map(e => normCode(e))) : null;
-  for (const t of AUTO_PLANS.filter(x => !o.onlyPlans || o.onlyPlans.includes(x))) {
-    const pl = state.plans[t];
-    if (!pl.promoProducts.length) continue;
-    withPlan(t, doMatch);
-    const keep = [];
-    for (const p of pl.products) {
-      if (onlyEans && !onlyEans.has(normCode(p.ean))) continue;
+  const keep = [];
+  for (const p of pl.products) {
+    if (dated) {
       if (!p.from || !p.to) { noDates++; continue; }
-      const key = autoKey(t, { ...p, key: normCode(p.ean) });
-      if (o.all) {
-        // pack « toutes les offres » : en cours ou à venir à J, déjà envoyées
-        // ou non, quelle que soit la date de mise en service
-        if (p.to < date) continue;
-      } else {
-      if (o.since && p.from < o.since) continue;             // avant la mise en service
-      if (sent.has(key)) continue;                           // déjà envoyée
-      // une affiche part LE JOUR où son offre commence, jamais en rattrapage :
-      // une offre déjà commencée et jamais envoyée (plan publié en retard)
-      // est seulement signalée à l'administrateur
-      // (o.catchUp : « Envoyer maintenant », action volontaire de
-      // l'administrateur, qui rattrape aussi les offres en cours non envoyées)
-      if (p.from !== date && !(o.catchUp && p.from < date && p.to >= date)) {
-        if (p.from < date && p.to >= date) missed.push({ plan: t, ean: p.ean, name: p.name, from: p.from });
-        continue;
-      }
-      }
-      if (p.check === 'bloquant') {                          // prix illisible ou douteux
-        blocked.push({ plan: t, ean: p.ean, name: p.name, price: p.price, flags: p.flags });
-        continue;                                            // pas mémorisée : repart quand le plan est corrigé
-      }
+      if (!campInPeriod(p, per)) continue;
+    }
+    if (p.check === 'bloquant') {                            // prix illisible ou douteux : jamais imprimé
+      blocked.push({ ean: p.ean, name: p.name, price: p.price });
+      continue;
+    }
+    if (dated) {
+      // masque par produit : PROMO si le prix du plan est sous le prix NOSICA,
+      // sinon BON PLAN ; masque réel = celui de l'opération qui couvre le début
       const k = autoKind({ ...p, key: normCode(p.ean) });
-      const op = autoOpFor(ops, p.from) || autoOpFor(ops, date);
+      const op = autoOpFor(ops, p.from);
       let tpl = op ? (k.kind === 'promo' ? op.mask_promo : op.mask_bonplan) : k.kind;
-      if (!op) noOp.add(p.from);
-      if (!autoMaskOk(tpl)) { badMask.add(tpl); tpl = k.kind; }
-      // prix NOSICA barré (PEM uniquement : interdit en TV)
+      if (!autoMaskOk(tpl)) tpl = k.kind;
       p.oldPrice = k.kind === 'promo' && !NO_CROSSED_PLANS.includes(t) ? k.base : null;
       p._tpl = tpl;
-      p._key = key; p._kind = k.kind; p._op = op ? op.id : null; p._opName = op ? op.name : '';
-      p.selected = true;
-      keep.push(p);
+    } else if (NO_CROSSED_PLANS.includes(t)) {
+      p.oldPrice = null;                                     // 1er Prix : jamais de prix barré
     }
-    pl.products = keep;
-    if (keep.length) groups.push({ id: t, label: pl.label, list: keep });
+    p.selected = true;
+    keep.push(p);
   }
-  if (noOp.size) alerts.push({ type: 'sans_operation', dates: [...noOp].sort() });
-  if (badMask.size) alerts.push({ type: 'masque_introuvable', masks: [...badMask] });
   if (noDates) alerts.push({ type: 'offres_sans_dates', n: noDates });
   if (blocked.length) alerts.push({ type: 'offres_a_verifier', n: blocked.length, items: blocked.slice(0, 20) });
-  if (missed.length) alerts.push({ type: 'offres_non_envoyees', n: missed.length, items: missed });
-  // une affiche sans éco-participation n'est pas une alerte : elle part telle quelle
+  if (!keep.length) return empty();
 
-  const empty = { files: [], items: [], pages: 0, products: 0, operations: [], alerts, refs: state.storeKeys.size };
-  if (!groups.length) return empty;
-
-  // réglages d'affiche, sans passer par setTpl/setFmt (préférences mémorisées)
   state.printBg = o.printBg !== false;
-  setChk('showDates', true);
+  setChk('showDates', t !== 'premier');
   setChk('showBrand', o.showBrand !== false);
   setChk('perProductDates', true);
+  const want = o.fmt === 'a5' ? 'a5' : 'a4';
 
-  // planches : un PDF par plan ; en A5, deux produits partagent un fond, on
-  // groupe donc par masque, et un masque sans planche A5 sort en A4
-  const byPlan = groups.map(g => {
-    const want = (g.id === 'tv' ? o.fmtTV : o.fmtPEM) === 'a5' ? 'a5' : 'a4';
-    const sheets = [];
-    const prevPlan = state.plan; state.plan = g.id;
-    try {
-      // affiches fournies par la centrale : reprises telles quelles
-      sheets.push(...affSheetsFor(g.list));
-      const own = g.list.filter(p => !afficheFor(p));
-      const tpls = [...new Set(own.map(p => p._tpl))];
-      for (const tpl of tpls) {
+  const sheets = [];
+  const prevPlan = state.plan, prevProducts = pl.products;
+  state.plan = t;
+  try {
+    // affiches fournies par la centrale : reprises telles quelles
+    sheets.push(...affSheetsFor(keep));
+    const own = keep.filter(p => !afficheFor(p));
+    if (dated) {
+      for (const tpl of [...new Set(own.map(p => p._tpl))]) {
         const list = own.filter(p => p._tpl === tpl);
         if (want === 'a5' && maskHasA5(tpl)) {
           state.fmt = 'a5';
@@ -3578,153 +3527,116 @@ window.gefecBuildAuto = async function (opts) {
           for (const p of list) sheets.push({ html: `<div class="sheet a4">${labelHtml(p, 'fa4')}</div>`, fmt: 'a4' });
         }
       }
-    } finally { state.plan = prevPlan; }
-    return { ...g, sheets };
-  });
+    } else {
+      state.fmt = want;
+      if (want === 'a4') for (const p of own) sheets.push({ html: `<div class="sheet a4">${labelHtml(p, 'fa4')}</div>`, fmt: 'a4' });
+      else if (t === 'premier') for (const html of buildA5Sheets(own, 'premier')) sheets.push({ html, fmt: 'a5' });
+      else {
+        // Produits Star : un fond A5 sert à 2 produits, on ne mélange jamais
+        // BON PLAN et PROMO DU MOMENT sur une même planche
+        for (const html of buildA5Sheets(own.filter(p => p.oldPrice == null), 'bonplan')) sheets.push({ html, fmt: 'a5' });
+        for (const html of buildA5Sheets(own.filter(p => p.oldPrice != null), 'promo')) sheets.push({ html, fmt: 'a5' });
+      }
+    }
+  } finally { state.plan = prevPlan; pl.products = prevProducts; }
 
-  const total = byPlan.reduce((n, p) => n + p.sheets.length, 0);
-  say('pdf', 0, total);
+  say('pdf', 0, sheets.length);
   let done = 0;
-  const files = [];
-  if (o.single) {
-    // un seul PDF pour tous les plans (pack téléchargeable depuis le mail)
-    const blob = await sheetsToPdf(byPlan.flatMap(p => p.sheets), 'a4', () => say('pdf', ++done, total));
-    files.push({ id: 'auto-tout', plan: 'tout', label: byPlan.map(p => p.label).join(' + '), blob, pages: total,
-      products: byPlan.reduce((n, p) => n + p.list.length, 0) });
-  }
-  for (const p of (o.single ? [] : byPlan)) {
-    const blob = await sheetsToPdf(p.sheets, 'a4', () => say('pdf', ++done, total));
-    files.push({ id: 'auto-' + p.id, plan: p.id, label: p.label, blob, pages: p.sheets.length, products: p.list.length });
-  }
-  const items = byPlan.flatMap(g => g.list.map(p => ({
-    plan: g.id, ean: p.ean, name: p.name, price: p.price, from: p.from, to: p.to,
-    key: p._key, kind: p._kind, mask: p._tpl, operation_id: p._op, operation: p._opName,
-  })));
-  return {
-    files, items, pages: total, products: items.length, alerts, refs: state.storeKeys.size,
-    operations: [...new Set(items.map(i => i.operation).filter(Boolean))],
-  };
+  const blob = await sheetsToPdf(sheets, 'a4', () => say('pdf', ++done, sheets.length));
+  const items = keep.map(p => ({ ean: p.ean, name: p.name, price: p.price, from: p.from || '', to: p.to || '', oldPrice: p.oldPrice != null ? p.oldPrice : null }));
+  return { blob, pages: sheets.length, products: keep.length, items, alerts, refs: state.storeKeys.size };
 };
 
-/* ============================================================
-   FINS D'OFFRES — « les affiches à retirer ce jour »
-   ------------------------------------------------------------
-   Appelé par auto-engine.js (tournée quotidienne) : les offres TV / PEM
-   terminées la veille, pour les produits de la valorisation du magasin,
-   complétées des affiches qui lui ont réellement été envoyées (auto_sent).
-   Si le même produit a une nouvelle offre en cours, la ligne indique
-   « remplacer » au lieu de « retirer ».
-
-   opts = { valo, valoName, plans, plansToken, date:'AAAA-MM-JJ' (jour J),
-            end:'AAAA-MM-JJ' (dernier jour des offres, J-1),
-            sent:[{plan,ean,date_from,date_to,price}] (affiches envoyées
-            dont l'offre finit à end), onProgress }
-   -> { rows:[{plan,ean,name,brand,price,from,to,next}], blob, pages }
-   ============================================================ */
-window.gefecEndedOffers = async function (opts) {
+/* CETELEM : dépliant de la centrale (une affiche par page, PDF ou ZIP).
+   On garde les pages dont l'EAN est dans la valorisation du magasin.
+   A4 : pages recopiées telles quelles · A5 : deux affiches par feuille A4
+   paysage (réduction vectorielle).
+   opts = { valo, valoName, files:[{data,name}], fmt, onProgress }
+   -> { blob, pages, products, items, alerts, refs } */
+window.gefecBuildCetelem = async function (opts) {
   const o = opts || {};
   const say = typeof o.onProgress === 'function' ? o.onProgress : function () {};
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.date || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(o.end || '')))
-    throw new Error('dates de fin d’offre invalides');
   await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
   say('libs');
-  await ensureExportLibs();
+  await ensurePdfLib();
   say('valo');
   await handleValoFile(fileFromShell(o.valo, o.valoName || 'valorisation.pdf'));
   if (!state.storeKeys.size) throw new Error('valorisation illisible (aucune référence trouvée)');
-  await loadExportPlans(o, say);
+
+  say('plans');
+  // sources : PDF directs ou PDF contenus dans des ZIP
+  const sources = [];
+  for (const f of (o.files || [])) {
+    const bytes = new Uint8Array(f.data.slice ? f.data.slice(0) : f.data);
+    if (/\.zip$/i.test(f.name || '')) {
+      const z = await JSZip.loadAsync(bytes);
+      const names = Object.keys(z.files).filter(n => !z.files[n].dir && /\.pdf$/i.test(n) && !/(^|\/)__MACOSX\//.test(n)).sort();
+      for (const n of names) sources.push({ name: n.split('/').pop(), bytes: await z.files[n].async('uint8array') });
+    } else if (!f.name || /\.pdf$/i.test(f.name)) sources.push({ name: f.name || 'cetelem.pdf', bytes });
+  }
+  if (!sources.length) throw new Error('aucun dépliant CETELEM publié');
 
   say('match');
-  const nameOf = (k, p) => (p && p.name) || state.storeNames.get(k) || (state.baseInfo.get(k) || {}).name || '';
-  const rows = new Map();   // une ligne par plan + produit + période
-  const add = (plan, p, k) => {
-    const id = [plan, k, p.from, p.to].join('|');
-    if (!rows.has(id)) rows.set(id, {
-      plan, ean: p.ean, key: k, name: nameOf(k, p), brand: p.brand || '',
-      price: p.price != null ? +p.price : null, from: p.from, to: p.to,
-    });
-  };
-  // 1) offres des plans publiés, terminées à « end », présentes chez le magasin
-  for (const t of AUTO_PLANS) {
-    for (const p of state.plans[t].promoProducts) {
-      if (p.to !== o.end || !state.storeKeys.has(p.key)) continue;
-      add(t, p, p.key);
+  const EAN_TXT = /EAN\s*[:.]?\s*(\d{13})/i, EAN_ANY = /(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/;
+  const picked = [];                     // { src, page, ean, name }
+  const seen = new Set();
+  for (let s = 0; s < sources.length; s++) {
+    const doc = await pdfjsLib.getDocument({ data: sources[s].bytes.slice() }).promise;
+    const fnEan = (sources[s].name.match(/(\d{13})/) || [])[1] || null;
+    for (let p = 1; p <= doc.numPages; p++) {
+      const tc = await (await doc.getPage(p)).getTextContent();
+      const sp = tc.items.map(i => i.str).join(' '), ns = tc.items.map(i => i.str).join('');
+      const m = sp.match(EAN_TXT) || ns.match(EAN_TXT) || sp.match(EAN_ANY) || ns.match(EAN_ANY);
+      const ean = m ? m[1] : (doc.numPages === 1 ? fnEan : null);
+      if (!ean || !state.storeKeys.has(normCode(ean))) continue;
+      const k = s + '#' + p;
+      if (seen.has(k)) continue; seen.add(k);
+      const lm = sp.match(/([A-Z0-9][A-Z0-9 ._\/-]{2,40})\s+EAN\s*[:.]/i);
+      picked.push({ src: s, page: p - 1, ean, name: lm ? lm[1].replace(/\s+/g, ' ').trim() : '' });
     }
+    try { await doc.destroy(); } catch (e) {}
   }
-  // 2) affiches réellement envoyées au magasin (plan remplacé entre-temps…)
-  for (const x of (o.sent || [])) {
-    const k = normCode(x.ean);
-    add(x.plan, { ean: x.ean, price: x.price, from: x.date_from, to: x.date_to }, k);
-  }
-  // 3) nouvelle offre du même produit en cours à J : affiche à remplacer
-  const list = [...rows.values()];
-  for (const r of list) {
-    let next = null;
-    for (const t of AUTO_PLANS) for (const p of state.plans[t].promoProducts) {
-      if (p.key !== r.key || !p.from || !p.to || p.from > o.date || p.to < o.date) continue;
-      if (!next || p.from > next.from) next = { plan: t, price: p.price != null ? +p.price : null, from: p.from, to: p.to };
-    }
-    r.next = next;
-  }
-  list.sort((a, b) => a.plan.localeCompare(b.plan) || (a.brand || '').localeCompare(b.brand || '') || (a.name || '').localeCompare(b.name || ''));
-  if (!list.length) return { rows: [], blob: null, pages: 0 };
+  const items = picked.map(x => ({ ean: x.ean, name: x.name }));
+  if (!picked.length) return { blob: null, pages: 0, products: 0, items, alerts: [], refs: state.storeKeys.size };
 
-  // 4) le PDF : un tableau A4 simple, lisible en rayon
-  say('pdf', 0, 1);
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const fr = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
-  const eur = (n) => n == null ? '-' : n.toFixed(2).replace('.', ',') + ' €';
-  const W = 210, M = 12;
-  // colonnes : x de départ et largeur
-  const C = [
-    { t: 'Plan', x: M, w: 12 }, { t: 'EAN', x: M + 12, w: 27 }, { t: 'Référence', x: M + 39, w: 58 },
-    { t: 'Prix promo', x: M + 97, w: 20 }, { t: 'Période', x: M + 117, w: 25 }, { t: 'À faire', x: M + 142, w: W - M - (M + 142) },
-  ];
-  let y = 0, page = 0;
-  const head = () => {
-    page++;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(230, 7, 26);
-    doc.text('Affiches à retirer — fins d’offres', M, 17);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(80);
-    doc.text(`Offres terminées le ${fr(o.end)} · à faire le ${fr(o.date)} · ${list.length} produit(s)`, M, 23);
-    if (o.storeName) doc.text(String(o.storeName), W - M, 17, { align: 'right' });
-    doc.text(`page ${page}`, W - M, 23, { align: 'right' });
-    y = 31;
-    doc.setFillColor(240, 240, 243); doc.rect(M, y - 4.5, W - 2 * M, 7, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(30);
-    C.forEach(c => doc.text(c.t, c.x + 1, y));
-    y += 6;
+  const { PDFDocument } = window.PDFLib;
+  const out = await PDFDocument.create();
+  const loaded = new Map();
+  const srcDoc = async (s) => {
+    if (!loaded.has(s)) {
+      const d = await PDFDocument.load(sources[s].bytes, { ignoreEncryption: true });
+      try { d.getForm().flatten(); } catch (e) {}          // anciens dépliants à champs remplissables
+      loaded.set(s, d);
+    }
+    return loaded.get(s);
   };
-  head();
-  doc.setFontSize(8.5);
-  for (const r of list) {
-    const ref = [r.brand, r.name].filter(Boolean).join(' ') || '(libellé inconnu)';
-    const todo = r.next
-      ? `REMPLACER : nouvelle offre ${eur(r.next.price)} jusqu'au ${fr(r.next.to)}`
-      : 'RETIRER l’affiche';
-    // largeurs mesurées dans la graisse réellement imprimée (gras)
-    doc.setFont('helvetica', 'bold');
-    const refL = doc.splitTextToSize(ref, C[2].w - 2), todoL = doc.splitTextToSize(todo, C[5].w - 2);
-    const cells = [
-      [r.plan === 'tv' ? 'TV' : 'PEM'], [String(r.ean || '')], refL,
-      [eur(r.price)], [`${fr(r.from)} au`, fr(r.to)], todoL,
-    ];
-    const h = Math.max(...cells.map(l => l.length)) * 3.8 + 2.4;
-    if (y + h > 285) { doc.addPage(); head(); doc.setFontSize(8.5); }
-    cells.forEach((lines, i) => {
-      if (i === 5) { doc.setFont('helvetica', 'bold'); doc.setTextColor(r.next ? 180 : 230, r.next ? 110 : 7, r.next ? 0 : 26); }
-      else { doc.setFont('helvetica', i === 2 ? 'bold' : 'normal'); doc.setTextColor(30); }
-      doc.text(lines, C[i].x + 1, y);
-    });
-    doc.setDrawColor(225); doc.line(M, y + h - 3.6, W - M, y + h - 3.6);
-    y += h;
+  const total = o.fmt === 'a5' ? Math.ceil(picked.length / 2) : picked.length;
+  say('pdf', 0, total);
+  if (o.fmt === 'a5') {
+    const W = 841.89, H = 595.28;
+    for (let i = 0; i < picked.length; i += 2) {
+      const page = out.addPage([W, H]);
+      const pair = picked.slice(i, i + 2);
+      for (let k = 0; k < pair.length; k++) {
+        const src = await srcDoc(pair[k].src);
+        const [emb] = await out.embedPages([src.getPage(pair[k].page)]);
+        const x0 = k * W / 2, w = W / 2;
+        const sc = Math.min(w / emb.width, H / emb.height);
+        const dw = emb.width * sc, dh = emb.height * sc;
+        page.drawPage(emb, { x: x0 + (w - dw) / 2, y: (H - dh) / 2, width: dw, height: dh });
+      }
+      say('pdf', i / 2 + 1, total);
+    }
+  } else {
+    for (let i = 0; i < picked.length; i++) {
+      const src = await srcDoc(picked[i].src);
+      const [pg] = await out.copyPages(src, [picked[i].page]);
+      out.addPage(pg);
+      say('pdf', i + 1, total);
+    }
   }
-  say('pdf', 1, 1);
-  return {
-    rows: list.map(({ key, ...r }) => r),
-    blob: doc.output('blob'), pages: doc.getNumberOfPages(),
-  };
+  const blob = new Blob([await out.save()], { type: 'application/pdf' });
+  return { blob, pages: total, products: picked.length, items, alerts: [], refs: state.storeKeys.size };
 };
 
 /* ============================================================
@@ -3738,7 +3650,7 @@ window.gefecEndedOffers = async function (opts) {
 window.gefecInspect = async function (files, forcedType) {
   await Promise.race([exportReadyP, sleep(15000)]);
   for (const t of ['tv', 'pem', 'star', 'premier']) { state.plans[t].promoProducts = []; state.plans[t].products = []; state.plans[t].promoFileName = ''; }
-  state.affiches = []; state.reports = {}; lastPlansToken = null;
+  state.affiches = []; state.reports = {}; lastCampToken = null;
   const list = files.map(f => fileFromShell(f.data, f.name));
   if (forcedType === 'star') { for (const f of list) await handleStarFile(f); }
   else if (forcedType === 'premier') await handlePremierFiles(list);
@@ -3765,7 +3677,7 @@ window.gefecInspect = async function (files, forcedType) {
   }
   const shown = state.affiches.filter(a => !a.ignored);
   out.affiches = { total: shown.length, linked: shown.filter(a => a.keys.length).length };
-  lastPlansToken = null;   // le prochain envoi relira les plans réellement publiés
+  lastCampToken = null;    // la prochaine impression relira les plans réellement publiés
   return out;
 };
 

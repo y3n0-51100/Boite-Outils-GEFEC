@@ -4,8 +4,9 @@
    1. Plan Promo : valorisation + plan TV (PDF) + ZIP de la centrale (plan PEM
       + affiches déjà faites) déposés comme le ferait l'utilisateur ;
       croisement, rattachement des affiches, planches, impression, PDF.
-   2. Chaîne d'envoi (etiquette.html?export=1) : le même ZIP publié par
-      l'administrateur -> un PDF par plan, affiches centrale comprises.
+   2. Site Campagnes (etiquette.html?export=1) : plans publiés -> un PDF
+      par campagne, filtre de période, CETELEM ; parcours du directeur sur
+      campagnes/ (Supabase simulé).
    3. Masques : chaque affiche (BON PLAN / PROMO DU MOMENT / Star, A4 / A5,
       papier blanc / pré-imprimé) est comparée pixel à pixel à la version
       d'origine de l'outil (GEFEC_REF=chemin vers l'ancien etiquette.html,
@@ -247,8 +248,7 @@ async function buildInputs() {
     // (GefecAdmin en mémoire : publication et corrections capturées)
     const STUB = `(function(){
       const files = {}, meta = {}; window.__pub = []; window.__corr = []; window.__sec = null;
-      const T = { auto_runs: [{ run_date: '2026-12-10', status: 'alertes', trigger: 'cron', started_at: '2026-12-10T05:00:00Z', stores_sent: 12, affiches: 340, details: { texts: ['x'] } }],
-        app_settings: [{ value: { enabled: true } }], stores: [{ id: 's1', name: 'Reims' }, { id: 's2', name: 'Troyes' }],
+      const T = { stores: [{ id: 's1', name: 'Reims' }, { id: 's2', name: 'Troyes' }],
         valorisations: [{ store_id: 's1', updated_at: new Date().toISOString() }] };
       const q = (data) => { const o = { select: () => o, eq: () => o, order: () => o, limit: () => Promise.resolve({ data }),
         maybeSingle: () => Promise.resolve({ data: (data || [])[0] || null }), then: (a, b) => Promise.resolve({ data }).then(a, b) }; return o; };
@@ -279,17 +279,17 @@ async function buildInputs() {
     const k1 = await ad.evaluate(() => ({
       console: document.body.dataset.console, links: document.querySelectorAll('.sidebar_link').length,
       tabs: getComputedStyle(document.getElementById('tabNav')).display, view: document.querySelector('.shell').dataset.view,
-      camp: document.querySelector('.view-tool[data-view="campagne"] .tool-frame').src }));
+      ops: document.querySelector('.view-tool[data-view="operations"] .tool-frame').dataset.src || '' }));
     eq(k1.console, '1', 'console administrateur montée');
-    eq(k1.links, 13, 'menu latéral : 13 entrées (dont Affiches 1er Prix)');
+    eq(k1.links, 11, 'menu latéral : 11 entrées (sans envoi mail)');
     eq(await ad.evaluate(() => !!document.querySelector('.view-tool[data-view="solde"]')), false, 'outil Soldes retiré de la console');
     eq(k1.tabs, 'none', "barre d'onglets masquée");
-    eq(k1.view, 'campagne', 'arrivée sur le tableau de bord (écran Envois)');
-    ok(/campagne\.html\?console=1&tab=envois/.test(k1.camp), 'écran Envois chargé en mode console');
+    eq(k1.view, 'dash', 'arrivée sur le tableau de bord');
+    ok(/operations\.html\?console=1/.test(k1.ops), 'Opérations commerciales en mode console');
+    eq(await ad.evaluate(() => !!document.querySelector('[data-nav="mail"],[data-nav="histo"]')), false, 'aucune entrée d\'envoi mail');
     await ad.waitForFunction(() => /Plan Promo TV non publié/.test(document.getElementById('dashAlerts').textContent), null, { timeout: 30000 });
     const al = await ad.textContent('#dashAlerts');
     ok(/1 magasin\(s\) sans valorisation/.test(al), 'alerte : magasin sans valorisation');
-    ok(/Dernière tournée : 1 alerte/.test(al), 'alerte : dernière tournée');
     ok(/Déposez la valorisation de Conflans/.test(al), 'alerte : valorisation de Conflans absente');
     ok(/Demain/.test(await ad.textContent('#dashGrid')), 'bloc « Demain » affiché');
     await ad.waitForFunction(() => document.querySelectorAll('.week_day:not(.is-loading)').length === 7, null, { timeout: 30000 });
@@ -300,8 +300,8 @@ async function buildInputs() {
     ok(st.view === 'sisto' && st.bar && st.act === 'stocks', 'Gestion des Stocks : SISTO + barre commune');
     await ad.click('.view-tool[data-view="sisto"] [data-stock="perso"]');
     eq(await ad.evaluate(() => document.querySelector('.shell').dataset.view), 'perso', 'Gestion des Stocks : bascule vers Promo Perso');
-    await ad.click('[data-nav="mail"]');
-    eq(await ad.evaluate(() => window.__sec), 'mail', "Réglages d'envoi : fenêtre ouverte");
+    await ad.click('[data-nav="comptes"]');
+    eq(await ad.evaluate(() => window.__sec), 'comptes', 'Comptes utilisateurs : fenêtre ouverte');
     // publication : une seule zone de dépôt, type reconnu
     await ad.click('[data-nav="publier"]');
     eq(await ad.evaluate(() => document.querySelector('.shell').dataset.view), 'publier', 'écran Publier ouvert');
@@ -341,10 +341,10 @@ async function buildInputs() {
     await ad.waitForSelector('.palette_item .palette_sub');
     ok((await ad.textContent('#paletteList')).includes(ean), 'palette : produit retrouvé par EAN');
     await shot(ad, 'v3-palette');
-    await ad.fill('#paletteInput', 'histor');
+    await ad.fill('#paletteInput', 'opérations comm');
     await ad.keyboard.press('Enter');
-    await ad.waitForFunction(() => location.hash === '#histo');
-    ok(await ad.evaluate(() => document.querySelector('.palette_component').hidden), 'palette : commande « Historique » exécutée');
+    await ad.waitForFunction(() => location.hash === '#operations');
+    ok(await ad.evaluate(() => document.querySelector('.palette_component').hidden), 'palette : commande « Opérations » exécutée');
     await ad.keyboard.press('Alt+1');
     await ad.waitForFunction(() => document.querySelector('.sidebar_link.is-active').dataset.nav === 'dash');
     ok(true, 'raccourci Alt+1 : tableau de bord');
@@ -357,51 +357,37 @@ async function buildInputs() {
     await shot(ad, 'console-dashboard');
     await ad.close();
 
-    /* ── 2. Chaîne d'envoi (cadre d'export) ─────────────────── */
-    section('Chaîne d\'envoi : etiquette.html?export=1');
+    /* ── 2. Site Campagnes : générateur (etiquette.html?export=1) ── */
+    section('Site Campagnes : etiquette.html?export=1');
     const e = await ctx.newPage(); watch(e);
     await e.goto(base + 'etiquette.html?export=1', { waitUntil: 'load' });
-    // « Envoyer maintenant » : toutes les offres en cours, un PDF par plan
-    const camp = await e.evaluate(async ({ valo, tv, zip }) => {
+    const camp = (plan, files, extra) => e.evaluate(async ({ valo, plan, files, extra }) => {
       const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      const r = await window.gefecBuildAuto({
-        valo: ab(valo), plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }], pem: [{ data: ab(zip), name: 'centrale.zip' }] },
-        plansToken: 'x1', date: '2026-11-20', catchUp: true, operations: [], sent: [], fmtTV: 'a4', fmtPEM: 'a4',
-      });
-      const out = [];
-      for (const f of r.files) out.push({ id: f.id, pages: f.pages, b64: btoa(String.fromCharCode(...new Uint8Array(await f.blob.arrayBuffer()).slice(0, 4))) });
-      return { files: out };
-    }, { valo: inp.valo.toString('base64'), tv: inp.tv.toString('base64'), zip: inp.zipBuf.toString('base64') });
-    ok(camp.files.length >= 1, 'envoi : au moins un PDF généré');
-    ok(camp.files.every(f => f.b64 === 'JVBERg=='), 'fichiers PDF valides');
-    // envoi automatique : le fichier de corrections du dossier est appliqué
-    const campCorr = await e.evaluate(async ({ tv, key, corr }) => {
-      const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      const r = await window.gefecPlanOffers({
-        plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }, { data: new TextEncoder().encode(corr).buffer, name: 'gefec-corrections.json' }] },
-        plansToken: 'x-corr',
-      });
-      const k = key.replace(/^0+/, '');
-      const o = r.offers.find(x => String(x.ean).replace(/^0+/, '') === k);
-      return o && o.price;
-    }, { tv: inp.tv.toString('base64'), key: c1.key,
-      corr: JSON.stringify({ rows: { [c1.saved[0][1]]: { price: 66.6 } } }) });
-    eq(campCorr, 66.6, 'chaîne d\'envoi : correction du plan publié appliquée');
-    // tournée du jour : seules les offres qui COMMENCENT ce jour-là partent
-    const tour = (date, extra) => e.evaluate(async ({ valo, zip, date, extra }) => {
-      const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      const r = await window.gefecBuildAuto(Object.assign({
-        valo: ab(valo), plans: { pem: [{ data: ab(zip), name: 'centrale.zip' }] }, plansToken: 'x2',
-        date, operations: [], sent: [], fmtPEM: 'a4',
-      }, extra || {}));
-      return { files: r.files.map(f => ({ id: f.id, pages: f.pages })), items: r.items.map(i => i.from), alerts: r.alerts.map(a => a.type) };
-    }, { valo: inp.valo.toString('base64'), zip: inp.zipBuf.toString('base64'), date, extra });
-    const j14 = await tour('2026-11-14');
-    ok(j14.items.length === 2 && j14.items.every(f => f === '2026-11-14'), 'tournée du 14 : uniquement les 2 offres qui commencent le 14');
-    ok(j14.alerts.includes('offres_non_envoyees'), 'offres déjà commencées : signalées, pas envoyées');
-    ok(j14.alerts.includes('sans_operation'), 'tournée : alerte « sans opération » remontée');
-    const j15 = await tour('2026-11-15');
-    eq(j15.files.length, 0, 'tournée du 15 : aucune offre ne commence -> aucun mail');
+      const r = await window.gefecBuildCampagne(Object.assign({ valo: ab(valo), plan,
+        files: files.map(f => ({ name: f.name, data: f.b64 != null ? ab(f.b64) : new TextEncoder().encode(f.text).buffer })),
+        plansToken: 'tk-' + Math.random(), operations: [], fmt: 'a4' }, extra || {}));
+      const head = r.blob ? btoa(String.fromCharCode(...new Uint8Array(await r.blob.arrayBuffer()).slice(0, 4))) : null;
+      return { pages: r.pages, products: r.products, items: r.items, alerts: r.alerts.map(a => a.type), head };
+    }, { valo: (extra && extra.__valo || inp.valo).toString('base64'), plan, files, extra: Object.assign({}, extra, { __valo: undefined }) });
+    const zipF = [{ name: 'centrale.zip', b64: inp.zipBuf.toString('base64') }];
+    const all = await camp('pem', zipF, { period: { mode: 'all', today: '2026-11-13' } });
+    ok(all.products > 0 && all.head === 'JVBERg==', 'PEM « tout le plan » : PDF généré');
+    ok(all.items.every(i => i.to >= '2026-11-13'), 'PEM « tout le plan » : offres en cours et à venir uniquement');
+    const up = await camp('pem', zipF, { period: { mode: 'upcoming', today: '2026-11-13' } });
+    ok(up.items.length > 0 && up.items.every(i => i.from > '2026-11-13'), 'PEM « à venir » : seules les offres qui commencent après aujourd\'hui');
+    ok(up.items.length < all.items.length, 'PEM « à venir » : offres déjà commencées exclues');
+    const rg = await camp('pem', zipF, { period: { mode: 'range', today: '2026-11-01', from: '2026-11-26', to: '2026-11-30' } });
+    ok(rg.items.every(i => i.from <= '2026-11-30' && i.to >= '2026-11-26'), 'PEM « période » : offres qui chevauchent la période');
+    const fini = await camp('pem', zipF, { period: { mode: 'all', today: '2027-01-15' } });
+    eq(fini.products, 0, 'plan terminé : aucune affiche');
+    const a5 = await camp('pem', zipF, { fmt: 'a5', period: { mode: 'all', today: '2026-11-13' } });
+    ok(a5.pages > 0 && a5.pages <= all.pages, 'PEM A5 : PDF généré');
+    // correction du plan publié appliquée
+    const corr = await camp('tv', [{ name: 'tv.pdf', b64: inp.tv.toString('base64') },
+      { name: 'gefec-corrections.json', text: JSON.stringify({ rows: { [c1.saved[0][1]]: { price: 66.6 } } }) }],
+      { period: { mode: 'all', today: '2026-11-13' } });
+    const k = c1.key.replace(/^0+/, '');
+    eq((corr.items.find(i => String(i.ean).replace(/^0+/, '') === k) || {}).price, 66.6, 'correction du plan publié appliquée');
     // TV : prix barré formellement interdit, même quand NOSICA est plus cher
     // (cas réel : TV 50S5L, plan 349,99 €, NOSICA 399,99 €)
     const tvEan = '5901292530358';
@@ -410,26 +396,27 @@ async function buildInputs() {
       cols: [{ key: 'cat', label: ['TECHNO'], w: 62 }, { key: 'brand', label: ['MARQUE'], w: 58 }, { key: 'ref', label: ['REFERENCES'], w: 118, align: 'left' },
         { key: 'ean', label: ['EAN'], w: 74 }, { key: 'price', label: ['PRIX', 'PROMO'], w: 58, fmt: (r) => F.euro(r.price) },
         { key: 'dates', label: ['DATES'], w: 110, fmt: () => '10/11/2026 au 30/11/2026' }] });
-    const tvValo = await F.makeValo([tvEan]);
-    const tvRes = await e.evaluate(async ({ valo, tv }) => {
+    const tvRes = await camp('tv', [{ name: 'tv.pdf', b64: tvPlan.toString('base64') }], { __valo: await F.makeValo([tvEan]), period: { mode: 'all', today: '2026-11-10' } });
+    eq(tvRes.products, 1, 'TV : affiche générée');
+    eq(tvRes.items[0] && tvRes.items[0].price, 349.99, 'TV : prix du plan promo');
+    eq(tvRes.items[0] && tvRes.items[0].oldPrice, null, 'TV : aucun prix NOSICA barré');
+    eq(await e.evaluate(() => { const prev = state.plan; state.plan = 'tv';
+      const html = labelHtml(Object.assign({}, state.plans.tv.products[0], { oldPrice: 399.99 }), 'fa4'); state.plan = prev;
+      return /class="crossed/.test(html); }), false, 'TV : aucun prix barré au rendu, quel que soit le chemin');
+    // CETELEM : seules les pages des produits du magasin
+    const cet = await F.makeAffiche([F.PEM[0], F.PEM[7], F.PEM[1]], { mode: 'code', color: '#0a5' });
+    const cetZip = new JSZip(); cetZip.file('Media 894/cetelem.pdf', cet);
+    const cetB = (await cetZip.generateAsync({ type: 'nodebuffer' })).toString('base64');
+    const cetelem = (fmt) => e.evaluate(async ({ valo, zip, fmt }) => {
       const ab = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
-      const r = await window.gefecBuildAuto({ valo: ab(valo), plans: { tv: [{ data: ab(tv), name: 'tv.pdf' }] }, plansToken: 'tv1',
-        date: '2026-11-10', operations: [], sent: [], fmtTV: 'a4' });
-      const prev = state.plan; state.plan = 'tv';
-      const p = state.plans.tv.products[0];
-      const html = labelHtml(Object.assign({}, p, { oldPrice: 399.99 }), 'fa4');   // même si un prix barré traîne
-      state.plan = prev;
-      return { n: r.items.length, price: r.items[0] && r.items[0].price, old: p.oldPrice, crossed: /class="crossed/.test(html) };
-    }, { valo: tvValo.toString('base64'), tv: tvPlan.toString('base64') });
-    eq(tvRes.n, 1, 'TV : affiche du jour générée');
-    eq(tvRes.price, 349.99, 'TV : prix du plan promo');
-    eq(tvRes.old, null, 'TV : aucun prix NOSICA barré dans la tournée');
-    eq(tvRes.crossed, false, 'TV : aucun prix barré au rendu, quel que soit le chemin');
-    // envoi correctif ciblé : uniquement le plan et les EAN demandés
-    const cible = await tour('2026-11-15', { catchUp: true, onlyPlans: ['pem'], onlyEans: [F.PEM[0].ean] });
-    ok(cible.items.length === 1, 'envoi correctif : seule l\'affiche visée est régénérée');
-    const rattrape = await tour('2026-11-15', { catchUp: true });
-    ok(rattrape.items.length > 1, '« Envoyer maintenant » : rattrape les offres en cours non envoyées');
+      const r = await window.gefecBuildCetelem({ valo: ab(valo), files: [{ name: 'media.zip', data: ab(zip) }], fmt });
+      return { pages: r.pages, products: r.products, eans: r.items.map(i => i.ean) };
+    }, { valo: inp.valo.toString('base64'), zip: cetB, fmt });
+    const c4 = await cetelem('a4');
+    eq(c4.products, 2, 'CETELEM : 2 affiches du magasin sur 3 (EAN absent de la valo écarté)');
+    ok(!c4.eans.includes(F.PEM[7].ean), 'CETELEM : produit hors valorisation exclu');
+    eq(c4.pages, 2, 'CETELEM A4 : une page par affiche');
+    eq((await cetelem('a5')).pages, 1, 'CETELEM A5 : 2 affiches par feuille');
     await e.close();
 
     /* ── 3. Masques ──────────────────────────────────────────── */
@@ -547,7 +534,119 @@ async function buildInputs() {
     eq(pq.tabs, 'none', 'outil dédié : pas d\'onglets de plans');
     await pp.close();
 
+    /* ── 5. Site Campagnes : parcours du directeur (Supabase simulé) ── */
+    section('Site Campagnes : parcours du directeur');
+    const day = 864e5, isoAgo = (n) => new Date(Date.now() - n * day).toISOString();
+    const cetZip2 = new JSZip(); cetZip2.file('cetelem.pdf', await F.makeAffiche([F.PEM[0], F.PEM[7], F.PEM[1]], { mode: 'code' }));
+    const FX = { 'valorisations/butlongwy/valorisation.pdf': inp.valo, 'shared/plans/pem/centrale.zip': inp.zipBuf,
+      'shared/plans/tv/tv.pdf': inp.tv, 'shared/cetelem/01_media.zip': await cetZip2.generateAsync({ type: 'nodebuffer' }),
+      'shared/masks/manifest.json': Buffer.from('{"masks":[]}') };
+    const SB_STUB = `window.supabase = { createClient() {
+      const DB = window.__DB; let session = null; const wr = window.__writes = [];
+      const q = (t) => { let rows = (DB[t] || []).slice(); const o = {
+        select: () => o, order: () => o, eq: (c, v) => { rows = rows.filter(r => r[c] === v); return o; },
+        in: (c, vs) => { rows = rows.filter(r => vs.includes(r[c])); return o; },
+        single: () => Promise.resolve({ data: rows[0] || null }), maybeSingle: () => Promise.resolve({ data: rows[0] || null }),
+        upsert: (row) => { wr.push([t, row]); DB[t] = (DB[t] || []).filter(r => !(r.store_id === row.store_id && r.campagne === row.campagne)).concat([row]); return Promise.resolve({ error: null }); },
+        then: (a, b) => Promise.resolve({ data: rows }).then(a, b) }; return o; };
+      return {
+        auth: { getSession: async () => ({ data: { session } }), getUser: async () => ({ data: { user: session && session.user } }),
+          signInWithPassword: async ({ email, password }) => {
+            if (email === 'butlongwy@vps.gefec.local' && password === 'secret123') { session = { user: { id: 'u1' } }; return { data: session, error: null }; }
+            return { error: { message: 'Invalid login credentials' } }; },
+          signOut: async () => { session = null; } },
+        from: q, rpc: async () => ({ data: 'butlongwy' }),
+        storage: { from: (b) => ({
+          download: async (p) => { const r = await fetch('/__fx/' + b + '/' + p); return r.ok ? { data: await r.blob() } : { error: { message: '404' } }; },
+          list: async (d) => ({ data: (DB.__lists[d] || []).map(n => ({ name: n, id: n })) }), upload: async () => ({ error: null }) }) } };
+    } };`;
+    const openSite = async (db) => {
+      const sp = await ctx.newPage(); watch(sp);
+      await sp.addInitScript((db) => { window.__DB = db; }, db);
+      await sp.route(/\/vendor\/supabase\.js$/, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: SB_STUB }));
+      await sp.route(/\/__fx\//, r => { const k = decodeURIComponent(new URL(r.request().url()).pathname.replace(/^\/__fx\//, ''));
+        return FX[k] ? r.fulfill({ body: FX[k] }) : r.fulfill({ status: 404, body: '' }); });
+      await sp.goto(base + 'campagnes/index.html', { waitUntil: 'load' });
+      await sp.waitForSelector('#ecranAuth:not(.hide)');
+      return sp;
+    };
+    const DB = {
+      profiles: [{ user_id: 'u1', role: 'vps_director', display_name: 'BUT Longwy', username: 'vps-butlongwy', store_id: null }],
+      valorisations: [{ store_id: 'butlongwy', file_path: 'butlongwy/valorisation.pdf', file_name: 'valorisation.pdf', ean_count: 25, updated_at: isoAgo(2) }],
+      shared_docs: [{ id: 'plan-promo-pem', file_path: 'plans/pem/centrale.zip', file_name: 'centrale.zip', updated_at: isoAgo(1) },
+        { id: 'plan-promo-tv', file_path: 'plans/tv/tv.pdf', file_name: 'tv.pdf', updated_at: isoAgo(1) },
+        { id: 'affiches-cetelem', file_path: 'cetelem/', file_name: 'Média 894 · 1 fichier(s)', updated_at: isoAgo(3) }],
+      campagne_impressions: [{ store_id: 'butlongwy', campagne: 'pem', printed_at: isoAgo(4), published_at: isoAgo(6), details: {} }],
+      operations: [], __lists: { cetelem: ['01_media.zip'] },
+    };
+    const sp = await openSite(DB);
+    await sp.fill('#loginId', 'butlongwy'); await sp.fill('#loginPass', 'mauvais1');
+    await sp.click('#loginBtn');
+    await sp.waitForSelector('#loginErr:not(.hide)');
+    ok(true, 'connexion refusée : mauvais mot de passe');
+    await sp.fill('#loginPass', 'secret123'); await sp.click('#loginBtn');
+    await sp.waitForSelector('#ecranBoard:not(.hide) .camp_card');
+    const bd = await sp.evaluate(() => ({ valo: document.getElementById('valoBody').textContent,
+      cards: [...document.querySelectorAll('.camp_card')].map(c => ({ id: c.dataset.camp, off: c.disabled, txt: c.textContent })) }));
+    ok(/Valorisation à jour/.test(bd.valo) && /Valable jusqu'au/.test(bd.valo), 'valorisation à jour affichée en premier');
+    eq(bd.cards.map(c => c.id).join(','), 'pem,tv,star,cetelem,premier', '5 campagnes : PEM, TV, Star, CETELEM, 1er Prix');
+    const card = (id) => bd.cards.find(c => c.id === id);
+    ok(/Publié le/.test(card('pem').txt) && /Nouveau plan publié depuis votre impression/.test(card('pem').txt), 'PEM : date de publication + « nouveau plan »');
+    ok(/Pas encore imprimée/.test(card('tv').txt) && !card('tv').off, 'TV : publiée, pas encore imprimée');
+    ok(card('star').off && /Pas encore publiée/.test(card('star').txt), 'Star non publiée : verrouillée');
+    ok(/Média 894/.test(card('cetelem').txt), 'CETELEM : numéro de média affiché');
+    await sp.click('[data-camp="pem"]');
+    await sp.waitForSelector('#ecranCamp:not(.hide)');
+    ok(/publié par l'administrateur le/.test(await sp.textContent('#campPub')), 'écran campagne : date de publication du plan');
+    ok(/Nouveau plan/.test(await sp.textContent('#campNotice')), 'écran campagne : alerte nouveau plan');
+    ok(await sp.isVisible('#perCard'), 'PEM : choix de la période proposé');
+    await sp.click('[data-fmt="a5"]');
+    await sp.click('[data-per="range"]');
+    await sp.fill('#perFrom', '2026-11-12'); await sp.fill('#perTo', '2026-11-25');
+    await sp.click('#btnGen');
+    await sp.waitForSelector('#genResult .result_count, #genResult .is-bad', { timeout: 120000 });
+    const res = await sp.evaluate(() => ({ txt: document.getElementById('genResult').textContent,
+      dl: (document.querySelector('#genResult a[download]') || {}).download || '', imp: window.__writes.find(w => w[0] === 'campagne_impressions') }));
+    ok(/affiche/.test(res.txt) && /format A5/.test(res.txt), 'PEM : affiches générées en A5 (' + res.txt.slice(0, 60) + ')');
+    ok(/affiches-pem-2026-11-12-au-2026-11-25-a5/.test(res.dl), 'PDF téléchargeable, nommé selon la période');
+    ok(res.imp && res.imp[1].campagne === 'pem' && res.imp[1].store_id === 'butlongwy', 'impression enregistrée (date de publication mémorisée)');
+    await sp.click('#btnAccueil');
+    await sp.waitForSelector('#ecranBoard:not(.hide)');
+    ok(/Imprimée le/.test(await sp.textContent('[data-camp="pem"]')), 'tableau de bord : PEM marquée imprimée');
+    await sp.click('[data-camp="cetelem"]');
+    await sp.waitForSelector('#ecranCamp:not(.hide)');
+    ok(!(await sp.isVisible('#perCard')) && await sp.isVisible('#fullCard'), 'CETELEM : toute la campagne, sans choix de période');
+    await sp.click('[data-fmt="a4"]');
+    await sp.click('#btnGen');
+    await sp.waitForSelector('#genResult .result_count, #genResult .is-bad', { timeout: 120000 });
+    eq((await sp.textContent('#genResult .result_count')).replace(/\D/g, ''), '2', 'CETELEM : 2 affiches du magasin');
+    await shot(sp, 'campagnes-resultat');
+    await sp.close();
+    // valorisation de plus de 20 jours : tout est verrouillé
+    const old = await openSite(Object.assign({}, DB, { valorisations: [Object.assign({}, DB.valorisations[0], { updated_at: isoAgo(25) })] }));
+    await old.fill('#loginId', 'butlongwy'); await old.fill('#loginPass', 'secret123'); await old.click('#loginBtn');
+    await old.waitForSelector('#ecranBoard:not(.hide) .camp_card');
+    ok(/trop ancienne : 25 jours/.test(await old.textContent('#valoBody')), 'valorisation de 25 jours : alerte');
+    ok(await old.evaluate(() => [...document.querySelectorAll('.camp_card')].every(c => c.disabled)), 'valorisation > 20 jours : aucune campagne accessible');
+    ok(await old.isVisible('#valoDrop'), 'zone de dépôt de la valorisation proposée');
+    await old.evaluate(() => { location.hash = 'pem'; });
+    await old.waitForTimeout(300);
+    ok(await old.isVisible('#ecranBoard') && !(await old.isVisible('#ecranCamp')), 'accès direct #pem refusé');
+    await shot(old, 'campagnes-valo-perimee');
+    await old.close();
+
     section('Erreurs JavaScript');
+    // syntaxe de tous les scripts du site (analysés sans être exécutés)
+    const jsFiles = fs.readdirSync(ROOT).filter(f => /\.js$/.test(f)).concat(['campagnes/js/app.js', 'campagnes/js/config.js']);
+    const syn = await ctx.newPage();
+    await syn.goto(base + 'favicon.svg').catch(() => {});
+    const bad = await syn.evaluate(async (list) => {
+      const out = [];
+      for (const f of list) { const t = await (await fetch('/' + f)).text(); try { new Function(t); } catch (e) { out.push(f + ' : ' + e.message); } }
+      return out;
+    }, jsFiles);
+    eq(bad.join(' | '), '', 'syntaxe des scripts (' + jsFiles.length + ' fichiers)');
+    await syn.close();
     eq(errors.length, 0, 'aucune erreur dans la console' + (errors.length ? ' : ' + errors.slice(0, 5).join(' | ') : ''));
   } catch (err) {
     fail++; failures.push('exception : ' + (err && err.stack || err));

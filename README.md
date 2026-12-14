@@ -10,8 +10,8 @@ claire et professionnelle. Fusion des deux outils existants (Outil-Promo-GEFEC +
 | --- | --- |
 | **Plan promo dont la mise en page change** | Le PDF est lu **deux fois** par `plan-parser.js` : le lecteur historique (format habituel) et un lecteur **adaptatif** qui reconnaît les colonnes à leur intitulé (synonymes compris : « Code EAN », « Prix de vente promo TTC », « Période de validité », « PA HT », « Remise arrière »…), où qu'elles soient. Le meilleur des deux fait foi, l'autre sert de contre-lecture. |
 | **Contrôle de lecture** | Chaque plan affiche ce que l'outil a compris : produits, prix et dates lus, colonnes reconnues, anomalies. Chaque prix est confronté au prix NOSICA (un « prix promo » à 42 € sur un produit à 899 € est bloqué). |
-| **Lignes douteuses** | Classées *sûre / à vérifier / à corriger*. Une ligne « à corriger » (prix illisible, contradictoire ou incohérent) n'est **jamais cochée ni envoyée automatiquement** : elle attend une correction dans le tableau. |
-| **ZIP de la centrale** | Plan promo + affiches déjà faites, dans un seul ZIP (sous-dossiers acceptés). Les affiches sont **rattachées à leur produit** (EAN imprimé, EAN dans le nom du fichier, ou référence + prix) et **remplacent obligatoirement** l'affiche générée : aperçu, impression, PDF téléchargé, campagne mail et tournée automatique. Une affiche non reconnue se rattache à la main. |
+| **Lignes douteuses** | Classées *sûre / à vérifier / à corriger*. Une ligne « à corriger » (prix illisible, contradictoire ou incohérent) n'est **jamais cochée ni imprimée sur le site Campagnes** : elle attend une correction dans le tableau. |
+| **ZIP de la centrale** | Plan promo + affiches déjà faites, dans un seul ZIP (sous-dossiers acceptés). Les affiches sont **rattachées à leur produit** (EAN imprimé, EAN dans le nom du fichier, ou référence + prix) et **remplacent obligatoirement** l'affiche générée : aperçu, impression, PDF téléchargé et site Campagnes. Une affiche non reconnue se rattache à la main. |
 | **Plan en Excel / CSV** | Accepté aussi, avec les mêmes contrôles. |
 | **Contrôle avant publication** | Dans ⚙️ Plans promo & documents, le fichier choisi est lu avant d'être publié : l'administrateur voit le rapport et doit confirmer s'il reste des points bloquants. |
 | **Interface** | Charte commune claire / sombre (bouton en haut à droite, mémorisé), en-tête compact, onglets TV / PEM / Star, tableau filtrable (à vérifier, affiche centrale, non cochés) avec recherche, aperçu à côté des réglages avec zoom, téléchargement du PDF des affiches, export CSV. |
@@ -27,21 +27,16 @@ Le rôle du compte connecté (table `profiles`) décide de l'interface servie �
 `app-auth.js` appelle `applyUserMode()` **avant** que la coque ne charge le
 moindre outil, pour qu'aucun cadre ne démarre dans le mauvais mode.
 
-> Depuis la mise en place de l'envoi automatique, le magasin a **trois états**
-> possibles, décidés par lui-même à la première connexion (voir « Le magasin
-> choisit »). Le tableau ci-dessous décrit le magasin qui imprime lui-même.
-
 | | **Magasin** (`role = store`) | **Administrateur / directeur régional** |
 | --- | --- | --- |
 | Valorisation | **Obligatoire et de moins de 4 semaines** : un portail bloque tout accès tant qu'elle n'est pas déposée | Aucun barrage |
-| Outils servis | Affiches CETELEM · Plan Promo TV, PEM & Star · Soldes Magasin | Les cinq outils magasin + **Envoi Campagne Mail** (administrateur seul) |
+| Outils servis | Affiches CETELEM · Plan Promo TV, PEM & Star · Soldes Magasin | Les outils magasin + **Opérations commerciales** (administrateur seul) |
 | Plan Promo | Onglets TV / PEM / Star, **trois choix** (type d'affiche, format, papier) et l'aperçu — croisement automatique, ni fichiers ni tableau produits ni réglages | Outil complet (étapes 1 à 4) |
 | Promo Perso · SISTO Checker | Hors périmètre : carte, onglet et vue retirés du document | Accessibles |
 | Soldes Magasin | Fichiers Média Centrale **publiés par l'administrateur** (lecture seule) ; le magasin n'apporte que son regroupement | Dépôt libre des deux jeux de fichiers |
-| Affiches par mail | Reçues par le directeur, prêtes à imprimer | Tournée automatique de 6 h (ou « ✉️ Envoyer maintenant » dans l'écran Envois) |
-| Envoi Campagne Mail | Hors périmètre : carte, onglet et vue retirés du document | **Réservé à l'administrateur** (les directeurs régionaux ne l'ont pas) : la liste des magasins, un bouton par magasin, les affiches en pièces jointes |
+| Affiches des campagnes | Imprimées par le directeur, quand il le décide, sur le **site Campagnes** (`campagnes/`) — plus aucun mail | Publication des plans ; le directeur imprime lui-même |
 | Ruban d'état (valorisation, documents) | Masqué | Remplacé par la console administrateur |
-| Accueil | Cartes des outils | **Cases de réglages** : documents, valorisations, campagne, envois, comptes, masques — les outils restent sur la barre d'onglets |
+| Accueil | Cartes des outils | **Cases de réglages** : documents, valorisations, opérations, comptes, masques — les outils restent sur la barre d'onglets |
 | Pop-ups | Aucun | Rappels « document partagé » à l'ouverture d'un outil |
 
 Le cloisonnement est **côté interface** : il retire ce qui n'a pas lieu d'être
@@ -57,7 +52,7 @@ seule barrière sur les données (valorisations, documents partagés, comptes).
 | **Affiches 1er Prix** | Outil **dédié** (`etiquette.html?plan=premier`). L'administrateur publie les **listes 1er Prix** de la centrale (Excel, une par univers : Électro, Meuble & Déco…) depuis « Publier les plans » ; chaque magasin les voit **croisées avec sa valorisation** et imprime les affiches **1ER PRIX** (A4 / A5, papier blanc ou pré-imprimé) : titre (sous-famille en Électro, famille ailleurs), marque / référence, prix de la liste, code-barres EAN-13, éco-participation. **Jamais de prix barré** : verrou au rendu (`NO_CROSSED_PLANS`), colonne « ancien prix » neutralisée, masque sans emplacement de prix barré. Les références de l'onglet « à retirer » sont signalées. | Oui |
 | **Promo Perso** | Outil **dissocié** du plan promo national : le magasin compose lui-même sa sélection (recherche dans la base article, import d'une liste de codes EAN, ou **récupération des EAN filtrés dans SISTO Checker**), saisit ses prix promo et imprime les mêmes affiches. | Non |
 | **Soldes Magasin** | Déduplique le listing magasin vs Média Centrale, imprimable. | Non |
-| **Envoi Campagne Mail** | **Administrateur uniquement.** Liste tous les magasins ; pour chacun un bouton qui contrôle la valorisation (**moins de 20 jours**), croise les plans promo publiés, génère **un PDF d'affiches par plan** (TV, PEM et Star) et envoie le mail au magasin avec les PDF **en pièces jointes**. Aucune application tierce. | Oui (celle du magasin visé) |
+| **Opérations commerciales** | **Administrateur uniquement.** Les opérations (nom, du, au, masque des offres PROMO, masque des offres BON PLAN), sur une frise et en liste : elles décident du masque des affiches TV / PEM imprimées sur le site Campagnes. | Non |
 | **SISTO Checker** | Relit l'édition PDF « Situation Stocks des Encours Fournisseurs » du magasin et permet de **filtrer et trier** les références sur tous leurs critères : stock expo / dépôt, disponible à la vente, disponible à terme, commandes, média, gamme, famille, marque, verrouillage, ventes M à M-3, prix, marge… Export CSV et impression. Le bouton **« ⭐ Envoyer vers Promo Perso »** enregistre les EAN du filtre courant pour les récupérer d'un clic dans **Promo Perso**. | Non |
 
 ## Architecture
@@ -81,16 +76,16 @@ seule barrière sur les données (valorisations, documents partagés, comptes).
   tableau produits et réglages sont masqués (les nœuds restent en place, le
   moteur continue d'y écrire), `goStep()` ramène toujours aux étiquettes et le
   croisement se fait tout seul dès que plan promo et valorisation sont là.
-- `campagne.html` + `campagne.js` — l'outil **Envoi Campagne Mail**, autonome et
-  réservé à l'administrateur (voir plus bas). Chargé en iframe par la coque, à
-  la première ouverture seulement.
+- `operations.html` + `operations.js` — les **Opérations commerciales**, réservées
+  à l'administrateur. Chargé en iframe par la coque, à la première ouverture
+  seulement.
 - `sisto.html` — l'outil **SISTO Checker**, complet et autonome. Chargé en iframe
   par la coque. Il ne dépend ni de la valorisation ni d'un document publié par
   l'administrateur : chaque utilisateur y dépose son propre SISTO.
 - `base-eco.js` — base article NOSICA (éco-participations, libellés, prix de
   vente), **seule source de la base** : régénérée chaque nuit par GitHub Actions
   depuis la base en ligne et chargée automatiquement au démarrage, partout (outils
-  et envois par mail). Aucun fichier ne peut être déposé à la main. L'administrateur
+  et site Campagnes). Aucun fichier ne peut être déposé à la main. L'administrateur
   peut relancer la mise à jour à tout moment (case **Base NOSICA** de l'accueil).
 
 ### SISTO Checker → Promo Perso
@@ -135,9 +130,9 @@ bord** d'arrivée.
 
 | Menu | Contenu |
 | --- | --- |
-| **Pilotage** | 🏠 **Tableau de bord** : bloc **Demain** (offres qui démarrent, lignes bloquées, magasins qui ne recevront rien et pourquoi), plans publiés, dernière tournée de 6 h, valorisations des magasins, valorisation de Conflans, alertes cliquables — au-dessus de l'écran Envois (calendrier 45 jours, 👁 Aperçu, ✉️ Envoyer maintenant, ▶️ Lancer la tournée du jour) · 📤 **Publier les plans** · 🕘 **Historique des envois** |
+| **Pilotage** | 🏠 **Tableau de bord** : bloc **Demain** (offres qui démarrent, lignes bloquées), 7 prochains jours, plans publiés (date et heure de publication), valorisations des magasins, valorisation de Conflans, alertes cliquables · 📤 **Publier les plans** |
 | **Mon magasin** | Plan Promo TV · PEM · Star, Affiches CETELEM, **Gestion des Stocks de Conflans** (SISTO Checker + Promo Perso, une barre pour passer de l'un à l'autre ; « Envoyer vers Promo Perso » dans SISTO y bascule seul) |
-| **Réglages** | 📅 Opérations & envoi auto · fenêtres Valorisations des magasins, Réglages d'envoi, Comptes, Base NOSICA, Masques |
+| **Réglages** | 📅 Opérations commerciales · fenêtres Valorisations des magasins, Comptes, Base NOSICA, Masques |
 
 **Publier les plans** : le seul endroit où l'on publie. Une zone de dépôt ;
 chaque fichier est lu par le moteur d'étiquettes (cadre caché
@@ -163,66 +158,43 @@ tant que le plan n'est pas republié ou corrigé.
 
 **Valorisation de Conflans** : celle de l'administrateur, déposée dans le dépôt
 des magasins (bucket `valorisations`, `conflansmag/valorisation.pdf`) — un seul
-fichier sert ses outils et la tournée de 6 h de Conflans.
-
-Plus de mail d'alerte à l'administrateur : les alertes de la tournée restent
-dans `auto_runs`, affichées par le tableau de bord et l'historique.
+fichier sert ses outils et le site Campagnes de Conflans.
 
 Les directeurs régionaux gardent l'interface habituelle ; l'outil Plan Promo
 n'a plus de dépôt manuel (les plans n'arrivent que par la publication).
 
 ### Espace magasin
 
-En tête, **Aujourd'hui** : le nombre d'affiches à mettre en place ce jour,
-**🖨 Imprimer les affiches du jour** (le PDF du mail de 6 h), la liste des
-affiches à retirer s'il y en a, et **🗂 Tout imprimer** (offres en
-cours et à venir — aussi en lien dans chaque mail). La valorisation affiche
-son statut (**À jour** / **À remplacer** au-delà de 20 jours) ; la zone de
-dépôt n'apparaît que lorsqu'il faut déposer.
+La valorisation affiche son statut (**À jour** / **À remplacer** au-delà de
+20 jours : les campagnes sont alors verrouillées) ; la zone de dépôt n'apparaît
+que lorsqu'il faut déposer. Le bouton **Imprimer mes affiches** ouvre le site
+Campagnes.
 
-## L'outil « ✉️ Envoi Campagne Mail » (administrateur)
+## Site directeurs « Campagnes promo » (`campagnes/`)
 
-Les affiches ne partent plus en bloc : **chaque affiche TV ou PEM part le jour
-où son offre démarre**, sur le masque de l'opération commerciale en cours, et
-**une seule fois** par magasin. Pas d'affiche à mettre en place : pas de mail.
+Plus aucun envoi de mail : le directeur **garde la main** et imprime ce qu'il
+veut, quand il le veut. Site autonome, sur le modèle du site Ventes privées &
+Soldes.
 
-### Trois onglets
-
-| Onglet | Contenu |
+| Étape | Fonctionnement |
 | --- | --- |
-| **📅 Opérations** | Les opérations commerciales (nom, du, au, **masque des offres PROMO**, **masque des offres BON PLAN** — officiels ou masques perso), sur une frise et en liste. En dessous, les **réglages de l'envoi automatique** : activation, date de mise en service, papier, objet et message du mail. |
-| **📬 Envois programmés** | Le calendrier des 45 prochains jours : pour chaque jour, les offres qui démarrent, leur type (PROMO / BON PLAN), le masque retenu. Puis les magasins : **👁 Aperçu** (télécharge ce que le magasin recevra le jour choisi), **✉️ Envoyer maintenant**, **▶️ Lancer la tournée du jour**. |
-| **🕘 Historique** | Les tournées (automatiques ou manuelles, statut, magasins servis, alertes) et les 60 derniers mails. |
+| Connexion | Identifiant + mot de passe. Les comptes directeurs VP/Soldes (`<identifiant>@vps.gefec.local`) sont **rattachés automatiquement** au magasin du même identifiant (`campagne_link_store()`) ; les comptes magasin (`<identifiant>@gefec.local`) et l'administrateur fonctionnent aussi. Création de compte : fonction Edge `vps-signup`. |
+| 1. Valorisation | Affichée **en premier** : date de mise en ligne, âge, références, date limite. **Plus de 20 jours (ou absente) : aucune campagne accessible**, le directeur dépose sa valorisation à jour (PDF ou XPS) sur place. |
+| 2. Campagne | Cinq cases : **PEM**, **TV**, **Produits Star**, **CETELEM**, **1er Prix**. Chacune affiche la **date et l'heure de publication** du plan par l'administrateur ; si un plan a été publié **après la dernière impression** du magasin, la case l'annonce (« 🆕 Nouveau plan publié depuis votre impression du … »). Une campagne non publiée est verrouillée. |
+| 3. Format | **A4 ou A5, campagne par campagne** (ex. TV en A5, PEM en A4) ; le choix est mémorisé. |
+| 4. Période (PEM, TV) | **Plan complet** (offres déjà lancées + à venir), **à venir uniquement**, ou **une période** (du … au … : offres actives sur la période). Star, CETELEM et 1er Prix : **toute la campagne**. |
+| 5. Affiches | PDF prêt à imprimer (ouvrir / télécharger) et liste des produits. Seuls les produits présents dans la valorisation sortent ; les lignes bloquées du plan sont écartées et signalées. L'impression est notée (`campagne_impressions`, avec la date de publication du plan imprimé). |
 
-### Les règles
+Règles conservées : masque par produit (PROMO si le prix du plan est sous le
+prix NOSICA, sinon BON PLAN ; masque de l'**opération commerciale** qui couvre
+le début de l'offre), prix NOSICA barré **PEM uniquement**, **jamais de prix
+barré en TV ni en 1er Prix**, affiches de la centrale reprises telles quelles,
+corrections du plan publié appliquées.
 
-| Règle | Détail |
-| --- | --- |
-| Quand | Chaque matin à **6 h pile** (heure de Paris) : le planificateur de Supabase (pg_cron) appelle la fonction Edge `cron-auto-run`, qui lance aussitôt la tournée GitHub Actions (`.github/workflows/envoi-auto-affiches.yml`) — [`supabase/add-tournee-6h.sql`](./supabase/add-tournee-6h.sql). Le planificateur de GitHub, qui décale ses tâches de plusieurs heures, ne sert plus que de secours : une seule tournée automatique par jour. |
-| Quelles offres | Celles qui **commencent ce jour-là** (début = J), postérieures à la **mise en service** et **jamais envoyées** à ce magasin. Une offre déjà commencée et jamais envoyée (plan publié en retard) **ne part pas** : elle est signalée à l'administrateur, qui peut l'envoyer avec « Envoyer maintenant ». Un magasin reçoit **au plus un mail de tournée par jour**. |
-| Doublons | Clé `plan + EAN + du + au + prix` mémorisée dans `auto_sent` : une offre reprise à l'identique d'un plan promo à l'autre ne repart jamais ; si le prix ou les dates changent, l'affiche repart. |
-| PROMO ou BON PLAN | Prix du plan **inférieur** au prix de vente de la base NOSICA → PROMO ; sinon BON PLAN. Le prix imprimé est **toujours celui du plan promo**. Prix NOSICA barré : **PEM uniquement**. **Plan TV : aucun prix barré, jamais** (verrou au rendu de l'affiche, qui couvre l'outil, les campagnes et la tournée). |
-| Masque | Celui de l'opération qui couvre la **date de début** de l'offre. Aucune opération → PROMO DU MOMENT / BON PLAN, et alerte. |
-| Destinataires | Les magasins qui ont donné leur adresse (`stores.email`), au format qu'ils ont choisi (A4 / A5 par plan). |
-| Valorisation | Plus de **20 jours** → rien n'est envoyé au magasin, alerte à l'administrateur. |
-| Alertes | **Aucun mail** : valorisation périmée ou absente, offre sans opération, masque introuvable, échec d'envoi, base NOSICA non vérifiée depuis 48 h s'affichent sur le tableau de bord et dans l'historique. |
-
-### Architecture
-
-- `auto-engine.js` — le moteur (réglages, opérations, croisement, dépôt, mail,
-  mémorisation, journal). **Le même code** sert l'outil admin et la tournée.
-- `etiquette.html?export=1` — `gefecBuildAuto()` génère les affiches du jour
-  d'un magasin (masque **par produit**), `gefecPlanOffers()` liste les offres
-  pour le calendrier.
-- `auto-run.html` + `scripts/run-auto.js` — la tournée sans écran : Chromium
-  (Playwright) ouvre la page, se connecte avec un **compte robot
-  administrateur**, et lance `runDay()`.
-- Mail : fonction Edge `send-campagne-mail`, inchangée (pièces jointes
-  `<code magasin>/campagne/auto-tv.pdf` et `auto-pem.pdf`).
-- Tables : `operations`, `auto_sent`, `auto_runs` ; réglages dans
-  `app_settings` (clé `auto`) — [`supabase/add-envoi-auto.sql`](./supabase/add-envoi-auto.sql).
-
-Mise en place : étape 8 de [`supabase/SETUP.md`](./supabase/SETUP.md).
+Architecture : `campagnes/index.html`, `campagnes/js/app.js`,
+`campagnes/js/config.js` (clé publique seulement) ; le moteur reste
+`etiquette.html?export=1` (`gefecBuildCampagne()`, `gefecBuildCetelem()`),
+chargé dans un cadre caché. Base : [`supabase/add-campagnes-directeurs.sql`](./supabase/add-campagnes-directeurs.sql).
 
 ## Site directeurs « Ventes privées & Soldes » (`directeurs/`)
 
@@ -246,7 +218,6 @@ Mise en place : étape 11 de [`supabase/SETUP.md`](./supabase/SETUP.md).
 | Document | Public | Régénération |
 | --- | --- | --- |
 | `docs/Tutoriel-Directeurs-GEFEC.pdf` | **Directeurs de magasin** — 9 pages : une page de présentation, puis deux pages par outil (à quoi il sert, la marche à suivre, une capture annotée, un mémo « 30 secondes »). | `node scripts/make-tutoriel.js` |
-| `docs/Tuto-Envoi-Campagne-Mail.pdf` | **Administrateur** — 11 pages : la mise en place de l'outil « Envoi Campagne Mail » (Supabase, réglages, voie d'envoi), le déroulé d'une campagne, un tableau de dépannage et une check-list. | `node scripts/make-tuto-campagne.js` |
 | `docs/Guide-Utilisation-GEFEC.pdf` | Magasins & directeurs régionaux — connexion, valorisation, principes généraux. | `node scripts/make-guide.js` |
 | `docs/Guide-Outil-Promo-GEFEC.pdf` | Outil promo (historique). | `node scripts/make-flyer.js` |
 

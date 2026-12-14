@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUT — Campagnes · Directeurs</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css">
+<script src="../vendor/supabase.js"></script>
+<script src="../vendor/pdf.min.js"></script>
+<script src="../vendor/jszip.min.js"></script>
+<script src="../xps-valo.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- Barre de navigation -->
+  <nav class="nav_component">
+    <div class="nav_container">
+      <div class="nav_brand">
+        <img class="nav_brand-logo" src="favicon.svg" alt="">
+        <div>
+          <div class="nav_brand-title">Campagnes promo</div>
+          <div class="nav_brand-sub">Espace directeurs BUT</div>
+        </div>
+      </div>
+      <div class="nav_user hide" id="navUser">
+        <button class="button is-small hide" id="btnAccueil" type="button">← Mes campagnes</button>
+        <span class="nav_user-name" id="navNom"></span>
+        <button class="button is-small" id="btnDeconnexion" type="button">Déconnexion</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-wrapper">
+
+    <!-- ═══ 1. Connexion / création de compte ═══ -->
+    <section class="section_auth hide" id="ecranAuth">
+      <div class="padding-global padding-section-medium">
+        <div class="container-small">
+          <div class="auth_card">
+            <h1 class="auth_title">Imprimer mes campagnes</h1>
+            <p class="text-color-secondary text-size-small">PEM, TV, Produits Star, CETELEM et 1er Prix : connectez-vous avec l'identifiant et le mot de passe de votre espace directeur (le même que pour les Ventes privées &amp; Soldes).</p>
+            <div class="auth_tabs" role="tablist">
+              <button class="auth_tab is-active" data-auth-tab="login" type="button" role="tab">Se connecter</button>
+              <button class="auth_tab" data-auth-tab="signup" type="button" role="tab">Créer un compte</button>
+            </div>
+            <form id="formLogin" autocomplete="on">
+              <div class="form_error hide" id="loginErr"></div>
+              <label class="form_field"><span class="form_label">Identifiant</span>
+                <input class="form_input" id="loginId" autocomplete="username" required placeholder="ex : butlongwy"></label>
+              <label class="form_field"><span class="form_label">Mot de passe</span>
+                <input class="form_input" id="loginPass" type="password" autocomplete="current-password" required></label>
+              <button class="button is-primary is-full" id="loginBtn" type="submit">Se connecter</button>
+            </form>
+            <form id="formSignup" class="hide" autocomplete="off">
+              <div class="form_error hide" id="signupErr"></div>
+              <label class="form_field"><span class="form_label">Identifiant</span>
+                <input class="form_input" id="signupId" required placeholder="ex : butlongwy">
+                <span class="form_hint">Le nom de votre magasin : votre valorisation y sera rattachée.</span></label>
+              <label class="form_field"><span class="form_label">Mot de passe</span>
+                <input class="form_input" id="signupPass" type="password" autocomplete="new-password" required minlength="8">
+                <span class="form_hint">8 caractères minimum.</span></label>
+              <label class="form_field"><span class="form_label">Confirmer le mot de passe</span>
+                <input class="form_input" id="signupPass2" type="password" autocomplete="new-password" required minlength="8"></label>
+              <button class="button is-primary is-full" id="signupBtn" type="submit">Créer mon compte</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 2. Tableau de bord : valorisation + campagnes ═══ -->
+    <section class="section_board hide" id="ecranBoard">
+      <div class="padding-global padding-section-small">
+        <div class="container-medium">
+          <h1 class="board_title">Bonjour <span id="boardMag"></span></h1>
+          <p class="text-color-secondary">Vérifiez d'abord votre valorisation, puis choisissez la campagne à imprimer.</p>
+
+          <!-- Étape 1 : valorisation du magasin -->
+          <div class="card_component" id="valoCard">
+            <div class="card_head"><div class="card_step" id="valoStep">1</div><div class="card_title">Valorisation de votre magasin</div></div>
+            <div class="valo_body" id="valoBody"><div class="busy_component"><span class="busy_spinner"></span>Lecture…</div></div>
+            <div class="valo_drop hide" id="valoDrop" tabindex="0" role="button" aria-label="Déposer la valorisation">
+              <div class="valo_drop-title">Déposer ma valorisation à jour</div>
+              <div class="text-size-small text-color-secondary">PDF NOSICA « Valorisation du stock » (ou XPS) — glissez-le ici ou cliquez.</div>
+              <div class="valo_drop-msg" id="valoMsg"></div>
+            </div>
+            <input type="file" id="valoInput" class="hide" accept=".pdf,.xps,.oxps,application/pdf">
+          </div>
+
+          <!-- Étape 2 : campagnes -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step" id="campStep">2</div><div class="card_title">Quelle campagne voulez-vous imprimer ?</div></div>
+            <div class="camp_grid" id="campGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ 3. Une campagne : format, période, impression ═══ -->
+    <section class="section_camp hide" id="ecranCamp">
+      <div class="padding-global padding-section-small">
+        <div class="container-medium">
+          <header class="camp_header">
+            <div class="camp_header-icon" id="campIcon"></div>
+            <div>
+              <h1 class="camp_title" id="campTitre"></h1>
+              <div class="camp_pub" id="campPub"></div>
+            </div>
+          </header>
+          <div id="campNotice"></div>
+
+          <div class="card_component">
+            <div class="card_head"><div class="card_step">1</div><div class="card_title">Format des affiches</div></div>
+            <div class="opt_grid" id="fmtGrid">
+              <button class="opt_card" data-fmt="a4" type="button"><span class="opt_card-title">A4</span><span class="opt_card-sub">1 affiche par feuille</span></button>
+              <button class="opt_card" data-fmt="a5" type="button"><span class="opt_card-title">A5</span><span class="opt_card-sub">2 affiches par feuille A4</span></button>
+            </div>
+            <div class="text-size-small text-color-secondary margin-top" id="fmtHint"></div>
+          </div>
+
+          <div class="card_component" id="perCard">
+            <div class="card_head"><div class="card_step">2</div><div class="card_title">Période à imprimer</div></div>
+            <div class="opt_grid is-3" id="perGrid">
+              <button class="opt_card" data-per="all" type="button"><span class="opt_card-title">Plan complet</span><span class="opt_card-sub">Offres déjà lancées + à venir</span></button>
+              <button class="opt_card" data-per="upcoming" type="button"><span class="opt_card-title">À venir uniquement</span><span class="opt_card-sub">Offres qui démarrent après aujourd'hui</span></button>
+              <button class="opt_card" data-per="range" type="button"><span class="opt_card-title">Une période</span><span class="opt_card-sub">Offres actives entre deux dates</span></button>
+            </div>
+            <div class="per_range hide" id="perRange">
+              <label class="form_field"><span class="form_label">Du</span><input class="form_input" type="date" id="perFrom"></label>
+              <label class="form_field"><span class="form_label">Au</span><input class="form_input" type="date" id="perTo"></label>
+            </div>
+          </div>
+          <div class="card_component hide" id="fullCard">
+            <div class="card_head"><div class="card_step">2</div><div class="card_title">Contenu</div></div>
+            <p class="text-color-secondary" id="fullTxt"></p>
+          </div>
+
+          <div class="card_component">
+            <div class="card_head"><div class="card_step" id="genStep">3</div><div class="card_title">Vos affiches</div></div>
+            <p class="text-size-small text-color-secondary">Seuls les produits présents dans votre valorisation sont imprimés.</p>
+            <button class="button is-primary is-large" id="btnGen" type="button">Préparer mes affiches</button>
+            <div class="gen_progress hide" id="genProg"><div class="gen_progress-bar"><span id="genBar"></span></div><div class="text-size-small text-color-secondary" id="genTxt"></div></div>
+            <div id="genResult"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ecranChargement">
+      <div class="padding-global padding-section-medium"><div class="container-small"><div class="busy_component"><span class="busy_spinner"></span>Chargement…</div></div></div>
+    </section>
+  </main>
+
+  <footer class="footer_component">BUT · Espace directeurs — Campagnes promo</footer>
+</div>
+
+<div class="toast_component hide" id="toast"></div>
+<script src="js/app.js"></script>
+</body>
+</html>
