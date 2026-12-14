@@ -994,7 +994,7 @@
     // (la pastille « Valorisation » ne concernait que le magasin, qui ne voit
     //  plus le ruban : son état lui est rappelé par le portail de dépôt)
 
-    const labels = { 'plan-promo-tv': 'Plan promo TV', 'plan-promo-pem': 'Plan promo PEM', 'plan-promo-star': 'Produits Star', 'affiches-cetelem': 'CETELEM', 'medias-soldes': 'Soldes', 'medias-vp': 'Ventes privées' };
+    const labels = { 'plan-promo-tv': 'Plan promo TV', 'plan-promo-pem': 'Plan promo PEM', 'plan-promo-star': 'Produits Star', 'plan-premier-prix': '1er Prix', 'affiches-cetelem': 'CETELEM', 'medias-soldes': 'Soldes', 'medias-vp': 'Ventes privées' };
     for (const id of Object.keys(SHARED)) {
       if (!labels[id]) continue; // document hérité : pas de pastille dédiée
       const meta = await fetchSharedMeta(id);
@@ -1130,6 +1130,10 @@
     // nationale de produits star, croisée avec la valorisation du magasin ;
     // n'imprime que le masque officiel PROMO DU MOMENT (repère ★ sur l'affiche).
     'plan-promo-star':  { name: 'Plan Produits Star (fichier Excel)', check: 'star', accept: '.xlsx,.xls,.csv', frameSel: '.tool-frame[data-src="etiquette.html"]', input: 'filePromoStar' },
+    // Listes 1er Prix : fichiers EXCEL (un par univers : Électro, Meuble &
+    // Déco…), servis à l'outil dédié « Affiches 1er Prix » et croisés avec
+    // la valorisation du magasin. Masque 1ER PRIX, jamais de prix barré.
+    'plan-premier-prix': { name: 'Listes 1er Prix (fichiers Excel)', check: 'premier', accept: '.xlsx,.xls,.zip', frameSel: '.tool-frame[data-src^="etiquette.html?plan=premier"]', input: 'filePromoPremier', multi: true },
     'plan-promo':       { name: 'Plan promo (ancien format unique)', accept: 'application/pdf,.pdf', frameSel: '.tool-frame[data-src="etiquette.html"]', input: 'filePromo', multi: true, legacy: true },
     'affiches-cetelem': { name: 'Affiches CETELEM (dépliant PDF ou ZIP)', accept: '.pdf,application/pdf,.zip,application/zip', frameSel: '.tool-frame[data-tpl="tool-match"]', input: 'file2', multi: true, hasMediaNum: true },
     'medias-soldes':    { name: 'Médias SOLDES — fichier centrale (ZIP)', hint: "Uniquement les médias des Soldes. Utilisé par l'outil Soldes et par le site directeurs (case Soldes).", accept: '.pdf,.zip', frameSel: '.tool-frame[data-tpl="tool-solde"]', input: 'mc-input', multi: true },
@@ -1137,7 +1141,7 @@
     // jamais téléchargés par la Boîte à Outils (noInject)
     'medias-vp':        { name: 'Médias VENTES PRIVÉES — fichier centrale (ZIP)', hint: 'Uniquement les médias des Ventes privées. Utilisé par le site directeurs (case Vente privée).', accept: '.pdf,.zip', frameSel: '.tool-frame[data-tpl="tool-vp-aucun"]', input: 'mc-input', multi: true, noInject: true },
   };
-  const MODULE_DOC = { etiquette: ['plan-promo-tv', 'plan-promo-pem', 'plan-promo-star'], match: 'affiches-cetelem', solde: 'medias-soldes' };
+  const MODULE_DOC = { etiquette: ['plan-promo-tv', 'plan-promo-pem', 'plan-promo-star'], premier: 'plan-premier-prix', match: 'affiches-cetelem', solde: 'medias-soldes' };
   const sharedFiles = {};      // id -> [File, ...] chargés (1 pour les docs simples, N pour multi)
   const sharedLoadedAt = {};   // id -> updated_at injecté
   let modOkAction = null;
@@ -1386,16 +1390,19 @@
     etiquette: '🏷️ Plans Promo TV, PEM & Star',
     match: '📄 Affiches CETELEM',
     solde: '🧮 Soldes — Média Centrale',
+    premier: '🥇 Affiches 1er Prix',
   };
   const MODULE_NOTE = {
     etiquette: "Chaque plan publié est déjà chargé dans son onglet (TV / PEM / Star) avec la valorisation de votre magasin : vous pouvez croiser et imprimer directement. Si vous avez une version plus récente, déposez-la dans l'étape « Chargez vos fichiers » : elle sera reconnue et rangée dans le bon onglet.",
     match: "Le dépliant CETELEM publié par la centrale est déjà chargé dans l'outil : vous pouvez générer vos affiches directement. Déposez votre propre dépliant (PDF ou ZIP) si vous en avez un plus récent.",
     solde: "Le fichier de la centrale est déjà chargé. Déposez vos deux regroupements (Verrou et Vieux stock) : le listing se génère tout seul.",
+    premier: "Les listes 1er Prix publiées sont déjà croisées avec la valorisation de votre magasin : vos affiches 1ER PRIX sont prêtes à imprimer.",
   };
   const MODULE_NOTE_EMPTY = {
     etiquette: "Aucun plan promo publié pour le moment. Vous pouvez déposer vos propres plans promo TV et PEM dans l'outil (le plan Produits Star est un fichier Excel, à déposer dans son propre onglet).",
     match: "Aucun dépliant CETELEM publié par l'administrateur. Vous pouvez déposer votre propre dépliant (PDF de la centrale ou ZIP) dans l'outil.",
     solde: "Le fichier de la centrale n'est pas encore publié : le listing ne peut pas être généré pour l'instant.",
+    premier: "Aucune liste 1er Prix publiée par l'administrateur pour le moment.",
   };
 
   // Pop-up affiché UNE fois (par session, par module) à l'ouverture d'un outil

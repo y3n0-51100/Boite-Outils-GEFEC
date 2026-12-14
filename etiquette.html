@@ -491,6 +491,65 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
 /* (positions A5 définies plus haut via --boxtop) */
 
 /* ============================================================
+   1ER PRIX — masque vectoriel (aucun JPG : dessiné en CSS)
+   Relevés sur les modèles fournis :
+     A5 finalisé (148,5 × 210) : bandeau rouge jusqu'à 104,6 mm,
+       « 1ER PRIX » centré, contenu calé dans la zone blanche ;
+     A4 vierge (210 × 297)     : bandeau rouge jusqu'à 146 mm,
+       « BUT » vertical en filigrane à gauche, « 1ER PRIX » à droite.
+   Le contenu (libellé, prix, code-barres, éco) est écrit en unités --u :
+   1 mm en A5, √2 mm en A4 (l'A4 est l'A5 agrandi), à partir du haut de
+   la zone blanche (--zt). JAMAIS de prix barré sur ce masque.
+   ============================================================ */
+.lbl.tpl-premier{background:#fff}
+.lbl.fa5.tpl-premier{--u:1mm;--zt:104.6mm}
+.lbl.fa4.tpl-premier{--u:1.41421mm;--zt:146mm}
+.lbl.tpl-premier .pp-head{position:absolute;left:0;right:0;top:0;height:var(--zt);background:#e4202a;overflow:hidden;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
+.lbl.tpl-premier .pp-head>div{position:absolute;font-family:'ArchivoVF';color:#fff;line-height:1;white-space:nowrap}
+.lbl.tpl-premier .pp-one{font-weight:900;font-stretch:100%}
+.lbl.tpl-premier .pp-er{font-weight:800;font-stretch:100%}
+.lbl.tpl-premier .pp-bar{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
+.lbl.tpl-premier .pp-prix{font-weight:800;font-stretch:100%}
+.lbl.tpl-premier .pp-but{font-weight:900;color:rgba(255,255,255,.32)!important;transform:rotate(-90deg);transform-origin:0 0}
+/* A5 : en-tête centré (modèle finalisé) */
+.lbl.fa5.tpl-premier .pp-one{left:38mm;top:3.2mm;font-size:72mm;letter-spacing:-2mm}
+.lbl.fa5.tpl-premier .pp-er{left:74.5mm;top:11.2mm;font-size:25.5mm;letter-spacing:.4mm}
+.lbl.fa5.tpl-premier .pp-bar{left:75.5mm;top:38mm;width:30.5mm;height:6mm}
+.lbl.fa5.tpl-premier .pp-prix{left:43mm;top:71.4mm;font-size:25mm;letter-spacing:2.4mm}
+.lbl.fa5.tpl-premier .pp-but{display:none}
+/* A4 : en-tête du masque vierge (filigrane BUT à gauche) */
+.lbl.fa4.tpl-premier .pp-one{left:88mm;top:7.5mm;font-size:98mm;letter-spacing:-3mm}
+.lbl.fa4.tpl-premier .pp-er{left:139mm;top:18.6mm;font-size:35mm;letter-spacing:.6mm}
+.lbl.fa4.tpl-premier .pp-bar{left:140.5mm;top:55mm;width:41.5mm;height:8.5mm}
+.lbl.fa4.tpl-premier .pp-prix{left:94mm;top:101.4mm;font-size:34.5mm;letter-spacing:3.3mm}
+.lbl.fa4.tpl-premier .pp-but{left:-7mm;top:147mm;font-size:80mm;font-stretch:80%;letter-spacing:3mm}
+/* zone blanche */
+.lbl.tpl-premier .pp-zone{position:absolute;left:0;right:0;top:var(--zt);bottom:0;font-family:'ArchivoVF';color:#2b2b2b}
+.lbl.tpl-premier .pp-cat{position:absolute;left:calc(var(--u)*14);right:calc(var(--u)*10);top:calc(var(--u)*13);
+  font-size:calc(var(--u)*9);font-weight:500;font-stretch:100%;line-height:1.02;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lbl.tpl-premier .pp-cat.long{font-size:calc(var(--u)*7.2)}
+.lbl.tpl-premier .pp-ref{position:absolute;left:calc(var(--u)*14);right:calc(var(--u)*10);top:calc(var(--u)*22.4);
+  font-size:calc(var(--u)*5.6);font-weight:400;font-stretch:100%;line-height:1.08;text-transform:uppercase;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lbl.tpl-premier .pp-cat.two~.pp-ref{top:calc(var(--u)*29)}
+.lbl.tpl-premier .pp-rule{position:absolute;left:calc(var(--u)*14.5);right:calc(var(--u)*10.6);top:calc(var(--u)*35.1);
+  height:calc(var(--u)*.35);background:#2b2b2b;-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact}
+.lbl.tpl-premier .pp-price{position:absolute;right:calc(var(--u)*9);top:calc(var(--u)*46);display:flex;align-items:flex-start}
+.lbl.tpl-premier .pp-eur{font-size:calc(var(--u)*45);font-weight:800;font-stretch:112%;line-height:.8;letter-spacing:calc(var(--u)*-.6)}
+.lbl.tpl-premier .pp-eur.l4{font-size:calc(var(--u)*33)}
+.lbl.tpl-premier .pp-side{display:flex;flex-direction:column;align-items:flex-end;margin-left:calc(var(--u)*5);align-self:stretch;justify-content:space-between}
+.lbl.tpl-premier .pp-cents{font-size:calc(var(--u)*10.4);font-weight:800;font-stretch:112%;line-height:1;margin-top:calc(var(--u)*2.4)}
+.lbl.tpl-premier .pp-ean{display:flex;flex-direction:column;align-items:stretch;width:calc(var(--u)*20);margin-top:calc(var(--u)*3)}
+.lbl.tpl-premier .pp-ean svg{display:block;width:100%;height:calc(var(--u)*7.6)}
+.lbl.tpl-premier .pp-ean span{font-family:'ArchivoVF';font-weight:400;font-stretch:100%;font-size:calc(var(--u)*1.9);line-height:1.1;letter-spacing:calc(var(--u)*.28);text-align:center;white-space:nowrap}
+.lbl.tpl-premier .pp-eco{position:absolute;right:calc(var(--u)*11);top:calc(var(--u)*86.6);font-size:calc(var(--u)*4.8);font-weight:400;font-stretch:100%;line-height:1;white-space:nowrap}
+.lbl.tpl-premier .pp-eco b{font-weight:800;font-stretch:112%;font-size:1.16em;margin-left:calc(var(--u)*3.4)}
+/* papier pré-imprimé : seul le contenu de la zone blanche est imprimé */
+.lbl.tpl-premier.no-bg .pp-head{display:none}
+
+/* ============================================================
    IMPRESSION
    ============================================================ */
 #printArea{display:none}
@@ -530,6 +589,7 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
     <button id="tabTv" class="active" role="tab" onclick="setPlan('tv')">📺 TV <span class="badge" id="badgeTv">0</span></button>
     <button id="tabPem" role="tab" onclick="setPlan('pem')">🍳 PEM <span class="badge" id="badgePem">0</span></button>
     <button id="tabStar" role="tab" onclick="setPlan('star')">🌟 Star <span class="badge" id="badgeStar">0</span></button>
+    <button id="tabPremier" role="tab" onclick="setPlan('premier')">🥇 1er Prix <span class="badge" id="badgePremier">0</span></button>
     <button id="tabPerso" role="tab" onclick="setPlan('perso')">⭐ Promo Perso <span class="badge" id="badgePerso">0</span></button>
   </nav>
   <div class="plansep" hidden></div>
@@ -579,6 +639,15 @@ details.affmore summary{cursor:pointer;font-size:12.8px;font-weight:700;color:va
         <div class="d">Publié par l'administrateur et chargé <b>automatiquement</b> : rien à déposer.</div>
         <input type="file" id="filePromoStar" accept=".xlsx,.xls,.csv,.zip" hidden>
         <div class="status" id="stPromoStar"></div>
+      </div>
+      <!-- 1er Prix : liste(s) EXCEL publiée(s) par l'administrateur (Électro,
+           Meuble & Déco…), outil dédié etiquette.html?plan=premier -->
+      <div class="drop" id="dropPromoPremier" style="display:none">
+        <div class="ic">🥇</div>
+        <div class="t">Listes 1er Prix</div>
+        <div class="d">Publiées par l'administrateur et chargées <b>automatiquement</b> : rien à déposer.</div>
+        <input type="file" id="filePromoPremier" accept=".xlsx,.xls,.csv,.zip" multiple hidden>
+        <div class="status" id="stPromoPremier"></div>
       </div>
       <!-- Valorisation fournie depuis l'accueil de la suite : carte masquée, l'input reste pour l'injection -->
       <div class="drop" id="dropValo" style="display:none" aria-hidden="true">
@@ -814,6 +883,9 @@ const state = {
     // BON PLAN sans promo, PROMO DU MOMENT avec promo (prix barré + remise) —
     // avec un petit repère ★ à côté de la référence.
     star:  { label: 'Produits Star', icon: '🌟', promoProducts: [], promoFileName: '', products: [], _autoMatched: false },
+    // 1er Prix : listes Excel publiées par l'admin (outil dédié ?plan=premier).
+    // Masque 1ER PRIX unique, prix permanent : JAMAIS de prix barré.
+    premier: { label: 'Affiches 1er Prix', icon: '🥇', promoProducts: [], promoFileName: '', products: [], _autoMatched: false, retired: [] },
     // Promo Perso : pas de plan promo national à croiser — les produits sont
     // ajoutés directement (recherche ou import d'une liste de codes EAN).
     perso: { label: 'Promo Perso',    icon: '⭐', promoProducts: [], promoFileName: '', products: [], _autoMatched: true },
@@ -869,7 +941,12 @@ const VP_MODE = PERSO_ONLY && /(?:^|[?&])op=vp(?:&|$)/.test(location.search);
    produits, plus de réglages. Le croisement plan promo × valorisation se fait
    tout seul (autoMatchPlans), il ne reste que trois choix et l'aperçu.
    Promo Perso n'est pas servi aux magasins : le mode simplifié l'ignore. */
-const SIMPLE = /(?:^|[?&])mode=simple(?:&|$)/.test(location.search) && !PERSO_ONLY;
+/* Affiches 1er Prix (etiquette.html?plan=premier) : outil à part entière,
+   ouvert depuis sa propre carte. Même moteur, un seul espace de travail. */
+const PREMIER_ONLY = /(?:^|[?&])plan=premier(?:&|$)/.test(location.search);
+/* le mode magasin simplifié ne s'applique pas aux outils dédiés : en 1er Prix,
+   le magasin garde le tableau pour choisir les affiches à imprimer */
+const SIMPLE = /(?:^|[?&])mode=simple(?:&|$)/.test(location.search) && !PERSO_ONLY && !PREMIER_ONLY;
 
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 /* base NOSICA prête (le contrôle des prix d'un plan en a besoin) */
@@ -1296,17 +1373,131 @@ function parseStarWorkbook(arrayBuffer) {
   return products;
 }
 
+/* ------------------------------------------------------------------
+   1ER PRIX — fichiers Excel « Liste des 1er prix - <mois> » (un par
+   univers : Électro, Meuble & Déco…). Onglet « Liste des 1er prix » :
+   titre en B2, en-tête Secteur · Rayon · Famille · Sous-Famille · EAN ·
+   Libellé · Marque · Gamme · Verrou · Prix · Eco-part · Commentaire.
+   Onglet « Liste à retirer et ajouter » : références qui sortent de la
+   liste (signalées au magasin). Les autres onglets (tarif NOSICA…) sont
+   ignorés. Lecture par intitulé de colonne, jamais par position.
+   Un fichier n'est reconnu comme liste 1er prix que si son titre ou son
+   nom de fichier le dit : un plan promo en tableur ne peut pas s'y glisser.
+   ------------------------------------------------------------------ */
+const PREMIER_RE = /(?:^|[^a-z0-9])(1\s*er|premiers?)[\s_-]*prix(?![a-z])/i;
+const PREMIER_HEAD_RE = {
+  secteur: /^SECTEUR$/, famille: /^FAMILLE$/, sous: /^SOUS[\s-]*FAMILLE$/,
+  ean: /^(CODE\s*)?EAN(\s*13)?$|^GENCOD/, name: /^LIBELL/, brand: /^MARQUE$/,
+  price: /^PRIX(\s*(DE\s*VENTE|TTC|1ER\s*PRIX))?$/, eco: /^[EÉ]CO/, comment: /^COMMENT/,
+};
+const premierUp = (v) => stripAccents(String(v == null ? '' : v)).replace(/\s+/g, ' ').trim().toUpperCase();
+/* « ASPIRETTE » -> « Aspirette » ; « BIBLIOTHÈQUE (PM) » -> « Bibliothèque » */
+function premierTitle(s) {
+  const t = String(s || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fr');
+  return t ? t.charAt(0).toLocaleUpperCase('fr') + t.slice(1) : '';
+}
+/* marque vide de la liste : « - », « 0 », espace insécable… */
+function premierBrand(v) {
+  const b = String(v == null ? '' : v).replace(/\u00a0/g, ' ').trim();
+  return /^[-–—0.\s]*$/.test(b) ? '' : b;
+}
+/* Libellé Électro « ASPIRET FAR HANDY VC-24 G » -> « HANDY VC-24 G » : le
+   1er mot est l'abréviation de famille, la marque est imprimée à part.
+   Meuble & Déco : le 1er mot est le nom du modèle (« POYANG 3 … ») : gardé. */
+function premierRef(name, brand, electro) {
+  let tok = String(name || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (electro && tok.length > 1) tok = tok.slice(1);
+  const B = premierUp(brand);
+  if (B) { const kept = tok.filter(t => premierUp(t) !== B); if (kept.length) tok = kept; }
+  return tok.join(' ').slice(0, 90);
+}
+const round2 = (v) => v == null ? null : Math.round(v * 100) / 100;
+function premierSheetRows(wb, n) { return XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true }); }
+/* lit un bloc de lignes produit sous une ligne d'en-tête -> [{…}] (s'arrête
+   au prochain titre ou en fin de feuille) */
+function premierReadBlock(rows, start) {
+  let cols = null, i = start;
+  const out = [];
+  for (; i < rows.length; i++) {
+    const cells = (rows[i] || []).map(premierUp);
+    if (!cols) {
+      if (!cells.some(c => PREMIER_HEAD_RE.ean.test(c))) continue;
+      cols = {};
+      cells.forEach((h, k) => {
+        for (const [f, re] of Object.entries(PREMIER_HEAD_RE)) if (cols[f] == null && re.test(h)) { cols[f] = k; break; }
+      });
+      if (cols.ean == null) { cols = null; continue; }
+      continue;
+    }
+    const row = rows[i] || [];
+    const eanRaw = String(row[cols.ean] == null ? '' : row[cols.ean]).replace(/\.0+$/, '').trim();
+    if (!/^\d{8,13}$/.test(eanRaw)) {
+      // nouveau titre de bloc (« Liste des nouveaux 1er prix… ») : fin du bloc
+      if (cells.some(c => /^LISTE\b/.test(c))) break;
+      continue;                                   // ligne vide ou commentaire libre
+    }
+    out.push({ row, eanRaw, cols });
+  }
+  return { items: out, next: i };
+}
+function parsePremierWorkbook(bytes, fileName) {
+  const wb = XLSX.read(bytes, { type: 'array' });
+  const titleOf = (n) => premierSheetRows(wb, n).slice(0, 6).map(r => (r || []).join(' ')).join(' ');
+  const isList = (n) => PREMIER_RE.test(stripAccents(n)) || PREMIER_RE.test(stripAccents(titleOf(n)));
+  if (!wb.SheetNames.some(isList) && !PREMIER_RE.test(stripAccents(fileName || ''))) return null;
+  // onglet principal : « Liste des 1er prix », sinon le 1er onglet qui se dit liste 1er prix
+  const main = wb.SheetNames.find(n => /^LISTE DES 1\s*ER PRIX$/.test(premierUp(n)))
+    || wb.SheetNames.find(n => isList(n) && !/RETIR|AJOUT/i.test(n)) || wb.SheetNames[0];
+  const products = [];
+  const seen = new Set();
+  const { items } = premierReadBlock(premierSheetRows(wb, main), 0);
+  for (const { row, eanRaw, cols } of items) {
+    const key = normCode(eanRaw);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const brand = premierBrand(cols.brand != null ? row[cols.brand] : '');
+    const electro = /ELECTR/.test(premierUp(cols.secteur != null ? row[cols.secteur] : ''));
+    const rawName = String(cols.name != null && row[cols.name] != null ? row[cols.name] : '');
+    // titre de l'affiche : Sous-Famille en Électro (« Aspirette »), Famille ailleurs
+    const catSrc = electro ? (cols.sous != null ? row[cols.sous] : '') || (cols.famille != null ? row[cols.famille] : '')
+                           : (cols.famille != null ? row[cols.famille] : '') || (cols.sous != null ? row[cols.sous] : '');
+    const price = cols.price != null ? strictCellPrice(row[cols.price]) : null;
+    const eco = cols.eco != null ? strictCellPrice(row[cols.eco]) : null;
+    products.push({
+      key, ean: padCode(eanRaw),
+      name: premierRef(rawName, brand, electro), rawName: rawName.replace(/\s+/g, ' ').trim(),
+      cat: premierTitle(catSrc).slice(0, 60), brand,
+      price: round2(price), oldPrice: null,            // 1er prix : jamais de prix barré
+      ecoXls: eco != null ? round2(eco) : null,
+      from: null, to: null,
+    });
+  }
+  // références qui sortent de la liste (onglet « à retirer »)
+  const retired = [];
+  const rs = wb.SheetNames.find(n => /RETIR/i.test(stripAccents(n)));
+  if (rs) {
+    const rows = premierSheetRows(wb, rs);
+    const t = rows.findIndex(r => (r || []).some(c => /RETIR/i.test(stripAccents(String(c || '')))));
+    if (t >= 0) for (const { row, eanRaw, cols } of premierReadBlock(rows, t + 1).items) {
+      const key = normCode(eanRaw);
+      if (seen.has(key)) continue;
+      retired.push({ key, ean: padCode(eanRaw), name: String(cols.name != null ? row[cols.name] || '' : '').replace(/\s+/g, ' ').trim() });
+    }
+  }
+  return { products, retired };
+}
+
 function setLoaded(dropId, statusId, msg) {
   document.getElementById(dropId).classList.add('loaded');
   document.getElementById(statusId).textContent = msg;
   updateMatchBtn();
 }
 /* Statuts de chargement des plans (affichés dans la zone de dépôt) + badges d'onglets */
-const PROMO_STATUS_EL = { tv: 'stPromoTv', pem: 'stPromoPem', star: 'stPromoStar' };
-const PROMO_TAB_EL = { tv: 'tabTv', pem: 'tabPem', star: 'tabStar' };
-const PROMO_BADGE_EL = { tv: 'badgeTv', pem: 'badgePem', star: 'badgeStar' };
+const PROMO_STATUS_EL = { tv: 'stPromoTv', pem: 'stPromoPem', star: 'stPromoStar', premier: 'stPromoPremier' };
+const PROMO_TAB_EL = { tv: 'tabTv', pem: 'tabPem', star: 'tabStar', premier: 'tabPremier' };
+const PROMO_BADGE_EL = { tv: 'badgeTv', pem: 'badgePem', star: 'badgeStar', premier: 'badgePremier' };
 function renderPlanStatus() {
-  for (const t of ['tv', 'pem', 'star']) {
+  for (const t of ['tv', 'pem', 'star', 'premier']) {
     const pl = state.plans[t];
     const stEl = document.getElementById(PROMO_STATUS_EL[t]);
     if (stEl) {
@@ -1324,6 +1515,8 @@ function renderPlanStatus() {
     document.getElementById('dropPromo').classList.add('loaded');
   if (state.plans.star.promoProducts.length)
     document.getElementById('dropPromoStar').classList.add('loaded');
+  if (state.plans.premier.promoProducts.length)
+    document.getElementById('dropPromoPremier').classList.add('loaded');
   // Promo Perso : le badge reflète simplement le nombre de produits ajoutés
   // (pas de « plan promo » à croiser, donc pas de statut de fichier national)
   const plPerso = state.plans.perso;
@@ -1333,21 +1526,28 @@ function renderPlanStatus() {
   if (tabPerso) tabPerso.classList.toggle('has-data', !!plPerso.products.length);
   const pl = state.plans[state.plan];
   const t2 = document.getElementById('step2Title');
-  if (t2) t2.textContent = VP_MODE ? '🛍️ Vente Privée — saisissez le prix de chaque produit' : `🛒 ${pl.icon} ${pl.label} — produits de votre magasin en offre`;
+  if (t2) t2.textContent = VP_MODE ? '🛍️ Vente Privée — saisissez le prix de chaque produit'
+    : state.plan === 'premier' ? '🥇 Vos produits 1er Prix — présents dans votre valorisation'
+    : `🛒 ${pl.icon} ${pl.label} — produits de votre magasin en offre`;
 }
 /* Étape 1 : bloc « fichiers plan promo » (TV/PEM) contre bloc « recherche /
    import de codes EAN » (Promo Perso) — un seul est visible selon l'onglet. */
 function renderStep1ForPlan() {
   const isPerso = state.plan === 'perso';
   const isStar = state.plan === 'star';
+  const isPremier = state.plan === 'premier';
   document.getElementById('tvPemDrops').style.display = isPerso ? 'none' : '';
   document.getElementById('matchAction').style.display = isPerso ? 'none' : '';
   document.getElementById('personaBlock').style.display = isPerso ? 'block' : 'none';
-  document.getElementById('dropPromo').style.display = isStar ? 'none' : '';
+  document.getElementById('dropPromo').style.display = isStar || isPremier ? 'none' : '';
   document.getElementById('dropPromoStar').style.display = isStar ? '' : 'none';
+  document.getElementById('dropPromoPremier').style.display = isPremier ? '' : 'none';
+  const od = document.getElementById('optDates');
+  if (od) od.style.display = isPremier || SIMPLE ? 'none' : '';   // 1er prix : prix permanent, sans dates
   document.getElementById('step1Title').textContent = isPerso
     ? '⭐ Composez votre sélection Promo Perso'
     : isStar ? '🌟 Produits Star de la semaine'
+    : isPremier ? '🥇 Listes 1er Prix'
     : '📂 Plans promo de la semaine';
   if (isPerso) renderSistoSelectionStatus();
   if (VP_MODE) {
@@ -1357,6 +1557,8 @@ function renderStep1ForPlan() {
   }
   document.getElementById('step1Hint').innerHTML = isPerso
     ? "Recherchez un produit, importez une liste de codes EAN (PDF ou Excel) ou récupérez les EAN filtrés dans <b>SISTO Checker</b>. Il ne reste qu'à saisir le <b>prix promo</b> de chacun à l'étape suivante."
+    : isPremier
+    ? "Les <b>listes 1er Prix</b> publiées par l'administrateur (Électro, Meuble &amp; Déco…) et la <b>valorisation de votre magasin</b> sont chargées <b>automatiquement</b> : seuls les produits présents chez vous sont proposés. Masque <b>1ER PRIX</b>, prix de la liste, <b>jamais de prix barré</b>."
     : isStar
     ? "Le <b>fichier Excel Produits Star</b> publié par l'administrateur et la <b>valorisation de votre magasin</b> sont chargés <b>automatiquement</b>. Le masque est choisi tout seul : <b>BON PLAN</b> sans promo, <b>PROMO DU MOMENT</b> (prix barré + remise) dès qu'une promo existe, avec un repère ★."
     : "Les <b>plans promo</b> publiés par l'administrateur et la <b>valorisation de votre magasin</b> sont chargés <b>automatiquement</b> : il ne reste qu'à croiser.";
@@ -1368,6 +1570,7 @@ function setPlan(t) {
   document.getElementById('tabTv').classList.toggle('active', t === 'tv');
   document.getElementById('tabPem').classList.toggle('active', t === 'pem');
   document.getElementById('tabStar').classList.toggle('active', t === 'star');
+  document.getElementById('tabPremier').classList.toggle('active', t === 'premier');
   document.getElementById('tabPerso').classList.toggle('active', t === 'perso');
   renderStep1ForPlan();
   // Produits Star : masque unique PROMO DU MOMENT (bouton BON PLAN masqué)
@@ -1396,7 +1599,7 @@ function updateMatchBtn() {
    ouvre l'étape 2 ; l'autre onglet est croisé silencieusement en arrière-plan. */
 function autoMatchPlans() {
   if (!state.storeKeys.size) return;
-  for (const t of ['tv', 'pem', 'star']) {
+  for (const t of ['tv', 'pem', 'star', 'premier']) {
     const pl = state.plans[t];
     if (!pl.promoProducts.length || pl._autoMatched || pl.products.length) continue;
     pl._autoMatched = true;
@@ -1427,7 +1630,7 @@ function isPdfBytes(b) {
   return false;
 }
 const extOf = (n) => ((String(n || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '');
-const PLAN_NAME = { tv: 'Plan Promo TV', pem: 'Plan Promo PEM', star: 'Produits Star' };
+const PLAN_NAME = { tv: 'Plan Promo TV', pem: 'Plan Promo PEM', star: 'Produits Star', premier: 'Listes 1er Prix' };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 /* Fichiers déposés -> liste à plat {name, bytes, kind:'pdf'|'xlsx'|'csv', zipName}.
@@ -1507,6 +1710,7 @@ async function handlePromoFile(files, forcedType, opts) {
   const corr = await readCorrections(corrFiles);
   if (!files.length) return;
   if (forcedType === 'star') { for (const f of files) await handleStarFile(f); return; }
+  if (forcedType === 'premier') { await handlePremierFiles(files); return; }
   const stP = document.getElementById('stPromo');
   const prog = document.getElementById('promoProgress');
   const say = (t, i, n) => {
@@ -1524,12 +1728,17 @@ async function handlePromoFile(files, forcedType, opts) {
     const posters = [];
     const warnings = [];
     let star = null;
+    const premier = [];
     for (let n = 0; n < items.length; n++) {
       const it = items[n];
       say(`⏳ Lecture de ${it.name} (${n + 1}/${items.length})…`, n, items.length);
       if (it.name && it.name === state.valoFileName)
         toast('⚠️ « ' + it.name + ' » est le même fichier que la valorisation !', 6000);
       if (it.kind !== 'pdf') {
+        // liste 1er prix : reconnue avant tout (un plan en tableur ne s'y glisse pas)
+        let pr = null;
+        try { pr = it.kind === 'xlsx' ? parsePremierWorkbook(it.bytes, it.name) : null; } catch (e) {}
+        if (pr && pr.products.length) { premier.push({ ...pr, name: it.name }); continue; }
         let s = null;
         try { s = parseStarWorkbook(it.bytes); } catch (e) {}
         if (s && s.length) { star = { products: s, name: it.name }; continue; }
@@ -1609,6 +1818,7 @@ async function handlePromoFile(files, forcedType, opts) {
       routed.push(t);
     }
     if (star) { applyStar(star.products, star.name); routed.push('star'); total += star.products.length; }
+    if (premier.length) { applyPremier(premier); routed.push('premier'); total += state.plans.premier.promoProducts.length; }
     if (posters.length) registerPosters(posters, group);
     else rematchPosters();
     const nAff = state.affiches.filter(a => a.group === group && !a.ignored).length;
@@ -1656,7 +1866,7 @@ function registerPosters(list, group) {
 /* produits de tous les plans (pour rattacher une affiche quel que soit l'onglet) */
 function allPlanProducts() {
   const m = new Map();
-  for (const t of ['tv', 'pem', 'star']) for (const p of state.plans[t].promoProducts) {
+  for (const t of ['tv', 'pem', 'star', 'premier']) for (const p of state.plans[t].promoProducts) {
     if (m.has(p.key)) continue;
     const b = state.baseInfo.get(p.key) || {};
     m.set(p.key, { key: p.key, name: p.name || b.name || '', price: p.price, plan: t, brand: p.brand || '' });
@@ -1809,7 +2019,7 @@ function renderReport() {
   const k = (cls, v, t) => `<div class="kpi ${cls}"><b>${v}</b><span>${t}</span></div>`;
   document.getElementById('reportKpis').innerHTML =
     k('', r.products, 'produits lus') + k('', `${r.withPrice}/${r.products}`, 'prix lus') +
-    k('', `${r.withDates}/${r.products}`, 'dates lues') + k('ok', r.ok, 'sûrs') +
+    (state.plan === 'premier' ? '' : k('', `${r.withDates}/${r.products}`, 'dates lues')) + k('ok', r.ok, 'sûrs') +
     k('warn', r.toCheck, 'à vérifier') + k('bad', r.blocking, 'bloquants');
   // éco-participation : obligatoire sur l'affiche des produits électriques ;
   // un produit absent de la base NOSICA ou sans montant est signalé ici
@@ -1826,7 +2036,7 @@ function renderReport() {
 async function handleValoFile(file) {
   document.getElementById('stValo').textContent = '⏳ Analyse du PDF…';
   try {
-    if (file.name && (state.plans.tv.promoFileName.includes(file.name) || state.plans.pem.promoFileName.includes(file.name) || state.plans.star.promoFileName.includes(file.name)))
+    if (file.name && (state.plans.tv.promoFileName.includes(file.name) || state.plans.pem.promoFileName.includes(file.name) || state.plans.star.promoFileName.includes(file.name) || state.plans.premier.promoFileName.includes(file.name)))
       toast('⚠️ Attention : c\'est le même fichier qu\'un plan promo !', 6000);
     const pages = await extractPdfRows(file);
     const { keys, names } = parseValoPdf(pages);
@@ -1875,6 +2085,56 @@ function applyStar(prods, name) {
   pl._autoMatched = false;
   state.reports.star = PLAN.buildReport(prods, { reader: 'Excel', pages: 1, headerPages: 1, base: state.baseInfo });
   rematchPosters();
+}
+/* 1er Prix : une ou plusieurs listes Excel (une par univers), lues ensemble */
+async function handlePremierFiles(files) {
+  files = Array.isArray(files) ? files : [files];
+  const st = document.getElementById('stPromoPremier');
+  st.textContent = '⏳ Analyse des listes…';
+  await Promise.race([baseReadyP, sleep(6000)]);
+  try {
+    const items = await expandFiles(files);
+    const lists = [], ignored = [];
+    for (const it of items) {
+      let r = null;
+      try { r = it.kind === 'xlsx' ? parsePremierWorkbook(it.bytes, it.name) : null; } catch (e) {}
+      if (r && r.products.length) lists.push({ ...r, name: it.name }); else ignored.push(it.name);
+    }
+    if (!lists.length) throw new Error('aucune liste 1er Prix reconnue dans ce(s) fichier(s)');
+    applyPremier(lists);
+    if (ignored.length) state.reports.premier.issues.push(...ignored.map(n => ({ level: 'warn', text: `« ${n} » : pas une liste 1er Prix, fichier ignoré.` })));
+    st.textContent = '';
+    renderPlanStatus();
+    renderReport();
+    setLoaded('dropPromoPremier', 'stPromoPremier', '');
+  } catch (e) {
+    st.textContent = '';
+    toast('❌ 1er Prix : ' + ((e && e.message) || e), 7000);
+  }
+}
+/* listes 1er prix lues -> onglet 1er Prix (une référence présente dans deux
+   listes n'est gardée qu'une fois) */
+function applyPremier(lists) {
+  const seen = new Set(), prods = [], retired = [];
+  for (const l of lists) for (const p of l.products) { if (!seen.has(p.key)) { seen.add(p.key); prods.push(p); } }
+  for (const l of lists) for (const r of (l.retired || [])) if (!seen.has(r.key) && !retired.some(x => x.key === r.key)) retired.push(r);
+  PLAN.checkProducts(prods, state.baseInfo);
+  // prix permanent : l'absence de dates n'est pas une anomalie
+  for (const p of prods) {
+    p.flags = (p.flags || []).filter(f => f !== 'dates_absentes');
+    p.check = PLAN.checkLevel(p.flags);
+    p.oldPrice = null;
+  }
+  const pl = state.plans.premier;
+  pl.promoProducts = prods;
+  pl.retired = retired;
+  pl.promoFileName = lists.map(l => l.name).join(' + ');
+  pl.products = [];
+  pl._autoMatched = false;
+  const r = PLAN.buildReport(prods, { reader: 'Excel', pages: lists.length, headerPages: lists.length, base: state.baseInfo });
+  if (retired.length) r.issues.unshift({ level: 'warn',
+    text: `${retired.length} référence(s) ne sont plus 1er Prix — retirez leur affiche : ` + retired.map(x => `${x.name || '?'} (${x.ean})`).join(' · ') });
+  state.reports.premier = r;
 }
 function setChip(id, cls, text, title) {
   const c = document.getElementById(id);
@@ -2047,6 +2307,9 @@ document.getElementById('filePromoPem').addEventListener('change', e => {
 document.getElementById('filePromoStar').addEventListener('change', e => {
   if (e.target.files[0]) handleStarFile(e.target.files[0]);
 });
+document.getElementById('filePromoPremier').addEventListener('change', e => {
+  if (e.target.files.length) handlePremierFiles([...e.target.files]);
+});
 
 /* ============================================================
    CROISEMENT
@@ -2087,6 +2350,7 @@ function doMatch() {
   // sans intérêt client sur l'étiquette — on affiche toujours « TÉLÉVISEUR ».
   // Le plan PEM garde sa vraie catégorie (ASPIRATEUR BALAI, EXPRESSO…), inchangée.
   const catFor = state.plan === 'tv' ? () => 'TÉLÉVISEUR' : (p) => p.cat || '';
+  const isPremier = state.plan === 'premier';
   state.products = state.promoProducts
     .filter(p => state.storeKeys.has(p.key))
     .map(p => ({
@@ -2099,14 +2363,18 @@ function doMatch() {
       // Produits Star : prix fond de rayon barré, posé par parseStarWorkbook
       // quand le produit a une vraie promo (sinon null, comme TV/PEM).
       oldPrice: p.oldPrice != null && !NO_CROSSED_PLANS.includes(state.plan) ? p.oldPrice : null,
-      eco: p.ecoFix !== undefined ? p.ecoFix : state.ecoMap.has(p.key) ? state.ecoMap.get(p.key) : null,
+      // éco : base NOSICA d'abord ; 1er Prix : à défaut, montant de la liste
+      eco: p.ecoFix !== undefined ? p.ecoFix : state.ecoMap.has(p.key) ? state.ecoMap.get(p.key)
+        : (p.ecoXls != null ? p.ecoXls : null),
       from: p.from, to: p.to,
       srcKey: p.key,                 // identité de la ligne du plan (corrections enregistrées)
       corrected: !!p.corrected,
       flags: (p.flags || []).slice(), check: p.check || 'ok',
       altPrice: p.altPrice != null ? p.altPrice : null, basePrice: p.basePrice != null ? p.basePrice : null,
-      // listing décoché par défaut : on coche à la main, ou en saisissant un prix
-      selected: false,
+      // listing décoché par défaut : on coche à la main, ou en saisissant un prix.
+      // 1er Prix : tous les produits du magasin sont à afficher -> cochés,
+      // sauf une ligne bloquante (prix illisible ou incohérent)
+      selected: isPremier ? (p.check || 'ok') !== 'bloquant' : false,
     }));
   state.products = logicalSort(state.products);
 }
@@ -2210,7 +2478,7 @@ function renderTable() {
   // Promo Perso : contrôle PADE / coefficient de vente (sans objet en Vente Privée : pas de SISTO)
   const isPerso = state.plan === 'perso' && !VP_MODE;
   let html = `<table class="prod"><thead><tr>
-    <th></th><th>Code (EAN)</th><th>Libellé produit</th>${VP_MODE ? '<th>Famille</th><th>Regroupement</th>' : ''}<th>Marque</th>
+    <th></th><th>Code (EAN)</th>${state.plan === 'premier' ? '<th title="Grande ligne de l\'affiche">Titre affiche</th>' : ''}<th>Libellé produit</th>${VP_MODE ? '<th>Famille</th><th>Regroupement</th>' : ''}<th>Marque</th>
     ${isPerso ? '<th>PADE €</th>' : ''}
     <th>Prix €</th>${isPerso ? '<th title="Prix promo / PADE">Coef. promo</th>' : ''}<th>Ancien prix €</th>${isPerso ? '<th title="Ancien prix / PADE">Coef. actuel</th>' : ''}<th>Éco-part €</th><th>Validité</th><th>État</th><th></th>
   </tr></thead><tbody>`;
@@ -2233,6 +2501,7 @@ function renderTable() {
     html += `<tr class="${p.selected ? 'sel' : ''} chk-${chk}">
       <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="updProd(${p.id},'selected',this.checked)" aria-label="Imprimer"></td>
       <td><input class="cell" style="width:128px;font-family:var(--g-mono);font-size:12px" value="${esc(p.ean)}" onchange="updProd(${p.id},'ean',this.value)"></td>
+      ${state.plan === 'premier' ? `<td><input class="cell" style="width:150px" value="${esc(p.cat || '')}" onchange="updProd(${p.id},'cat',this.value)"></td>` : ''}
       <td><input class="cell" value="${esc(p.name)}" title="${esc(p.name)}" onchange="updProd(${p.id},'name',this.value)"></td>
       ${VP_MODE ? `<td><span class="validity" style="white-space:nowrap">${esc(p.famille || '')}</span></td><td>${vpRegTag(p.regroupement)}</td>` : ''}
       <td><input class="cell" style="width:100px" value="${esc(p.brand)}" onchange="updProd(${p.id},'brand',this.value)"></td>
@@ -2240,7 +2509,7 @@ function renderTable() {
       <td><input class="cell num ${priceBad || coefLow ? 'badv' : priceWarn ? 'warnv' : ''}" value="${p.price != null ? p.price.toFixed(2) : ''}" placeholder="à saisir" title="${esc(checkTitle(p))}" onchange="updProd(${p.id},'price',this.value)"></td>
       ${isPerso ? `<td>${coefCell(coefPromo, true)}</td>` : ''}
       <td>${NO_CROSSED_PLANS.includes(state.plan)
-        ? '<span class="validity" title="Prix barré interdit sur les affiches TV">—</span>'
+        ? `<span class="validity" title="Prix barré interdit sur les affiches ${state.plan === 'premier' ? '1er Prix' : 'TV'}">—</span>`
         : `<input class="cell num" value="${p.oldPrice != null ? p.oldPrice.toFixed(2) : ''}" onchange="updProd(${p.id},'oldPrice',this.value)">`}</td>
       ${isPerso ? `<td>${coefCell(coefOf(p.oldPrice, p.pade), false)}</td>` : ''}
       <td style="white-space:nowrap">
@@ -2259,6 +2528,7 @@ function updProd(id, key, val) {
   const p = state.products.find(x => x.id === id);
   if (!p) return;
   if (key === 'selected') p.selected = !!val;
+  else if (key === 'oldPrice' && NO_CROSSED_PLANS.includes(state.plan)) { p.oldPrice = null; }
   else if (key === 'price' || key === 'oldPrice' || key === 'eco') {
     p[key] = parsePrice(val);
     // un prix saisi à la main fait foi : les alertes de lecture du prix tombent
@@ -2521,12 +2791,13 @@ function renderTplChoices() {
   // automatiquement PAR PRODUIT (BON PLAN sans promo, PROMO DU MOMENT avec
   // promo) : les deux boutons disparaissent, remplacés par une note.
   const isStar = state.plan === 'star';
+  const isPremier = state.plan === 'premier';
   const bonplanBtn = document.getElementById('chBonplan');
   const promoBtn = document.getElementById('chPromo');
-  if (bonplanBtn) bonplanBtn.style.display = isStar ? 'none' : '';
-  if (promoBtn) promoBtn.style.display = isStar ? 'none' : '';
+  if (bonplanBtn) bonplanBtn.style.display = isStar || isPremier ? 'none' : '';
+  if (promoBtn) promoBtn.style.display = isStar || isPremier ? 'none' : '';
   let note = document.getElementById('tplAutoNote');
-  if (isStar) {
+  if (isStar || isPremier) {
     if (!note) {
       note = document.createElement('div');
       note.id = 'tplAutoNote';
@@ -2534,13 +2805,15 @@ function renderTplChoices() {
       note.style.margin = '0';
       box.parentNode.insertBefore(note, box.nextSibling);
     }
-    note.innerHTML = "Masque géré <b>automatiquement</b> par produit : <b>BON PLAN</b> s'il n'y a qu'un prix fond de rayon, <b>PROMO DU MOMENT</b> (prix barré + remise) dès qu'une promo existe.";
+    note.innerHTML = isPremier
+      ? "Masque <b>1ER PRIX</b> officiel. Prix de la liste 1er Prix, <b>jamais de prix barré</b>."
+      : "Masque géré <b>automatiquement</b> par produit : <b>BON PLAN</b> s'il n'y a qu'un prix fond de rayon, <b>PROMO DU MOMENT</b> (prix barré + remise) dès qu'une promo existe.";
   } else if (note) {
     note.remove();
   }
   box.querySelectorAll('.choice[data-custom]').forEach(b => b.remove());
-  // Produits Star : masque automatique, pas de masque perso proposé
-  if (isStar) return;
+  // Produits Star / 1er Prix : masque imposé, pas de masque perso proposé
+  if (isStar || isPremier) return;
   for (const m of state.customMasks) {
     const b = document.createElement('button');
     b.className = 'choice' + (state.tpl === m.id ? ' active' : ''); b.dataset.tpl = m.id; b.dataset.custom = '1';
@@ -2600,9 +2873,11 @@ function getMask(key) { return state.masks[key] || DEFAULT_MASKS[key] || null; }
 /* Plan TV : prix barré formellement interdit — l'affiche porte uniquement le
    prix du plan promo. Verrou posé au rendu, il couvre tous les chemins :
    outil, campagne mail, tournée automatique, saisie manuelle. */
-const NO_CROSSED_PLANS = ['tv'];
+/* 1er Prix : idem, règle absolue — un premier prix n'a JAMAIS de prix barré. */
+const NO_CROSSED_PLANS = ['tv', 'premier'];
 function labelHtml(p, fmtClass) {
   if (p && p.oldPrice != null && NO_CROSSED_PLANS.includes(state.plan)) p = Object.assign({}, p, { oldPrice: null });
+  if (state.plan === 'premier') return premierLabelHtml(p, fmtClass);
   // Produits Star : masque choisi automatiquement PAR PRODUIT (aucun choix
   // utilisateur) — BON PLAN si prix fond de rayon seul, PROMO DU MOMENT dès
   // que le produit a une vraie promo (prix barré + pastille de remise).
@@ -2688,6 +2963,59 @@ function labelHtml(p, fmtClass) {
   </div>`;
 }
 
+/* ── 1ER PRIX ─────────────────────────────────────────────────
+   Code-barres EAN-13 vectoriel (le magasin le scanne en rayon, comme sur
+   le modèle fourni) : 95 modules, barres de garde allongées. */
+const EAN_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const EAN_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+const EAN_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+const EAN_PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+function ean13Svg(code) {
+  const d = String(code || '').replace(/\D/g, '').padStart(13, '0');
+  if (d.length !== 13) return '';
+  const par = EAN_PAR[+d[0]];
+  let bits = '101', guard = [0, 1, 2];
+  for (let i = 1; i <= 6; i++) bits += (par[i - 1] === 'L' ? EAN_L : EAN_G)[+d[i]];
+  guard.push(bits.length + 1, bits.length + 3); bits += '01010';
+  for (let i = 7; i <= 12; i++) bits += EAN_R[+d[i]];
+  guard.push(bits.length, bits.length + 2); bits += '101';
+  const g = new Set(guard);
+  let rects = '';
+  for (let i = 0; i < bits.length; i++) {
+    if (bits[i] !== '1') continue;
+    let w = 1; while (bits[i + w] === '1' && !g.has(i + w) === !g.has(i)) w++;
+    rects += `<rect x="${i}" y="0" width="${w}" height="${g.has(i) ? 46 : 41}"/>`;
+    i += w - 1;
+  }
+  return `<svg viewBox="0 0 95 46" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" fill="#1a1a1a">${rects}</svg>`;
+}
+/* Affiche 1ER PRIX : en-tête rouge « 1ER PRIX » (dessiné, sauf papier
+   pré-imprimé), libellé, référence, prix — SANS prix barré, sans dates —,
+   code-barres et éco-participation. */
+function premierLabelHtml(p, fmtClass) {
+  const noBg = !state.printBg;
+  const head = `<div class="pp-head"><div class="pp-but">BUT</div><div class="pp-one">1</div><div class="pp-er">ER</div><div class="pp-bar"></div><div class="pp-prix">PRIX</div></div>`;
+  let zone = '';
+  if (p) {
+    const price = p.price != null ? fmtEuroParts(p.price) : { euros: '–', cents: '––' };
+    const cat = p.cat || p.name || '';
+    const ref = [p.brand, p.cat ? p.name : ''].filter(Boolean).join(' / ');
+    const catCls = cat.length > 22 ? (cat.length > 34 ? 'long two' : 'long') : '';
+    const eco = p.eco != null && p.eco > 0 ? `<div class="pp-eco">dont éco-part.<b>${esc(fmtEco(p.eco))}</b></div>` : '';
+    const bar = p.ean ? `<div class="pp-ean">${ean13Svg(p.ean)}<span>${esc(padCode(normCode(p.ean)))}</span></div>` : '';
+    zone = `<div class="pp-zone">
+      <div class="pp-cat ${catCls}">${esc(cat)}</div>
+      ${ref ? `<div class="pp-ref">${esc(ref)}</div>` : ''}
+      <div class="pp-rule"></div>
+      <div class="pp-price"><div class="pp-eur${price.euros.length > 3 ? ' l4' : ''}">${esc(price.euros)}</div><div class="pp-side"><div class="pp-cents">€${esc(price.cents)}</div>${bar}</div></div>
+      ${eco}
+    </div>`;
+  }
+  return `<div class="lbl ${fmtClass} tpl-premier ${noBg ? 'no-bg' : ''} ${p ? '' : 'empty-slot'}">
+    <div class="inner">${noBg ? '' : head}${zone}</div>
+  </div>`;
+}
+
 // Planches A5 (2 produits sur un fond partagé) pour une liste homogène —
 // tous les produits de `list` doivent utiliser le même masque `tpl`.
 function buildA5Sheets(list, tpl) {
@@ -2712,6 +3040,8 @@ function buildSheets() {
   if (state.fmt === 'a4') {
     for (const p of sel)
       sheets.push(`<div class="sheet a4">${labelHtml(p, 'fa4')}</div>`);
+  } else if (state.plan === 'premier') {
+    sheets.push(...buildA5Sheets(sel, 'premier'));      // masque 1ER PRIX vectoriel
   } else if (state.plan === 'star') {
     // Produits Star : masque automatique PAR PRODUIT — un fond A5 est partagé
     // par 2 produits, donc on ne peut JAMAIS coupler un produit BON PLAN avec
@@ -3072,7 +3402,7 @@ async function loadExportPlans(o, say) {
   const token = o.plansToken ? 'auto:' + o.plansToken : null;
   if (token && token === lastPlansToken) return;
   say('plans');
-  for (const t of ['tv', 'pem', 'star']) { state.plans[t].promoProducts = []; state.plans[t].products = []; }
+  for (const t of ['tv', 'pem', 'star', 'premier']) { state.plans[t].promoProducts = []; state.plans[t].products = []; }
   state.affiches = []; state.reports = {};
   for (const t of ['tv', 'pem', 'auto']) {
     const list = (o.plans && o.plans[t]) || [];
@@ -3407,13 +3737,14 @@ window.gefecEndedOffers = async function (opts) {
    ============================================================ */
 window.gefecInspect = async function (files, forcedType) {
   await Promise.race([exportReadyP, sleep(15000)]);
-  for (const t of ['tv', 'pem', 'star']) { state.plans[t].promoProducts = []; state.plans[t].products = []; state.plans[t].promoFileName = ''; }
+  for (const t of ['tv', 'pem', 'star', 'premier']) { state.plans[t].promoProducts = []; state.plans[t].products = []; state.plans[t].promoFileName = ''; }
   state.affiches = []; state.reports = {}; lastPlansToken = null;
   const list = files.map(f => fileFromShell(f.data, f.name));
   if (forcedType === 'star') { for (const f of list) await handleStarFile(f); }
+  else if (forcedType === 'premier') await handlePremierFiles(list);
   else await handlePromoFile(list, forcedType || null);
   const out = { plans: [], affiches: { total: 0, linked: 0 } };
-  for (const t of ['tv', 'pem', 'star']) {
+  for (const t of ['tv', 'pem', 'star', 'premier']) {
     const r = state.reports[t];
     if (!r) continue;
     out.plans.push({
@@ -3549,6 +3880,23 @@ function applySimpleMode() {
    l'outil s'affiche d'emblée dans le bon mode, sans clignotement. */
 (function applyToolMode() {
   const tabPerso = document.getElementById('tabPerso');
+  const tabPremier = document.getElementById('tabPremier');
+  if (PREMIER_ONLY) {
+    // Affiches 1er Prix : outil dédié, un seul espace de travail
+    state.plan = 'premier';
+    document.documentElement.dataset.tool = 'premier';
+    document.getElementById('appLogo').textContent = '🥇';
+    document.getElementById('appTitle').textContent = 'Affiches 1er Prix';
+    document.getElementById('appSub').textContent =
+      'Listes 1er Prix × stock du magasin → affiches 1ER PRIX (jamais de prix barré)';
+    const tabs = document.getElementById('planTabs');
+    if (tabs) tabs.style.display = 'none';
+    document.title = 'Affiches 1er Prix — BUT';
+    renderStep1ForPlan();
+    renderTplChoices();
+    return;
+  }
+  if (tabPremier) tabPremier.style.display = 'none';
   if (!PERSO_ONLY) {
     if (tabPerso) tabPerso.style.display = 'none';
     if (SIMPLE) applySimpleMode();

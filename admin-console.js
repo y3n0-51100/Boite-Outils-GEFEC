@@ -50,6 +50,7 @@
     tv:      { id: 'plan-promo-tv',    label: 'Plan Promo TV',          inspect: 'tv',   fix: true,  auto: true },
     pem:     { id: 'plan-promo-pem',   label: 'Plan Promo PEM',         inspect: 'pem',  fix: true,  auto: true },
     star:    { id: 'plan-promo-star',  label: 'Produits Star',          inspect: 'star', fix: false, auto: true },
+    premier: { id: 'plan-premier-prix', label: 'Listes 1er Prix',       inspect: 'premier', fix: false, auto: true },
     cetelem: { id: 'affiches-cetelem', label: 'Affiches CETELEM',       inspect: null,   fix: false },
     soldes:  { id: 'medias-soldes',    label: 'Médias Soldes',          inspect: null,   fix: false },
     vp:      { id: 'medias-vp',        label: 'Médias Ventes privées',  inspect: null,   fix: false },
@@ -67,6 +68,7 @@
     ] },
     { group: 'Mon magasin', items: [
       { id: 'etiquette', icon: '🏷', label: 'Plan Promo TV · PEM · Star' },
+      { id: 'premier',   icon: '🥇', label: 'Affiches 1er Prix' },
       { id: 'match',     icon: '💳', label: 'Affiches CETELEM' },
       { id: 'stocks',    icon: '📦', label: `Gestion des Stocks de ${STORE_LABEL}` },
     ] },
@@ -601,8 +603,10 @@
   }
   // ouvre l'outil Plan Promo sur le bon plan, tableau filtré sur ce produit
   function openInTool(plan, ean) {
-    go('etiquette');
-    const frame = $('.view-tool[data-view="etiquette"] .tool-frame');
+    // 1er Prix : outil dédié (etiquette.html?plan=premier)
+    const view = plan === 'premier' ? 'premier' : 'etiquette';
+    go(view);
+    const frame = $(`.view-tool[data-view="${view}"] .tool-frame`);
     let tries = 0;
     const tick = () => {
       let w = null; try { w = frame.contentWindow; } catch (e) {}
@@ -611,7 +615,7 @@
         return;
       }
       try {
-        w.setPlan(plan);
+        if (view === 'etiquette') w.setPlan(plan);
         if (typeof w.goStep === 'function') w.goStep(2);
         w.document.getElementById('tableSearch').value = ean;
         if (typeof w.renderTable === 'function') w.renderTable();

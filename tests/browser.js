@@ -281,7 +281,7 @@ async function buildInputs() {
       tabs: getComputedStyle(document.getElementById('tabNav')).display, view: document.querySelector('.shell').dataset.view,
       camp: document.querySelector('.view-tool[data-view="campagne"] .tool-frame').src }));
     eq(k1.console, '1', 'console administrateur montée');
-    eq(k1.links, 12, 'menu latéral : 12 entrées');
+    eq(k1.links, 13, 'menu latéral : 13 entrées (dont Affiches 1er Prix)');
     eq(await ad.evaluate(() => !!document.querySelector('.view-tool[data-view="solde"]')), false, 'outil Soldes retiré de la console');
     eq(k1.tabs, 'none', "barre d'onglets masquée");
     eq(k1.view, 'campagne', 'arrivée sur le tableau de bord (écran Envois)');
@@ -491,6 +491,61 @@ async function buildInputs() {
       }, { a: a.toString('base64'), b: b.toString('base64') });
       ok(diff < 0.002, `${name} : identique à l'origine (écart ${(diff * 100).toFixed(3)} % des pixels)`);
     }
+
+    /* ── 4. Affiches 1er Prix ─────────────────────────────────── */
+    section('Affiches 1er Prix');
+    const pp = await ctx.newPage(); watch(pp);
+    await pp.goto(base + 'etiquette.html?plan=premier', { waitUntil: 'load' });
+    await pp.waitForFunction(() => window.GefecPlan && window.XLSX);
+    const pq = await pp.evaluate(async () => {
+      // liste au format de la centrale : titre, en-tête, lignes, commentaire libre, onglet « à retirer »
+      const H = [null, 'Secteur', 'Rayon', 'Famille', 'Sous-Famille', 'EAN', 'Libellé', 'Marque', 'Gamme', 'Verrou', 'Prix', 'Eco-part', 'Commentaire'];
+      const main = [[], [null, 'Liste des 1er prix - Décembre 2026'], [], H,
+        [null, 'ELECTRICAL', 'PEM', 'ASPIRATEUR', 'ASPIRETTE', '3451557894500', 'ASPIRET FAR HANDY VC-24 G', 'FAR', '1000', '0', 25.990000000000002, 0.36],
+        [null, 'MEUBLE', 'BIBLIO', 'BIBLIOTHÈQUE (PM)', 'BIBLIOTHEQUE', '4894223228350', 'POYANG 3 ETAGERE 2 CASES BETON', '-', '1000', '1', 19.99, 0.71],
+        [null, 'Attention ce produit est en prix promo à 199,99 jusqu\'au 25/12'],
+        [null, 'ELECTRICAL', 'LAVAGE', 'LAVE LINGE', 'LAVE LINGE HUBLOT', 3451551237013, 'LLF     LF510S25AW G', 'FAR', '1000', '0', 199.99, 15.42]];
+      const ret = [[], [null, 'Liste des 1er prix retirer - Décembre 2026'], [], H.slice(0, 12),
+        [null, 'ELECTRICAL', 'CUISINIERE', 'CUISINIÈRE', 'CUISINIERE GAZ', '2099901343321', 'CUISGAZ ACGS50B/1', 'AYA', '1000', '1', 219.99, 0]];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(main), 'Liste des 1er prix');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['PROD_COD_EAN13', 'PROD_LIBC', 'PVE Conso'], ['0010942122968', 'NETTO', 12.99]]), 'Feuil1');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ret), 'Liste à retirer et ajouter');
+      const bytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+      await handlePremierFiles([new File([bytes], '1er prix - Liste Décembre 2026.xlsx')]);
+      const pl = state.plans.premier;
+      state.storeKeys = new Set(['3451557894500', '4894223228350']);   // le magasin n'a pas le lave-linge
+      updateMatchBtn();
+      const asp = state.products.find(p => p.ean === '3451557894500');
+      // un prix barré saisi ou injecté ne doit jamais sortir sur l'affiche
+      if (asp) { updProd(asp.id, 'oldPrice', '39,99'); asp.oldPrice = 39.99; }
+      state.fmt = 'a4'; state.printBg = true;
+      const a4 = buildSheets().join('');
+      state.fmt = 'a5';
+      const a5 = buildSheets().join('');
+      return {
+        n: pl.promoProducts.length, retired: pl.retired.map(r => r.ean),
+        aspName: asp && asp.name, aspCat: asp && asp.cat, aspBrand: asp && asp.brand, aspPrice: asp && asp.price,
+        meuble: (state.products.find(p => p.ean === '4894223228350') || {}).name,
+        matched: state.products.length, selected: state.products.filter(p => p.selected).length,
+        a4: { premier: a4.includes('tpl-premier'), crossed: /crossed|line-through|has-old/.test(a4), sheets: (a4.match(/sheet a4/g) || []).length, bars: a4.includes('<rect') },
+        a5: { sheets: (a5.match(/sheet a5x2/g) || []).length, crossed: /crossed|has-old/.test(a5) },
+        tabs: getComputedStyle(document.getElementById('planTabs')).display,
+      };
+    });
+    eq(pq.n, 3, '1er Prix : 3 produits lus (commentaire et onglet tarif ignorés)');
+    eq(JSON.stringify(pq.retired), '["2099901343321"]', '1er Prix : référence à retirer repérée');
+    eq(pq.aspName, 'HANDY VC-24 G', 'Électro : abréviation de famille et marque retirées du libellé');
+    eq(pq.aspCat, 'Aspirette', 'Électro : titre = sous-famille');
+    eq(pq.aspPrice, 25.99, 'prix arrondi au centime');
+    eq(pq.meuble, 'POYANG 3 ETAGERE 2 CASES BETON', 'Meuble & Déco : libellé gardé entier');
+    eq(pq.matched, 2, 'croisement avec la valorisation : 2 produits du magasin');
+    eq(pq.selected, 2, 'produits du magasin cochés d\'office');
+    ok(pq.a4.premier && pq.a4.bars && pq.a4.sheets === 2, 'A4 : 2 affiches 1ER PRIX avec code-barres');
+    ok(!pq.a4.crossed && !pq.a5.crossed, 'JAMAIS de prix barré, même saisi à la main');
+    eq(pq.a5.sheets, 1, 'A5 : 2 affiches sur une planche');
+    eq(pq.tabs, 'none', 'outil dédié : pas d\'onglets de plans');
+    await pp.close();
 
     section('Erreurs JavaScript');
     eq(errors.length, 0, 'aucune erreur dans la console' + (errors.length ? ' : ' + errors.slice(0, 5).join(' | ') : ''));

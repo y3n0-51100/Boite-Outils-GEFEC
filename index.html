@@ -31,7 +31,7 @@
    ════════════════════════════════════════════════════════════════ */
 :root{
   --c-cetelem:#f26b0f; --c-etiquette:#e30613; --c-solde:#16a34a;
-  --c-sisto:#0891b2; --c-perso:#d97706; --c-campagne:#7c3aed;
+  --c-sisto:#0891b2; --c-perso:#d97706; --c-campagne:#7c3aed; --c-premier:#be123c;
   --radius:16px; --radius-sm:11px;
   --ease:cubic-bezier(.22,.61,.36,1);
   --spring:cubic-bezier(.34,1.4,.5,1);
@@ -84,6 +84,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .tab[data-tab="solde"] .dot{background:var(--c-solde)}
 .tab[data-tab="perso"] .dot{background:var(--c-perso)}
 .tab[data-tab="sisto"] .dot{background:var(--c-sisto)}
+.tab[data-tab="premier"] .dot{background:var(--c-premier)}
 .tab[data-tab="campagne"] .dot{background:var(--c-campagne)}
 .tab.active{color:var(--g-text)}
 .tab-indicator{position:absolute;top:4px;bottom:4px;border-radius:9px;background:var(--g-surface);
@@ -154,6 +155,9 @@ main{flex:1;position:relative;overflow:hidden}
 .tc-bar--orange{background:var(--c-cetelem)} .tc-bar--red{background:var(--c-etiquette)}
 .tc-bar--amber{background:var(--c-perso)} .tc-bar--green{background:var(--c-solde)}
 .tc-bar--cyan{background:var(--c-sisto)} .tc-bar--violet{background:var(--c-campagne)}
+.tc-bar--rose{background:var(--c-premier)} .tc-icon--rose{background:var(--c-premier)}
+.tool-card[data-tool="premier"]:hover .tc-cta,.tool-card[data-tool="premier"]:hover .tc-arrow{color:var(--c-premier)}
+.view-tool[data-view="premier"] .loader-spinner{border-top-color:var(--c-premier)}
 .tc-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
 .tc-icon{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;transition:transform .3s var(--spring)}
 .tool-card:hover .tc-icon{transform:scale(1.06) rotate(-3deg)}
@@ -272,6 +276,7 @@ main{flex:1;position:relative;overflow:hidden}
         <span class="tab-indicator"></span>
         <button class="tab" data-tab="match" type="button"><span class="dot"></span>Affiches CETELEM</button>
         <button class="tab" data-tab="etiquette" type="button"><span class="dot"></span>Plan Promo</button>
+        <button class="tab" data-tab="premier" type="button"><span class="dot"></span>1er Prix</button>
         <button class="tab" data-tab="perso" type="button"><span class="dot"></span>Promo Perso</button>
         <button class="tab" data-tab="solde" type="button"><span class="dot"></span>Soldes</button>
         <button class="tab" data-tab="sisto" type="button"><span class="dot"></span>SISTO Checker</button>
@@ -361,6 +366,25 @@ main{flex:1;position:relative;overflow:hidden}
               <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
           </button>
 
+          <!-- Affiches 1er Prix : outil à part entière (etiquette.html?plan=premier) -->
+          <button class="tool-card" data-tool="premier" type="button">
+            <div class="tc-bar tc-bar--rose"></div>
+            <div class="tc-header">
+              <div class="tc-icon tc-icon--rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M11 7l1.5-1V12"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg>
+              </div>
+              <div>
+                <span class="tc-badge tc-badge--green tc-badge-ready">Prêt</span>
+                <span class="tc-badge tc-badge--lock tc-badge-lock">Valorisation requise</span>
+              </div>
+            </div>
+            <div class="tc-title">Affiches 1er Prix</div>
+            <div class="tc-sub">Électro · Meuble &amp; Déco · A4 / A5</div>
+            <div class="tc-desc">Croise les listes 1er Prix de la centrale avec votre stock et imprime les affiches 1ER PRIX : libellé, prix, code-barres et éco-participation. Jamais de prix barré.</div>
+            <div class="tc-footer"><span class="tc-cta">Ouvrir l'outil</span>
+              <span class="tc-arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10"/><path d="M9 4l4 4-4 4"/></svg></span></div>
+          </button>
+
           <!-- Promo Perso : outil à part entière (etiquette.html?plan=perso) -->
           <button class="tool-card ready" data-tool="perso" data-novalo type="button">
             <div class="tc-bar tc-bar--amber"></div>
@@ -440,6 +464,13 @@ main{flex:1;position:relative;overflow:hidden}
       <div class="tool-pane">
         <div class="pane-loader"><div class="loader-spinner"></div><div class="loader-text">chargement de l'outil…</div></div>
         <iframe class="tool-frame" data-src="etiquette.html" data-input="fileValo" title="Plans Promo TV, PEM &amp; Star" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+    </section>
+    <!-- Affiches 1er Prix : même moteur, mode dédié ; valorisation injectée -->
+    <section class="view view-tool" data-view="premier" role="tabpanel" aria-label="Affiches 1er Prix">
+      <div class="tool-pane">
+        <div class="pane-loader"><div class="loader-spinner"></div><div class="loader-text">chargement de l'outil…</div></div>
+        <iframe class="tool-frame" data-src="etiquette.html?plan=premier" data-input="fileValo" data-lazy title="Affiches 1er Prix" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </section>
     <!-- Promo Perso : même moteur qu'Étiquettes, ouvert dans son mode dédié.
@@ -2604,13 +2635,14 @@ document.addEventListener('DOMContentLoaded', () => {
    qu'un cadre d'outil ne démarre jamais dans le mauvais mode.
    ════════════════════════════════════════════════════════════════ */
 let USER_MODE = null;                                  // 'simple' (magasin) | 'full'
-const SIMPLE_TOOLS = ['match', 'etiquette', 'solde', 'sisto'];  // périmètre magasin
+const SIMPLE_TOOLS = ['match', 'etiquette', 'premier', 'solde', 'sisto'];  // périmètre magasin
 /* Magasin qui a demandé à recevoir ses affiches par mail : la centrale les
    fabrique et les lui envoie. Il ne lui reste donc rien à croiser ni à
    imprimer lui-même — seulement SISTO Checker, Soldes (comparer son
    regroupement aux fichiers Média Centrale), le dépôt de sa valorisation
    (qui alimente justement les envois) et le choix du format de ses affiches. */
-const MAIL_TOOLS = ['sisto', 'solde'];
+// (1er Prix n'est pas envoyé par mail : le magasin l'imprime lui-même)
+const MAIL_TOOLS = ['premier', 'sisto', 'solde'];
 const isSimple = () => USER_MODE === 'simple';
 
 window.applyUserMode = function(user){
