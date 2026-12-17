@@ -1,5 +1,5 @@
 /* Date de dernière vérification de la base (GitHub Actions). Généré automatiquement. */
-window.BASE_CHECKED = "2026-12-16T11:26:10.174Z";
+window.BASE_CHECKED = "2026-12-17T05:14:17.843Z";
 window.BASE_DATA_UPDATED = "2026-12-11T14:20:39.872Z";
 window.BASE_PHOTO = "2026-04-28";
 window.BASE_OK = {"xlsx":true,"json":true,"depliant":true};
