@@ -828,6 +828,7 @@
     if (liveRendering) { liveAgain = true; return; }
     liveRendering = true;
     try {
+      await chargerNotif();
       // une carte par document ; une carte déjà affichée reste en place
       // jusqu'à ce que sa nouvelle lecture soit prête (pas de clignotement)
       for (const t of TYPES) {
@@ -840,7 +841,7 @@
       for (const t of TYPES) {
         const l = await liveStatus(t);
         const card = $('#live-' + t);
-        const token = l.published ? String(l.token) : 'none';
+        const token = (l.published ? String(l.token) : 'none') + '|' + notifCle(t, l);
         if (!force && card.dataset.token === token) continue;
         card.dataset.token = token;
         drawLiveCard(t);
@@ -855,12 +856,59 @@
     const card = $('#live-' + t); if (!card) return;
     card.innerHTML = liveCardHtml(t, live[t]);
     bindFix(card);
+    const nb = $('[data-notif]', card);
+    if (nb) nb.onclick = () => prevenir(t, nb);
     const rm = $('[data-unpublish]', card);
     if (rm) rm.onclick = async () => {
       if (!confirm(`Retirer « ${DOCS[t].label} » pour tous les magasins ?`)) return;
       rm.disabled = true;
       if (!await A().unpublish(DOCS[t].id)) rm.disabled = false;
     };
+  }
+  /* ── Annonce d'un plan aux magasins (validée par l'admin) ──────
+     Publier ne prévient personne : l'admin choisit, version par version,
+     d'envoyer le mail « nouveau plan en ligne » aux magasins qui l'ont
+     demandé (accueil Campagnes, case 4). Une version annoncée part aussi,
+     complète, à 18 h aux abonnés Star / CETELEM / 1er Prix. */
+  const NOTIF_TYPES = ['tv', 'pem', 'star', 'premier', 'cetelem'];
+  const NOTIF = { pubs: {}, abonnes: 0 };
+  async function chargerNotif() {
+    try {
+      const sb = A().sb;
+      const [p, c] = await Promise.all([
+        sb.from('campagne_publications').select('doc_id, published_at, valide_at, notifies'),
+        sb.from('campagne_abonnements').select('store_id', { count: 'exact', head: true }).eq('notif_publication', true),
+      ]);
+      NOTIF.pubs = {};
+      (p.data || []).forEach(r => { NOTIF.pubs[r.doc_id + '|' + new Date(r.published_at).toISOString()] = r; });
+      NOTIF.abonnes = c.count || 0;
+    } catch (e) {}
+  }
+  const notifPub = (t, l) => l && l.published && l.meta && l.meta.updated_at ? NOTIF.pubs[DOCS[t].id + '|' + new Date(l.meta.updated_at).toISOString()] : null;
+  const notifCle = (t, l) => { const r = notifPub(t, l); return (r ? r.valide_at : '-') + '/' + NOTIF.abonnes; };
+  function notifHtml(t, l) {
+    if (!NOTIF_TYPES.includes(t)) return '';
+    const r = notifPub(t, l);
+    if (r) return `<span class="plan_meta" title="Mail « nouveau plan en ligne » envoyé">📧 Magasins prévenus le ${esc(frDate(r.valide_at))} (${r.notifies || 0})</span>`;
+    return `<button class="button_component is-small" data-notif type="button" title="Envoyer le mail « nouveau plan en ligne » aux magasins qui l'ont demandé">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
+  }
+  async function prevenir(t, btn) {
+    const msg = NOTIF.abonnes
+      ? `Envoyer le mail « nouveau plan en ligne » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
+      : `Aucun magasin n'a demandé la notification. Marquer quand même « ${DOCS[t].label} » comme annoncé (envoi du plan complet à 18 h aux abonnés) ?`;
+    if (!confirm(msg)) return;
+    btn.disabled = true; btn.textContent = 'Envoi…';
+    try {
+      const { data, error } = await A().sb.functions.invoke('campagne-mail', { body: { action: 'notif', doc_id: DOCS[t].id } });
+      let err = data && data.ok === false ? data.error : null;
+      if (error) { err = error.message; try { err = (await error.context.json()).error || err; } catch (e) {} }
+      if (err) throw new Error(err);
+      alert(`${data.notifies} magasin(s) prévenu(s).` + (data.erreurs && data.erreurs.length ? '\nÉchecs :\n' + data.erreurs.join('\n') : ''));
+    } catch (e) {
+      alert('Envoi impossible : ' + (e.message || e));
+    }
+    await chargerNotif();
+    drawLiveCard(t);
   }
   function liveCardHtml(t, l) {
     const d = DOCS[t];
@@ -871,7 +919,7 @@
     else if (d.fix && l.plan) body = fixTable(l.plan, { mode: 'live', type: t });
     else if (l.plan && l.plan.rows && l.plan.rows.length) body = `<div class="status_line">${l.plan.rows.length} ligne(s) signalée(s) — corrigez le fichier Excel puis republiez-le.</div>`;
     return `<div class="plan_head"><span class="plan_name">${esc(d.label)}</span><span class="plan_meta">${meta}</span>${planTag(t)}
-        <div class="plan_actions"><button class="button_component is-small" data-unpublish type="button" title="Retirer pour tous les magasins">Retirer</button></div></div>` +
+        <div class="plan_actions">${notifHtml(t, l)}<button class="button_component is-small" data-unpublish type="button" title="Retirer pour tous les magasins">Retirer</button></div></div>` +
       (body ? `<div class="plan_body">${body}</div>` : '');
   }
 

@@ -225,6 +225,24 @@ pré-imprimé). Le masque officiel est choisi seul.
   ligne, le site utilise sa copie `campagnes/literie/`
   (`node scripts/build-literie.js <dossier des PDF>`).
 
+### Case 4 « Plans promo par mail »
+
+- Sur l'accueil, le directeur répond à « Souhaitez-vous recevoir vos plans
+  promo automatiquement par mail le jour où une offre débute ? ».
+  - **Oui** : jusqu'à 3 adresses, choix des plans (PEM, TV, Star, CETELEM,
+    1er Prix) et du format A4 / A5 pour chacun, puis **OK**. Un mail de
+    confirmation part tout de suite.
+  - Option facultative : être prévenu quand un nouveau plan est mis en ligne.
+- Chaque soir vers 18 h, le robot (`scripts/envoi-mails.js`, workflow
+  `envoi-mails-campagnes.yml`) envoie :
+  - les affiches PEM / TV des offres qui démarrent le lendemain ;
+  - le plan Star / CETELEM / 1er Prix complet quand l'admin l'a annoncé.
+  - Si la valorisation a plus de 20 jours, un mail de rappel part à la place.
+- L'annonce d'un plan se fait dans la console admin, onglet Publier, sur la
+  carte « En ligne » : bouton **📧 Prévenir les magasins**. Publier un plan
+  seul ne prévient personne.
+- Installation et secrets : [`supabase/SETUP.md`](./supabase/SETUP.md), § 8.
+
 ## Site directeurs « Ventes privées & Soldes » (`directeurs/`)
 
 Site autonome (servi tel quel par Cloudflare Pages, dossier `directeurs/`),
@@ -271,6 +289,7 @@ npm install                 # dépendances de test (pdf.js, JSZip, pdf-lib, pdfk
 npm test                    # lecteur de plan promo
 npm run test:navigateur     # outil complet dans Chromium (Playwright requis)
 npm run test:literie        # onglet Literie (Campagnes) + console « Masques Literie »
+npm run test:mails          # case 4 « Plans promo par mail » (Campagnes)
 GEFEC_REF=/chemin/ancien/etiquette.html npm run test:navigateur   # + comparaison des masques
 ```
 

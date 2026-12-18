@@ -1,0 +1,60 @@
+name: Plans promo par mail (18 h)
+
+# Lancement principal : à 18 h (heure de Paris), pg_cron appelle la fonction
+# Edge « cron-mails-campagnes », qui lance ce workflow à la demande.
+# Les passages « schedule » ne servent que de secours (le planificateur de
+# GitHub prend souvent du retard) : le script ne part qu'entre 17 h et minuit
+# à Paris, et le journal des envois empêche tout doublon.
+#
+# Envoie à chaque magasin abonné (accueil Campagnes, case 3) les affiches des
+# offres PEM / TV qui démarrent le lendemain, et le plan complet Star /
+# CETELEM / 1er Prix annoncé par l'administrateur. Valorisation de plus de
+# 20 jours : mail de rappel à la place.
+
+on:
+  schedule:
+    - cron: '41 16 * * *'
+    - cron: '41 17 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Forcer maintenant (ignore l’heure)'
+        type: boolean
+        default: false
+      store:
+        description: 'Un seul magasin (identifiant, vide = tous)'
+        required: false
+        default: ''
+      dry:
+        description: 'Essai : fabrique les affiches sans rien envoyer'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: envoi-mails-campagnes
+  cancel-in-progress: false
+
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright (Chromium) et Supabase
+        run: |
+          npm install playwright@1.48.2 @supabase/supabase-js@2 --no-save
+          npx playwright install --with-deps chromium
+      - name: Envoi
+        env:
+          GEFEC_ROBOT_USER: ${{ secrets.GEFEC_ROBOT_USER }}
+          GEFEC_ROBOT_PASS: ${{ secrets.GEFEC_ROBOT_PASS }}
+          GEFEC_FORCE: ${{ github.event.inputs.force }}
+          GEFEC_STORE: ${{ github.event.inputs.store }}
+          GEFEC_DRY: ${{ github.event.inputs.dry }}
+        run: node scripts/envoi-mails.js

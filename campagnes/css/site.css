@@ -218,3 +218,19 @@ b{font-weight:800}
   .opt_grid,.opt_grid.is-3,.opt_grid.is-4{grid-template-columns:1fr}
   .per_range{grid-template-columns:1fr 1fr}
 }
+
+/* ── Étape 3 : plans promo par mail ── */
+.mail_form{margin-top:16px;display:flex;flex-direction:column;gap:16px}
+.mail_adr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mail_plans{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.mail_plan{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--c-border);background:var(--c-surface-2)}
+.mail_plan.is-on{border-color:var(--c-accent)}
+.mail_plan-check{display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;font-weight:700}
+.mail_plan-check input,.mail_notif input{width:18px;height:18px;accent-color:var(--c-accent);flex:none}
+.mail_fmt{display:flex;gap:4px;background:var(--c-bg);padding:3px;border-radius:8px}
+.mail_fmt button{border:0;background:none;color:var(--c-text-2);font-weight:800;padding:5px 12px;border-radius:6px;cursor:pointer}
+.mail_fmt button.is-active{background:var(--c-accent);color:var(--c-accent-ink)}
+.mail_plan:not(.is-on) .mail_fmt{opacity:.35;pointer-events:none}
+.mail_notif{display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:12px;border-radius:var(--radius-sm);border:1px solid var(--c-border)}
+.mail_form .button{align-self:flex-start;min-width:120px}
+@media (max-width:640px){ .mail_adr{grid-template-columns:1fr} }

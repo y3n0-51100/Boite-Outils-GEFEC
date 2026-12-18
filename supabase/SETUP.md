@@ -85,15 +85,40 @@ est servi tel quel par Cloudflare Pages, à l'adresse `/campagnes/`.
 
 ---
 
-## 8. Envoi des affiches par mail — supprimé
+## 8. Plans promo par mail (case 4 de l'accueil Campagnes)
 
-Plus aucun mail n'est envoyé aux directeurs : ils impriment eux-mêmes sur le
-site Campagnes. Les fonctions Edge `send-campagne-mail`, `send-affiches-mail`
-et `cron-auto-run` répondent désormais **410** sans rien envoyer (elles
-peuvent être supprimées depuis le tableau de bord Supabase), les secrets SMTP /
-Brevo / Resend et les secrets GitHub `GEFEC_ROBOT_*` ne servent plus. Les
-tables d'historique (`auto_runs`, `auto_sent`, `campagne_mails`…) sont
-conservées.
+Le directeur choisit sur l'accueil Campagnes : jusqu'à 3 adresses, les plans
+reçus (PEM, TV, Star, CETELEM, 1er Prix) avec leur format A4 / A5, et/ou la
+notification « nouveau plan en ligne ». Déjà installé sur le projet :
+
+- tables `campagne_abonnements`, `campagne_publications`, `campagne_envois`
+  et tâches pg_cron de 16 h / 17 h UTC
+  ([`add-mails-campagnes.sql`](./add-mails-campagnes.sql)) ;
+- fonction Edge `campagne-mail` (tous les mails, en SMTP) ;
+- fonction Edge `cron-mails-campagnes` (lance le robot à 18 h, heure de Paris) ;
+- workflow GitHub `envoi-mails-campagnes.yml` → `scripts/envoi-mails.js`.
+
+Fonctionnement :
+- **18 h** : affiches des offres PEM / TV qui démarrent le lendemain, au
+  format choisi ; plan complet Star / CETELEM / 1er Prix pour chaque version
+  **annoncée** par l'admin. Valorisation de plus de 20 jours : mail de rappel
+  à la place des affiches. Pièces jointes jusqu'à 15 Mo, liens au-delà.
+- **Console admin → Publier → En ligne** : bouton « 📧 Prévenir les
+  magasins » par plan. Publier ne prévient personne ; ce bouton envoie le
+  mail « nouveau plan en ligne » et marque la version comme annoncée.
+- Le journal `campagne_envois` empêche tout doublon.
+
+Secrets à vérifier :
+- **Supabase → Edge Functions → Secrets** : `SMTP_HOST`, `SMTP_PORT` (465 ou
+  587), `SMTP_USER`, `SMTP_PASS` (mot de passe d'application), `MAIL_FROM`,
+  `MAIL_REPLY_TO` (facultatif) ; `GH_DISPATCH_TOKEN` (existe déjà).
+- **GitHub → Settings → Secrets and variables → Actions** :
+  `GEFEC_ROBOT_USER` / `GEFEC_ROBOT_PASS` (compte admin `robot-affiches`).
+- Essai manuel : Actions → « Plans promo par mail (18 h) » → Run workflow
+  (cocher « Forcer », éventuellement « Essai »).
+
+Les anciennes fonctions `send-campagne-mail`, `send-affiches-mail` et
+`cron-auto-run` répondent toujours **410** et peuvent être supprimées.
 
 ---
 

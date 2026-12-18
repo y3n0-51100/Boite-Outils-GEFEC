@@ -3441,6 +3441,7 @@ async function loadCampagnePlan(o, say) {
 function campInPeriod(p, per) {
   const today = per.today;
   if (per.mode === 'upcoming') return p.from > today;
+  if (per.mode === 'starts') return p.from === per.from;     // envoi par mail : offres qui démarrent CE jour-là
   if (per.mode === 'range') return p.from <= per.to && p.to >= per.from;
   return p.to >= today;                                      // 'all' : en cours + à venir
 }
@@ -3453,6 +3454,7 @@ window.gefecBuildCampagne = async function (opts) {
   const iso = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
   if (!iso(per.today)) per.today = new Date().toISOString().slice(0, 10);
   if (per.mode === 'range' && (!iso(per.from) || !iso(per.to) || per.to < per.from)) throw new Error('période invalide');
+  if (per.mode === 'starts' && !iso(per.from)) throw new Error('période invalide');
   await Promise.race([exportReadyP, new Promise(r => setTimeout(r, 15000))]);
   say('libs');
   await ensureExportLibs();

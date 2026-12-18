@@ -173,6 +173,7 @@
       sb.from('shared_docs').select('id, file_path, file_name, updated_at').in('id', ids),
       sb.from('campagne_impressions').select('campagne, printed_at, published_at, details').eq('store_id', S.user.storeId),
       window.CampLiterie ? CampLiterie.charger().catch(() => {}) : null,
+      sb.from('campagne_abonnements').select('*').eq('store_id', S.user.storeId).maybeSingle().then(r => { S.abo = r.data || null; }, () => { S.abo = null; }),
     ]);
     S.valo = valo.data || null;
     S.metas = {};
@@ -248,8 +249,97 @@
         (!v.ok && e.pub ? '<div class="camp_status is-bad">🔒 Valorisation à mettre à jour</div>' : '') +
       '</button>';
     }).join('');
+    renderMail();
     montrer('ecranBoard');
   }
+
+  /* ── Étape 3 : plans promo par mail ───────────────────────── */
+  const MAIL_PLANS = ['pem', 'tv', 'star', 'cetelem', 'premier'];
+  const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const mail = { choix: null, plans: {} };   // plans : { pem:'a4', … } (cochés uniquement)
+
+  function renderMail() {
+    const a = S.abo;
+    mail.choix = a ? (a.actif ? 'oui' : 'non') : null;
+    mail.plans = Object.assign({}, (a && a.plans) || {});
+    [1, 2, 3].forEach(i => { $('mailAdr' + i).value = (a && a.emails && a.emails[i - 1]) || ''; });
+    $('mailNotif').checked = !!(a && a.notif_publication);
+    erreur('mailErr', '');
+    $('mailForm').classList.add('hide');
+    renderMailChoix();
+    renderMailEtat();
+  }
+  function renderMailChoix() {
+    document.querySelectorAll('[data-mail]').forEach(b => b.classList.toggle('is-active', b.dataset.mail === mail.choix));
+    $('mailPlansBlock').classList.toggle('hide', mail.choix !== 'oui');
+    $('mailPlans').innerHTML = MAIL_PLANS.map(id => {
+      const c = CAMP[id], f = mail.plans[id];
+      return '<div class="mail_plan' + (f ? ' is-on' : '') + '" data-plan="' + id + '">' +
+        '<label class="mail_plan-check"><input type="checkbox"' + (f ? ' checked' : '') + '> ' + c.icon + ' ' + esc(c.nom) + '</label>' +
+        '<div class="mail_fmt">' + ['a4', 'a5'].map(x => '<button type="button" data-mailfmt="' + x + '" class="' + ((f || 'a4') === x ? 'is-active' : '') + '">' + x.toUpperCase() + '</button>').join('') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function renderMailEtat() {
+    const a = S.abo, el = $('mailEtat');
+    const ouvert = !$('mailForm').classList.contains('hide');
+    $('mailStep').className = 'card_step' + (a && (a.actif || a.notif_publication) ? ' is-done' : '');
+    if (ouvert || !a) { el.innerHTML = ''; return; }
+    const plans = Object.keys(a.plans || {}).filter(k => CAMP[k]).map(k => esc(CAMP[k].nom) + ' (' + String(a.plans[k]).toUpperCase() + ')');
+    const lignes = [];
+    if (a.actif && plans.length) lignes.push('<b>Affiches par mail</b> la veille vers 18 h : ' + plans.join(', ') + '.');
+    else lignes.push('Pas d\'affiches par mail.');
+    if (a.notif_publication) lignes.push('Prévenu par mail à chaque nouveau plan annoncé.');
+    if ((a.actif || a.notif_publication) && a.emails && a.emails.length) lignes.push('Adresses : ' + a.emails.map(esc).join(', ') + '.');
+    el.innerHTML = '<div class="alert_component' + (a.actif || a.notif_publication ? ' is-ok' : '') + '">' + lignes.join('<br>') +
+      ' <button class="button is-link" id="mailModif" type="button">Modifier</button></div>';
+    $('mailModif').addEventListener('click', () => ouvrirMail(mail.choix || 'non'));
+  }
+  function ouvrirMail(choix) {
+    mail.choix = choix;
+    $('mailForm').classList.remove('hide');
+    renderMailChoix();
+    renderMailEtat();
+  }
+  document.querySelectorAll('[data-mail]').forEach(b => b.addEventListener('click', () => ouvrirMail(b.dataset.mail)));
+  $('mailPlans').addEventListener('click', e => {
+    const row = e.target.closest('[data-plan]'); if (!row) return;
+    const id = row.dataset.plan;
+    const fb = e.target.closest('[data-mailfmt]');
+    if (fb) { mail.plans[id] = fb.dataset.mailfmt; renderMailChoix(); return; }
+    if (e.target.matches('input[type=checkbox]')) {
+      if (e.target.checked) mail.plans[id] = mail.plans[id] || 'a4'; else delete mail.plans[id];
+      renderMailChoix();
+    }
+  });
+  $('mailForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    erreur('mailErr', '');
+    const emails = [1, 2, 3].map(i => $('mailAdr' + i).value.trim().toLowerCase()).filter(Boolean);
+    const actif = mail.choix === 'oui';
+    const notif = $('mailNotif').checked;
+    const plans = actif ? Object.fromEntries(MAIL_PLANS.filter(k => mail.plans[k]).map(k => [k, mail.plans[k]])) : {};
+    if (emails.some(x => !EMAIL_RE.test(x))) return erreur('mailErr', 'Une adresse mail n\'est pas valide.');
+    if (new Set(emails).size !== emails.length) return erreur('mailErr', 'La même adresse est saisie deux fois.');
+    if (actif && !Object.keys(plans).length) return erreur('mailErr', 'Cochez au moins un plan à recevoir.');
+    if ((actif || notif) && !emails.length) return erreur('mailErr', 'Indiquez au moins une adresse mail.');
+    const btn = $('mailOk'); btn.disabled = true; btn.textContent = 'Enregistrement…';
+    try {
+      const row = { store_id: S.user.storeId, actif, emails, plans, notif_publication: notif, updated_at: new Date().toISOString(), updated_by: S.user.id };
+      const { data, error } = await sb.from('campagne_abonnements').upsert(row, { onConflict: 'store_id' }).select().single();
+      if (error) throw error;
+      S.abo = data;
+      $('mailForm').classList.add('hide');
+      renderMailEtat();
+      if (actif || notif) {
+        // mail de confirmation aux adresses saisies (sans bloquer si la messagerie n'est pas encore réglée)
+        const { data: r } = await sb.functions.invoke('campagne-mail', { body: { action: 'confirmation' } }).catch(() => ({ data: null }));
+        toast(r && r.ok && r.sent ? 'Enregistré ✓ — mail de confirmation envoyé' : 'Enregistré ✓');
+      } else toast('Enregistré ✓ — aucun mail ne sera envoyé');
+    } catch (e) {
+      erreur('mailErr', 'Enregistrement impossible : ' + (e.message || e));
+    } finally { btn.disabled = false; btn.textContent = 'OK'; }
+  });
   $('campGrid').addEventListener('click', e => {
     const c = e.target.closest('[data-camp]');
     if (c && !c.disabled) location.hash = c.dataset.camp;

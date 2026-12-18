@@ -95,6 +95,38 @@
             <div class="card_head"><div class="card_step" id="campStep">2</div><div class="card_title">Quelle campagne voulez-vous imprimer ?</div></div>
             <div class="camp_grid" id="campGrid"></div>
           </div>
+
+          <!-- Étape 4 : plans promo par mail -->
+          <div class="card_component" id="mailCard">
+            <div class="card_head"><div class="card_step" id="mailStep">4</div><div class="card_title">Souhaitez-vous recevoir vos plans promo automatiquement par mail le jour où une offre débute ?</div></div>
+            <div class="opt_grid" id="mailChoix">
+              <button class="opt_card" data-mail="oui" type="button"><span class="opt_card-title">Oui</span><span class="opt_card-sub">Affiches envoyées la veille vers 18 h</span></button>
+              <button class="opt_card" data-mail="non" type="button"><span class="opt_card-title">Non</span><span class="opt_card-sub">J'imprime moi-même</span></button>
+            </div>
+            <form class="mail_form hide" id="mailForm" novalidate>
+              <div class="mail_block" id="mailAdrBlock">
+                <div class="form_label">Adresses de réception <span class="text-color-secondary">(jusqu'à 3)</span></div>
+                <div class="mail_adr">
+                  <input class="form_input" type="email" id="mailAdr1" placeholder="adresse 1" autocomplete="email">
+                  <input class="form_input" type="email" id="mailAdr2" placeholder="adresse 2 (facultatif)">
+                  <input class="form_input" type="email" id="mailAdr3" placeholder="adresse 3 (facultatif)">
+                </div>
+              </div>
+              <div class="mail_block" id="mailPlansBlock">
+                <div class="form_label">Plans à recevoir et format</div>
+                <div class="mail_plans" id="mailPlans"></div>
+                <p class="text-size-small text-color-secondary">PEM et TV : seules les offres qui démarrent le lendemain. Star, CETELEM et 1er Prix : le plan complet, dès qu'un nouveau plan est annoncé. Valorisation de plus de 20 jours : vous recevrez un rappel à la place des affiches.</p>
+              </div>
+              <label class="mail_notif">
+                <input type="checkbox" id="mailNotif">
+                <span><b>Me prévenir aussi par mail quand un nouveau plan promo est mis en ligne</b><br>
+                <span class="text-size-small text-color-secondary">Pour imprimer vous-même vos affiches dès que la centrale annonce un plan. Facultatif.</span></span>
+              </label>
+              <div class="form_error hide" id="mailErr"></div>
+              <button class="button is-primary" id="mailOk" type="submit">OK</button>
+            </form>
+            <div class="mail_etat" id="mailEtat"></div>
+          </div>
         </div>
       </div>
     </section>
