@@ -163,8 +163,6 @@ Deno.serve(async (req) => {
         const emails = (a.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
         if (!emails.length || await dejaEnvoye(a.store_id, "notif", plan, ref)) continue;
         const corps = gabarit(`Mise à jour : ${nomPlan}`, [
-          `Bonjour,`,
-          `Vous avez reçu ou allez recevoir un mail de la centrale à ce sujet : <b>${esc(nomPlan)}</b> ont été mis à jour par l'administrateur le ${esc(dFr(doc.updated_at))}.`,
           `La mise à jour est disponible dès maintenant dans l'outil : connectez-vous pour imprimer vos affiches. Elles ne contiennent que les produits présents dans votre valorisation.`,
           `Vérifiez que votre valorisation a moins de 20 jours, sinon mettez-la à jour avant d'imprimer.`,
         ], { txt: "Imprimer mes affiches", url: SITE() });
