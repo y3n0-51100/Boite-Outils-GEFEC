@@ -194,7 +194,13 @@ function serve() {
     const { data, error } = await sb.functions.invoke('campagne-mail', { body: Object.assign({ action: 'envoi' }, body) });
     if (error || !data || data.ok === false) {
       let m = (data && data.error) || (error && error.message) || 'refus';
-      try { if (error && error.context) m = (await error.context.json()).error || m; } catch (e) {}
+      // 546 = limite de la fonction Edge dépassée (CPU / mémoire) : réponse sans JSON
+      try {
+        if (error && error.context) {
+          const t = await error.context.text();
+          try { m = JSON.parse(t).error || m; } catch (e) { m = `HTTP ${error.context.status}${t ? ' — ' + t.slice(0, 200) : ''}`; }
+        }
+      } catch (e) {}
       console.log('::warning::' + body.store_id + ' : envoi refusé — ' + m);
       echecs++; return false;
     }

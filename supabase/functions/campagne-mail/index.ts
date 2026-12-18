@@ -1,5 +1,5 @@
 // Edge Function « campagne-mail » : tous les mails du site Campagnes,
-// envoyés par la messagerie de l'administrateur (SMTP).
+// envoyés par la messagerie de l'administrateur (SMTP, client ./smtp.ts).
 //
 //   action "confirmation" (magasin connecté) : confirme l'abonnement
 //          aux adresses saisies sur l'accueil Campagnes.
@@ -26,6 +26,7 @@
 //   GH_DISPATCH_TOKEN (lancement du robot, déjà utilisé par cron-mails-campagnes).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { envoyerSmtp as smtp, type PieceJointe } from "./smtp.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -67,32 +68,21 @@ function gabarit(titre: string, paras: string[], bouton?: { txt: string; url: st
   return { html, text };
 }
 
-type PJ = { filename: string; content: Uint8Array; contentType: string; encoding: "binary" };
+type PJ = PieceJointe;
 
 async function envoyerSmtp(to: string[], subject: string, corps: { html: string; text: string }, pj: PJ[] = []) {
   // par défaut : Gmail en TLS direct, expéditeur « Boîte à Outils GEFEC <SMTP_USER> »
-  const host = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
   const user = Deno.env.get("SMTP_USER") ?? "";
-  const from = Deno.env.get("MAIL_FROM") || (user ? `Boîte à Outils GEFEC <${user}>` : "");
-  if (!user || !Deno.env.get("SMTP_PASS")) throw Object.assign(new Error("Messagerie non configurée (secrets SMTP_USER / SMTP_PASS)."), { code: "mail_not_configured" });
-  const port = Number(Deno.env.get("SMTP_PORT") || 465);
-  const replyTo = Deno.env.get("MAIL_REPLY_TO") ?? "";
-  const { SMTPClient } = await import("https://deno.land/x/denomailer@1.6.0/mod.ts");
-  const client = new SMTPClient({
-    connection: {
-      hostname: host, port, tls: port === 465,
-      ...(user ? { auth: { username: user, password: Deno.env.get("SMTP_PASS") ?? "" } } : {}),
-    },
+  const pass = Deno.env.get("SMTP_PASS") ?? "";
+  if (!user || !pass) throw Object.assign(new Error("Messagerie non configurée (secrets SMTP_USER / SMTP_PASS)."), { code: "mail_not_configured" });
+  await smtp({
+    host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
+    port: Number(Deno.env.get("SMTP_PORT") || 465),
+    user, pass,
+    from: Deno.env.get("MAIL_FROM") || `Boîte à Outils GEFEC <${user}>`,
+    replyTo: Deno.env.get("MAIL_REPLY_TO") || undefined,
+    to, subject, text: corps.text, html: corps.html, pj,
   });
-  try {
-    await client.send({
-      from, to, subject, content: corps.text, html: corps.html,
-      ...(replyTo ? { replyTo } : {}),
-      ...(pj.length ? { attachments: pj } : {}),
-    });
-  } finally {
-    try { await client.close(); } catch (_e) { /* déjà fermée */ }
-  }
 }
 
 Deno.serve(async (req) => {
@@ -241,7 +231,7 @@ Deno.serve(async (req) => {
         if (!data) return json(400, { error: "Fichier introuvable : " + f.path });
         const octets = new Uint8Array(await data.arrayBuffer());
         total += octets.length;
-        pj.push({ filename: f.path.split("/").pop()!, content: octets, contentType: "application/pdf", encoding: "binary" });
+        pj.push({ filename: f.path.split("/").pop()!, content: octets, contentType: "application/pdf" });
       }
       const enPJ = total <= MAX_PJ;
       if (!enPJ) {
