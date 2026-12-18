@@ -3,8 +3,9 @@
 //
 //   action "confirmation" (magasin connecté) : confirme l'abonnement
 //          aux adresses saisies sur l'accueil Campagnes.
-//   action "notif"   (administrateur) : annonce la mise en ligne d'un plan
-//          aux magasins qui ont demandé la notification. Rien ne part
+//   action "notif"   (administrateur) : annonce la mise à jour des 1er Prix,
+//          Produits Star ou affiches CETELEM aux magasins qui l'ont demandé,
+//          tout de suite (sans attendre le robot de 18 h). Rien ne part
 //          sans ce clic : publier un plan ne prévient personne.
 //   action "envoi"   (administrateur = robot de 18 h) : envoie à un magasin
 //          les affiches déjà fabriquées et déposées dans le bucket
@@ -134,8 +135,8 @@ Deno.serve(async (req) => {
         { txt: "Ouvrir mes campagnes", url: SITE() },
         abo.actif && plans.length ? plans : []);
       if (abo.notif_publication) {
-        corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>Vous serez aussi prévenu par mail quand un nouveau plan promo est mis en ligne dans l'outil.</p>\n  <p style="font-size:13px`);
-        corps.text += "\nVous serez aussi prévenu par mail quand un nouveau plan promo est mis en ligne dans l'outil.";
+        corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>Vous recevrez aussi un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.</p>\n  <p style="font-size:13px`);
+        corps.text += "\nVous recevrez aussi un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.";
       }
       corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>Les affiches ne contiennent que les produits de votre valorisation : pensez à la mettre à jour au moins tous les 20 jours.</p>\n  <p style="font-size:13px`);
       await envoyerSmtp(emails, "Plans promo par mail — inscription confirmée", corps);
@@ -149,7 +150,8 @@ Deno.serve(async (req) => {
     if (action === "notif") {
       const docId = String(b.doc_id ?? "");
       const plan = planDeDoc(docId);
-      if (!plan) return json(400, { error: "Plan inconnu." });
+      // annonce réservée aux plans sans date (PEM / TV partent seuls à 18 h)
+      if (!["star", "cetelem", "premier"].includes(plan)) return json(400, { error: "Annonce réservée aux Produits Star, CETELEM et 1er Prix." });
       const { data: doc } = await db.from("shared_docs").select("id, file_name, updated_at").eq("id", docId).maybeSingle();
       if (!doc?.updated_at) return json(400, { error: "Ce plan n'est pas en ligne." });
       const ref = docId + "|" + new Date(doc.updated_at).toISOString();
@@ -160,14 +162,14 @@ Deno.serve(async (req) => {
       for (const a of abos ?? []) {
         const emails = (a.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
         if (!emails.length || await dejaEnvoye(a.store_id, "notif", plan, ref)) continue;
-        const corps = gabarit(`Nouveau plan en ligne : ${nomPlan}`, [
+        const corps = gabarit(`Mise à jour : ${nomPlan}`, [
           `Bonjour,`,
-          `Vous avez reçu ou allez recevoir un mail de la centrale annonçant un nouveau plan promo : <b>${esc(nomPlan)}</b>, mis en ligne le ${esc(dFr(doc.updated_at))}.`,
-          `Il est disponible dès maintenant dans l'outil : connectez-vous pour imprimer vos affiches. Elles ne contiennent que les produits présents dans votre valorisation.`,
+          `Vous avez reçu ou allez recevoir un mail de la centrale à ce sujet : <b>${esc(nomPlan)}</b> ont été mis à jour par l'administrateur le ${esc(dFr(doc.updated_at))}.`,
+          `La mise à jour est disponible dès maintenant dans l'outil : connectez-vous pour imprimer vos affiches. Elles ne contiennent que les produits présents dans votre valorisation.`,
           `Vérifiez que votre valorisation a moins de 20 jours, sinon mettez-la à jour avant d'imprimer.`,
         ], { txt: "Imprimer mes affiches", url: SITE() });
         try {
-          await envoyerSmtp(emails, `Nouveau plan en ligne : ${nomPlan}`, corps);
+          await envoyerSmtp(emails, `Mise à jour : ${nomPlan}`, corps);
           await noter(a.store_id, "notif", plan, ref, emails);
           n++;
         } catch (e) {

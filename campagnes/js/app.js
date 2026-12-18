@@ -289,7 +289,7 @@
     const lignes = [];
     if (a.actif && plans.length) lignes.push('<b>Affiches par mail</b> la veille vers 18 h : ' + plans.join(', ') + '.');
     else lignes.push('Pas d\'affiches par mail.');
-    if (a.notif_publication) lignes.push('Prévenu par mail à chaque nouveau plan annoncé.');
+    if (a.notif_publication) lignes.push('Mail à chaque mise à jour des 1er Prix, Produits Star et affiches CETELEM.');
     if ((a.actif || a.notif_publication) && a.emails && a.emails.length) lignes.push('Adresses : ' + a.emails.map(esc).join(', ') + '.');
     el.innerHTML = '<div class="alert_component' + (a.actif || a.notif_publication ? ' is-ok' : '') + '">' + lignes.join('<br>') +
       ' <button class="button is-link" id="mailModif" type="button">Modifier</button></div>';

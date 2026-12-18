@@ -89,7 +89,7 @@ est servi tel quel par Cloudflare Pages, à l'adresse `/campagnes/`.
 
 Le directeur choisit sur l'accueil Campagnes : jusqu'à 3 adresses, les plans
 reçus (PEM, TV, Star, CETELEM, 1er Prix) avec leur format A4 / A5, et/ou la
-notification « nouveau plan en ligne ». Déjà installé sur le projet :
+notification « mise à jour » des 1er Prix / Produits Star / CETELEM. Déjà installé sur le projet :
 
 - tables `campagne_abonnements`, `campagne_publications`, `campagne_envois`
   et tâches pg_cron de 16 h / 17 h UTC
@@ -105,7 +105,8 @@ Fonctionnement :
   à la place des affiches. Pièces jointes jusqu'à 15 Mo, liens au-delà.
 - **Console admin → Publier → En ligne** : bouton « 📧 Prévenir les
   magasins » par plan. Publier ne prévient personne ; ce bouton envoie le
-  mail « nouveau plan en ligne » et marque la version comme annoncée.
+  mail « mise à jour » tout de suite et marque la version comme annoncée
+  (bouton présent seulement sur Star, CETELEM et 1er Prix).
 - Le journal `campagne_envois` empêche tout doublon.
 
 Secrets à vérifier :

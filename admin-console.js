@@ -867,10 +867,10 @@
   }
   /* ── Annonce d'un plan aux magasins (validée par l'admin) ──────
      Publier ne prévient personne : l'admin choisit, version par version,
-     d'envoyer le mail « nouveau plan en ligne » aux magasins qui l'ont
+     d'envoyer tout de suite le mail « mise à jour » aux magasins qui l'ont
      demandé (accueil Campagnes, case 4). Une version annoncée part aussi,
      complète, à 18 h aux abonnés Star / CETELEM / 1er Prix. */
-  const NOTIF_TYPES = ['tv', 'pem', 'star', 'premier', 'cetelem'];
+  const NOTIF_TYPES = ['star', 'premier', 'cetelem'];   // PEM / TV : envoi automatique à 18 h, sans annonce
   const NOTIF = { pubs: {}, abonnes: 0 };
   async function chargerNotif() {
     try {
@@ -889,16 +889,16 @@
   function notifHtml(t, l) {
     if (!NOTIF_TYPES.includes(t)) return '';
     const r = notifPub(t, l);
-    if (r) return `<span class="plan_meta" title="Mail « nouveau plan en ligne » envoyé">📧 Magasins prévenus le ${esc(frDate(r.valide_at))} (${r.notifies || 0})</span>`;
-    return `<button class="button_component is-small" data-notif type="button" title="Envoyer le mail « nouveau plan en ligne » aux magasins qui l'ont demandé">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
+    if (r) return `<span class="plan_meta" title="Mail « mise à jour » envoyé">📧 Magasins prévenus le ${esc(frDate(r.valide_at))} (${r.notifies || 0})</span>`;
+    return `<button class="button_component is-small" data-notif type="button" title="Envoyer tout de suite le mail « mise à jour » aux magasins qui l'ont demandé">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
   }
   async function prevenir(t, btn) {
     const affiches = ['star', 'cetelem', 'premier'].includes(t)
       ? `\n\nLes magasins abonnés aux affiches « ${DOCS[t].label} » les recevront aussi par mail, une seule fois, ce soir à 18 h.`
       : '';
     const msg = (NOTIF.abonnes
-      ? `Envoyer maintenant le mail « nouveau plan en ligne » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
-      : `Aucun magasin n'a demandé la notification « nouveau plan en ligne » pour « ${DOCS[t].label} ».`) + affiches + (NOTIF.abonnes ? '' : '\n\nContinuer ?');
+      ? `Envoyer maintenant le mail « mise à jour » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
+      : `Aucun magasin n'a demandé le mail « mise à jour » pour « ${DOCS[t].label} ».`) + affiches + (NOTIF.abonnes ? '' : '\n\nContinuer ?');
     if (!confirm(msg)) return;
     btn.disabled = true; btn.textContent = 'Envoi…';
     try {

@@ -232,7 +232,9 @@ pré-imprimé). Le masque officiel est choisi seul.
   - **Oui** : jusqu'à 3 adresses, choix des plans (PEM, TV, Star, CETELEM,
     1er Prix) et du format A4 / A5 pour chacun, puis **OK**. Un mail de
     confirmation part tout de suite.
-  - Option facultative : être prévenu quand un nouveau plan est mis en ligne.
+  - Option facultative : recevoir un mail quand les 1er Prix, les Produits
+    Star ou les affiches CETELEM sont mis à jour (envoyé tout de suite par
+    l'admin, bouton « 📧 Prévenir les magasins »).
 - Chaque soir vers 18 h, le robot (`scripts/envoi-mails.js`, workflow
   `envoi-mails-campagnes.yml`) envoie :
   - les affiches PEM / TV des offres qui démarrent le lendemain ;
