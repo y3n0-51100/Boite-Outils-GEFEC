@@ -104,9 +104,11 @@ Fonctionnement :
   **annoncée** par l'admin. Valorisation de plus de 20 jours : mail de rappel
   à la place des affiches. Pièces jointes jusqu'à 15 Mo, liens au-delà.
 - **Console admin → Publier → En ligne** : bouton « 📧 Prévenir les
-  magasins » par plan. Publier ne prévient personne ; ce bouton envoie le
-  mail « mise à jour » tout de suite et marque la version comme annoncée
-  (bouton présent seulement sur Star, CETELEM et 1er Prix).
+  magasins » par plan. Publier ne prévient personne ; ce bouton marque la
+  version comme annoncée et lance tout de suite le robot (input `doc`) :
+  chaque magasin inscrit (point 5, ou point 4 avec ce plan coché) reçoit ses
+  affiches en PDF, fabriquées avec sa valorisation (bouton présent seulement
+  sur Star, CETELEM et 1er Prix). Le passage de 18 h rattrape un envoi manqué.
 - Le journal `campagne_envois` empêche tout doublon.
 
 Secrets à vérifier :

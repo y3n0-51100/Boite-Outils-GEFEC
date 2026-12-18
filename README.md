@@ -232,14 +232,16 @@ pré-imprimé). Le masque officiel est choisi seul.
   - **Oui** : jusqu'à 3 adresses, choix des plans (PEM, TV, Star, CETELEM,
     1er Prix) et du format A4 / A5 pour chacun, puis **OK**. Un mail de
     confirmation part tout de suite.
-- Point 5, à côté (facultatif) : recevoir un mail quand les 1er Prix, les
-  Produits Star ou les affiches CETELEM sont mis à jour. Ce mail est envoyé
-  tout de suite par l'admin (bouton « 📧 Prévenir les magasins »). Les
-  adresses sont communes aux points 4 et 5.
+- Point 5, à côté (facultatif) : recevoir ses affiches en PDF (A4) quand les
+  1er Prix, les Produits Star ou les affiches CETELEM sont mis à jour. Le
+  bouton admin « 📧 Prévenir les magasins » lance tout de suite le robot :
+  chaque magasin reçoit le PDF fabriqué avec SA valorisation (point 4 avec
+  ce plan coché : au format choisi). Les adresses sont communes aux points 4 et 5.
 - Chaque soir vers 18 h, le robot (`scripts/envoi-mails.js`, workflow
   `envoi-mails-campagnes.yml`) envoie :
   - les affiches PEM / TV des offres qui démarrent le lendemain ;
-  - le plan Star / CETELEM / 1er Prix complet quand l'admin l'a annoncé.
+  - en secours, le plan Star / CETELEM / 1er Prix annoncé par l'admin s'il
+    n'est pas encore parti.
   - Si la valorisation a plus de 20 jours, un mail de rappel part à la place.
 - L'annonce d'un plan se fait dans la console admin, onglet Publier, sur la
   carte « En ligne » : bouton **📧 Prévenir les magasins**. Publier un plan

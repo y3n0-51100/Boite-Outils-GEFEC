@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     if (h !== 18) return json(200, { skipped: `il est ${h} h à Paris : l'envoi part à 18 h` });
 
     // personne d'abonné : inutile de lancer le robot
-    const { count } = await db.from("campagne_abonnements").select("store_id", { count: "exact", head: true }).eq("actif", true);
+    const { count } = await db.from("campagne_abonnements").select("store_id", { count: "exact", head: true }).or("actif.eq.true,notif_publication.eq.true");
     if (!count) return json(200, { skipped: "aucun magasin abonné" });
 
     const gh = Deno.env.get("GH_DISPATCH_TOKEN");

@@ -889,16 +889,13 @@
   function notifHtml(t, l) {
     if (!NOTIF_TYPES.includes(t)) return '';
     const r = notifPub(t, l);
-    if (r) return `<span class="plan_meta" title="Mail « mise à jour » envoyé">📧 Magasins prévenus le ${esc(frDate(r.valide_at))} (${r.notifies || 0})</span>`;
-    return `<button class="button_component is-small" data-notif type="button" title="Envoyer tout de suite le mail « mise à jour » aux magasins qui l'ont demandé">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
+    if (r) return `<span class="plan_meta" title="Affiches envoyées en PDF aux magasins inscrits">📧 Magasins prévenus le ${esc(frDate(r.valide_at))} (${r.notifies || 0})</span>`;
+    return `<button class="button_component is-small" data-notif type="button" title="Envoyer tout de suite à chaque magasin inscrit ses affiches en PDF (fabriquées avec sa valorisation)">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
   }
   async function prevenir(t, btn) {
-    const affiches = ['star', 'cetelem', 'premier'].includes(t)
-      ? `\n\nLes magasins abonnés aux affiches « ${DOCS[t].label} » les recevront aussi par mail, une seule fois, ce soir à 18 h.`
-      : '';
-    const msg = (NOTIF.abonnes
-      ? `Envoyer maintenant le mail « mise à jour » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
-      : `Aucun magasin n'a demandé le mail « mise à jour » pour « ${DOCS[t].label} ».`) + affiches + (NOTIF.abonnes ? '' : '\n\nContinuer ?');
+    const msg = `Envoyer maintenant « ${DOCS[t].label} » aux magasins inscrits ?\n\n`
+      + `Chaque magasin reçoit ses affiches en PDF, fabriquées avec SA valorisation (point 5, et point 4 si ce plan est coché). `
+      + `L'envoi prend quelques minutes.`;
     if (!confirm(msg)) return;
     btn.disabled = true; btn.textContent = 'Envoi…';
     try {
@@ -906,7 +903,9 @@
       let err = data && data.ok === false ? data.error : null;
       if (error) { err = error.message; try { err = (await error.context.json()).error || err; } catch (e) {} }
       if (err) throw new Error(err);
-      alert(`${data.notifies} magasin(s) prévenu(s).` + (data.erreurs && data.erreurs.length ? '\nÉchecs :\n' + data.erreurs.join('\n') : ''));
+      alert(data.lance ? `Envoi lancé : ${data.magasins} magasin(s) reçoivent leurs affiches en PDF d'ici quelques minutes.`
+        : data.magasins ? (data.error || 'Robot non lancé : les PDF partiront ce soir à 18 h.')
+        : 'Aucun magasin inscrit pour ce plan.');
     } catch (e) {
       alert('Envoi impossible : ' + (e.message || e));
     }

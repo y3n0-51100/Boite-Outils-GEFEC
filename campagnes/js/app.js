@@ -312,7 +312,7 @@
     $('notifStep').className = 'card_step' + (a && a.notif_publication ? ' is-done' : '');
     if (!$('notifForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     el.innerHTML = a.notif_publication
-      ? '<div class="alert_component is-ok"><b>Mail à chaque mise à jour.</b><br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour (format A4).</b><br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
       : '<div class="alert_component">Pas de mail de mise à jour.' + lienModif('notifModif') + '</div>';
     $('notifModif').addEventListener('click', () => ouvrirNotif(mail.notif || 'non'));
   }

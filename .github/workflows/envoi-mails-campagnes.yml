@@ -10,6 +10,9 @@ name: Plans promo par mail (18 h)
 # offres PEM / TV qui démarrent le lendemain, et le plan complet Star /
 # CETELEM / 1er Prix annoncé par l'administrateur. Valorisation de plus de
 # 20 jours : mail de rappel à la place.
+# Le bouton « Prévenir les magasins » de la console lance aussi ce workflow
+# tout de suite, avec doc = le plan annoncé : chaque magasin inscrit reçoit
+# le PDF fabriqué avec SA valorisation.
 
 on:
   schedule:
@@ -29,12 +32,16 @@ on:
         description: 'Essai : fabrique les affiches sans rien envoyer'
         type: boolean
         default: false
+      doc:
+        description: 'Uniquement ce plan (bouton « Prévenir les magasins » : plan-promo-star, affiches-cetelem, plan-premier-prix)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: envoi-mails-campagnes
+  group: envoi-mails-campagnes-${{ github.event.inputs.doc || 'quotidien' }}
   cancel-in-progress: false
 
 jobs:
@@ -57,4 +64,5 @@ jobs:
           GEFEC_FORCE: ${{ github.event.inputs.force }}
           GEFEC_STORE: ${{ github.event.inputs.store }}
           GEFEC_DRY: ${{ github.event.inputs.dry }}
+          GEFEC_DOC: ${{ github.event.inputs.doc }}
         run: node scripts/envoi-mails.js

@@ -4,13 +4,16 @@
 //   action "confirmation" (magasin connecté) : confirme l'abonnement
 //          aux adresses saisies sur l'accueil Campagnes.
 //   action "notif"   (administrateur) : annonce la mise à jour des 1er Prix,
-//          Produits Star ou affiches CETELEM aux magasins qui l'ont demandé,
-//          tout de suite (sans attendre le robot de 18 h). Rien ne part
-//          sans ce clic : publier un plan ne prévient personne.
+//          Produits Star ou affiches CETELEM et lance tout de suite le robot
+//          (workflow GitHub, input doc) : chaque magasin inscrit reçoit le PDF
+//          fabriqué avec SA valorisation. Rien ne part sans ce clic : publier
+//          un plan ne prévient personne.
 //   action "envoi"   (administrateur = robot de 18 h) : envoie à un magasin
 //          les affiches déjà fabriquées et déposées dans le bucket
 //          « affiches » (pièces jointes, ou liens si c'est trop lourd),
 //          ou le mail de rappel « valorisation à mettre à jour ».
+//          Type "maj" : affiches Star / CETELEM / 1er Prix après le bouton
+//          « Prévenir les magasins » (point 5, ou point 4 avec le plan coché).
 //
 // Chaque envoi est inscrit dans campagne_envois (clé unique magasin / type /
 // plan / référence) : un même envoi ne part jamais deux fois.
@@ -19,7 +22,8 @@
 //   SMTP_USER (adresse), SMTP_PASS (mot de passe d'application) — obligatoires ;
 //   SMTP_HOST (défaut smtp.gmail.com), SMTP_PORT (défaut 465 ; 587 = STARTTLS),
 //   MAIL_FROM (défaut « Boîte à Outils GEFEC <SMTP_USER> »), MAIL_REPLY_TO,
-//   SITE_URL (facultatif, défaut https://outil-promo.pages.dev)
+//   SITE_URL (facultatif, défaut https://outil-promo.pages.dev),
+//   GH_DISPATCH_TOKEN (lancement du robot, déjà utilisé par cron-mails-campagnes).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -108,6 +112,14 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     const action = String(b.action ?? "");
 
+    // nom affiché du plan (CETELEM : numéro de Média tiré du nom de fichier)
+    const nomDuPlan = async (plan: string) => {
+      if (plan !== "cetelem") return PLANS[plan]?.nom ?? plan;
+      const { data: d } = await db.from("shared_docs").select("file_name").eq("id", PLANS.cetelem.doc).maybeSingle();
+      const media = (String(d?.file_name ?? "").match(/M[ée]dia\s*(\d+)/i) || [])[1];
+      return PLANS.cetelem.nom + (media ? " (Média " + media + ")" : "");
+    };
+
     // ── journal : déjà envoyé ? / noter l'envoi ──
     const dejaEnvoye = async (store: string, type: string, plan: string, ref: string) => {
       const { data } = await db.from("campagne_envois").select("id").eq("store_id", store).eq("type", type).eq("plan", plan).eq("ref", ref).maybeSingle();
@@ -135,8 +147,9 @@ Deno.serve(async (req) => {
         { txt: "Ouvrir mes campagnes", url: SITE() },
         abo.actif && plans.length ? plans : []);
       if (abo.notif_publication) {
-        corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>Vous recevrez aussi un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.</p>\n  <p style="font-size:13px`);
-        corps.text += "\nVous recevrez aussi un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.";
+        const phrase = "Vous recevrez aussi un mail, avec vos affiches en PDF, quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.";
+        corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>${phrase}</p>\n  <p style="font-size:13px`);
+        corps.text += "\n" + phrase;
       }
       corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>Les affiches ne contiennent que les produits de votre valorisation : pensez à la mettre à jour au moins tous les 20 jours.</p>\n  <p style="font-size:13px`);
       await envoyerSmtp(emails, "Plans promo par mail — inscription confirmée", corps);
@@ -152,34 +165,33 @@ Deno.serve(async (req) => {
       const plan = planDeDoc(docId);
       // annonce réservée aux plans sans date (PEM / TV partent seuls à 18 h)
       if (!["star", "cetelem", "premier"].includes(plan)) return json(400, { error: "Annonce réservée aux Produits Star, CETELEM et 1er Prix." });
-      const { data: doc } = await db.from("shared_docs").select("id, file_name, updated_at").eq("id", docId).maybeSingle();
+      const { data: doc } = await db.from("shared_docs").select("id, updated_at").eq("id", docId).maybeSingle();
       if (!doc?.updated_at) return json(400, { error: "Ce plan n'est pas en ligne." });
-      const ref = docId + "|" + new Date(doc.updated_at).toISOString();
-      const { data: abos } = await db.from("campagne_abonnements").select("store_id, emails").eq("notif_publication", true);
-      const media = plan === "cetelem" ? (String(doc.file_name ?? "").match(/M[ée]dia\s*(\d+)/i) || [])[1] : "";
-      const nomPlan = PLANS[plan].nom + (media ? " (Média " + media + ")" : "");
-      let n = 0; const erreurs: string[] = [];
-      for (const a of abos ?? []) {
-        const emails = (a.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
-        if (!emails.length || await dejaEnvoye(a.store_id, "notif", plan, ref)) continue;
-        const corps = gabarit(`Mise à jour : ${nomPlan}`, [
-          `La mise à jour est disponible dès maintenant dans l'outil : connectez-vous pour imprimer vos affiches. Elles ne contiennent que les produits présents dans votre valorisation.`,
-          `Vérifiez que votre valorisation a moins de 20 jours, sinon mettez-la à jour avant d'imprimer.`,
-        ], { txt: "Imprimer mes affiches", url: SITE() });
-        try {
-          await envoyerSmtp(emails, `Mise à jour : ${nomPlan}`, corps);
-          await noter(a.store_id, "notif", plan, ref, emails);
-          n++;
-        } catch (e) {
-          if ((e as { code?: string }).code === "mail_not_configured") throw e;
-          erreurs.push(a.store_id + " : " + (e instanceof Error ? e.message : String(e)));
-        }
-      }
-      // la version est marquée « annoncée » : le robot de 18 h enverra le plan complet aux abonnés
+      // magasins concernés : point 5, ou point 4 avec ce plan coché
+      const { data: abos } = await db.from("campagne_abonnements").select("store_id, emails, actif, plans, notif_publication")
+        .or("actif.eq.true,notif_publication.eq.true");
+      const magasins = (abos ?? []).filter((a) => (a.emails ?? []).some((e: string) => EMAIL_RE.test(e))
+        && (a.notif_publication || (a.actif && a.plans?.[plan]))).length;
+      // la version est marquée « annoncée » : le robot n'envoie que les versions annoncées
       await db.from("campagne_publications").upsert({
-        doc_id: docId, published_at: doc.updated_at, valide_par: user.id, valide_at: new Date().toISOString(), notifies: n,
+        doc_id: docId, published_at: doc.updated_at, valide_par: user.id, valide_at: new Date().toISOString(), notifies: 0,
       }, { onConflict: "doc_id,published_at" });
-      return json(200, { ok: true, notifies: n, erreurs });
+      if (!magasins) return json(200, { ok: true, lance: false, magasins: 0 });
+      const gh = Deno.env.get("GH_DISPATCH_TOKEN");
+      if (!gh) return json(200, { ok: true, lance: false, magasins, error: "Robot non lancé (secret GH_DISPATCH_TOKEN absent) : les PDF partiront ce soir à 18 h." });
+      const repo = Deno.env.get("GH_REPO") || "y3n0-51100/Boite-Outils-GEFEC";
+      const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/envoi-mails-campagnes.yml/dispatches`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${gh}`, Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "boite-outils-gefec", "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ref: Deno.env.get("GH_REF") || "main", inputs: { doc: docId, force: "true" } }),
+      });
+      if (r.status !== 204) {
+        return json(200, { ok: true, lance: false, magasins, error: `Robot non lancé (GitHub HTTP ${r.status}) : les PDF partiront ce soir à 18 h.` });
+      }
+      return json(200, { ok: true, lance: true, magasins });
     }
 
     /* ═══ 3. Envoi du robot : affiches ou rappel ═══ */
@@ -188,11 +200,26 @@ Deno.serve(async (req) => {
       const type = String(b.type ?? "");
       const plan = String(b.plan ?? "");
       const ref = String(b.ref ?? "");
-      if (!store || !["offres", "plan", "rappel"].includes(type) || !ref) return json(400, { error: "Paramètres incomplets." });
+      if (!store || !["offres", "plan", "rappel", "maj"].includes(type) || !ref) return json(400, { error: "Paramètres incomplets." });
       if (await dejaEnvoye(store, type, plan, ref)) return json(200, { ok: true, deja: true });
       const { data: abo } = await db.from("campagne_abonnements").select("*").eq("store_id", store).maybeSingle();
       const emails = (abo?.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
-      if (!abo?.actif || !emails.length) return json(200, { ok: true, skipped: true });
+      // « maj » (Star / CETELEM / 1er Prix) : point 5, ou point 4 avec ce plan coché
+      const inscrit = type === "maj" ? !!abo && (abo.notif_publication || (abo.actif && !!abo.plans?.[plan])) : !!abo?.actif;
+      if (!inscrit || !emails.length) return json(200, { ok: true, skipped: true });
+
+      if (type === "maj" && (b.rappel || b.vide)) {
+        const nomPlan = await nomDuPlan(plan);
+        const corps = gabarit(`Mise à jour : ${nomPlan}`, b.rappel ? [
+          `La mise à jour est disponible, mais la valorisation du magasin <b>${esc(store)}</b> a plus de 20 jours (ou est absente) : vos affiches n'ont pas pu être préparées.`,
+          `Déposez une valorisation à jour sur l'accueil Campagnes, puis imprimez vos affiches depuis l'outil.`,
+        ] : [
+          `La mise à jour est disponible, mais aucun produit de ce plan ne figure dans la valorisation du magasin <b>${esc(store)}</b> : pas d'affiche à imprimer.`,
+        ], { txt: b.rappel ? "Mettre à jour ma valorisation" : "Ouvrir mes campagnes", url: SITE() });
+        await envoyerSmtp(emails, `Mise à jour : ${nomPlan}`, corps);
+        await noter(store, type, plan, ref, emails, { rappel: !!b.rappel, vide: !!b.vide });
+        return json(200, { ok: true, sent: emails.length });
+      }
 
       if (type === "rappel") {
         const corps = gabarit("Votre valorisation est à mettre à jour", [
@@ -225,11 +252,14 @@ Deno.serve(async (req) => {
       }
       const titre = type === "offres"
         ? `Vos affiches pour les offres du ${dFr(ref + "T12:00:00Z")}`
+        : type === "maj" ? `Mise à jour : ${await nomDuPlan(plan)}`
         : `Vos affiches : ${PLANS[plan]?.nom ?? plan}`;
       const corps = gabarit(titre, [
-        `Bonjour,`,
+        ...(type === "maj" ? [] : [`Bonjour,`]),
         type === "offres"
           ? `Des offres démarrent demain (${esc(dFr(ref + "T12:00:00Z"))}). Voici vos affiches, prêtes à imprimer : elles ne contiennent que les produits présents dans votre valorisation.`
+          : type === "maj"
+          ? `La mise à jour est disponible. Voici vos affiches, prêtes à imprimer : elles ne contiennent que les produits présents dans votre valorisation.`
           : `Un nouveau plan a été mis en ligne. Voici vos affiches, prêtes à imprimer : elles ne contiennent que les produits présents dans votre valorisation.`,
         enPJ ? `Les affiches sont jointes à ce mail :` : `Les fichiers sont trop lourds pour être joints : téléchargez-les ici :`,
       ], { txt: "Ouvrir mes campagnes", url: SITE() },

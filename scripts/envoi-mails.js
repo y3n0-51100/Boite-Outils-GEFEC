@@ -6,8 +6,11 @@
  *
  * Pour chaque magasin abonné (accueil Campagnes, case 3) :
  *  · PEM / TV       : affiches des offres qui démarrent DEMAIN, au format choisi ;
- *  · Star / CETELEM / 1er Prix : le plan complet, quand l'admin a annoncé
- *                     une nouvelle version (bouton « Prévenir les magasins ») ;
+ *  · Star / CETELEM / 1er Prix : le plan complet, en PDF, quand l'admin a
+ *                     annoncé une nouvelle version (bouton « Prévenir les
+ *                     magasins ») : le bouton lance le robot tout de suite
+ *                     (GEFEC_DOC) ; le passage de 18 h rattrape les oublis.
+ *                     Destinataires : point 5 (A4) et point 4 si le plan est coché ;
  *  · valorisation de plus de 20 jours : mail de rappel à la place des affiches
  *                     (seulement s'il y avait quelque chose à envoyer).
  * Les affiches sont fabriquées par le moteur du site (etiquette.html?export=1)
@@ -17,7 +20,8 @@
  * Variables : GEFEC_ROBOT_USER / GEFEC_ROBOT_PASS (compte administrateur dédié),
  *   GEFEC_FORCE=1 (ignore l'heure), GEFEC_DATE=AAAA-MM-JJ (rejoue « aujourd'hui »),
  *   GEFEC_DRY=1 (fabrique les affiches sans rien déposer ni envoyer),
- *   GEFEC_STORE=id (un seul magasin).
+ *   GEFEC_STORE=id (un seul magasin),
+ *   GEFEC_DOC=id (uniquement ce plan Star / CETELEM / 1er Prix, à toute heure).
  */
 const http = require('http');
 const fs = require('fs');
@@ -28,6 +32,7 @@ const env = process.env;
 const FORCE = /^(1|true)$/.test(env.GEFEC_FORCE || '');
 const DRY = /^(1|true)$/.test(env.GEFEC_DRY || '');
 const ONLY = (env.GEFEC_STORE || '').trim();
+const DOC_ONLY = (env.GEFEC_DOC || '').trim();
 const VALO_MAX_JOURS = 20;
 
 // configuration publique du site (URL + clé publishable)
@@ -80,7 +85,7 @@ function serve() {
 }
 
 (async () => {
-  if (!FORCE && !env.GEFEC_DATE && parisHour() < 17) {
+  if (!FORCE && !DOC_ONLY && !env.GEFEC_DATE && parisHour() < 17) {
     console.log(`Il est ${parisHour()} h à Paris : l'envoi part vers 18 h, rien à faire maintenant.`);
     return;
   }
@@ -94,12 +99,15 @@ function serve() {
   const { error: le } = await sb.auth.signInWithPassword({ email: login, password: env.GEFEC_ROBOT_PASS });
   if (le) { console.error('::error::Connexion du robot refusée : ' + le.message); process.exit(1); }
 
-  let q = sb.from('campagne_abonnements').select('*').eq('actif', true);
+  // point 4 (affiches automatiques) ou point 5 (mises à jour Star / CETELEM / 1er Prix)
+  let q = sb.from('campagne_abonnements').select('*').or('actif.eq.true,notif_publication.eq.true');
   if (ONLY) q = q.eq('store_id', ONLY);
   const { data: abos, error: ae } = await q;
   if (ae) throw ae;
-  const abonnes = (abos || []).filter(a => (a.emails || []).length && Object.keys(a.plans || {}).length);
-  console.log(`Passage du ${TODAY} (offres du ${DEMAIN}) — ${abonnes.length} magasin(s) abonné(s).`);
+  const abonnes = (abos || []).filter(a => (a.emails || []).length
+    && ((a.actif && Object.keys(a.plans || {}).length) || a.notif_publication));
+  console.log(DOC_ONLY ? `Mise à jour « ${DOC_ONLY} » — ${abonnes.length} magasin(s) inscrit(s).`
+    : `Passage du ${TODAY} (offres du ${DEMAIN}) — ${abonnes.length} magasin(s) abonné(s).`);
   if (!abonnes.length) return;
 
   const [docs, pubs, ops, valos, envois] = await Promise.all([
@@ -160,7 +168,7 @@ function serve() {
   const srv = await serve();
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = await chromium.launch();
-  let echecs = 0;
+  let echecs = 0, envoyes = 0;
 
   // une page neuve par affiche : le moteur garde un état (valorisation, plans)
   async function fabriquer(o) {
@@ -190,7 +198,8 @@ function serve() {
       console.log('::warning::' + body.store_id + ' : envoi refusé — ' + m);
       echecs++; return false;
     }
-    console.log(`  mail ${data.deja ? 'déjà parti' : 'envoyé'} (${body.type}${body.plan ? ' ' + body.plan : ''})`);
+    console.log(`  mail ${data.deja ? 'déjà parti' : data.skipped ? 'non prévu' : 'envoyé'} (${body.type}${body.plan ? ' ' + body.plan : ''})`);
+    if (!data.skipped) envoyes++;
     return true;
   }
 
@@ -207,7 +216,7 @@ function serve() {
       // 1) PEM / TV : offres qui démarrent demain — un seul mail pour les deux
       const offres = [];
       const plansOffres = [];
-      for (const id of ['pem', 'tv']) {
+      for (const id of (DOC_ONLY || !a.actif ? [] : ['pem', 'tv'])) {
         const fmt = a.plans[id]; const doc = DOC[PLANS[id].doc];
         if (!fmt || !doc || !valoKey || deja.has([st, 'offres', '', DEMAIN].join('|'))) continue;
         const out = `${st}-${id}-${DEMAIN}`;
@@ -234,24 +243,32 @@ function serve() {
         if (fichiers.length) await envoyer({ store_id: st, type: 'offres', plan: '', ref: DEMAIN, fichiers });
       }
 
-      // 2) Star / CETELEM / 1er Prix : version annoncée par l'admin et pas encore envoyée
+      // 2) Star / CETELEM / 1er Prix : version annoncée par l'admin et pas encore envoyée.
+      //    Point 5 → PDF au format A4 ; point 4 avec le plan coché → format choisi.
       for (const id of ['star', 'cetelem', 'premier']) {
-        const fmt = a.plans[id]; const doc = DOC[PLANS[id].doc];
-        if (!fmt || !doc) continue;
+        const doc = DOC[PLANS[id].doc];
+        if (!doc || (DOC_ONLY && doc.id !== DOC_ONLY)) continue;
+        const choisi = a.actif && a.plans[id];
+        if (!choisi && !a.notif_publication) continue;
+        const fmt = choisi || 'a4';
         const ref = new Date(doc.updated_at).toISOString();
-        if (!annonce.has(doc.id + '|' + ref) || deja.has([st, 'plan', id, ref].join('|'))) continue;
-        if (!valoOk) { await envoyer({ store_id: st, type: 'rappel', plan: id, ref, plans: PLANS[id].nom }); continue; }
+        if (!annonce.has(doc.id + '|' + ref) || deja.has([st, 'maj', id, ref].join('|')) || deja.has([st, 'plan', id, ref].join('|'))) continue;
+        if (!valoOk || !valoKey) { await envoyer({ store_id: st, type: 'maj', plan: id, ref, rappel: true }); continue; }
         const out = `${st}-${id}-${ref}`;
         try {
           const r = await fabriquer({ valo: valoKey, files: await fichiersPlan(doc), fmt, plan: id, token: doc.updated_at,
             masks: [], operations: [], period: { mode: 'all', today: TODAY }, out });
-          if (!r.pages || !OUT.has(out)) { console.log(`  ${PLANS[id].nom} : aucun produit de votre stock`); continue; }
+          if (!r.pages || !OUT.has(out)) {
+            console.log(`  ${PLANS[id].nom} : aucun produit de votre stock`);
+            await envoyer({ store_id: st, type: 'maj', plan: id, ref, vide: true });
+            continue;
+          }
           const p = `${st}/mails/${ref.slice(0, 10)}-${id}-${fmt}.pdf`;
           if (!DRY) {
             const { error } = await sb.storage.from('affiches').upload(p, OUT.get(out), { upsert: true, contentType: 'application/pdf' });
             if (error) throw new Error('dépôt refusé — ' + error.message);
           }
-          await envoyer({ store_id: st, type: 'plan', plan: id, ref, fichiers: [{ path: p, titre: `${PLANS[id].nom} (${fmt.toUpperCase()})`, affiches: r.products }] });
+          await envoyer({ store_id: st, type: 'maj', plan: id, ref, fichiers: [{ path: p, titre: `${PLANS[id].nom} (${fmt.toUpperCase()})`, affiches: r.products }] });
         } catch (e) { console.log(`::warning::${st} ${id} : ${e.message || e}`); echecs++; }
       }
       if (DRY) for (const [k, b] of OUT) if (k.startsWith(st + '-')) fs.writeFileSync(path.join(env.GEFEC_DRY_DIR || '/tmp', k.replace(/[:]/g, '-') + '.pdf'), b);
@@ -259,6 +276,11 @@ function serve() {
   } finally {
     await browser.close();
     srv.close();
+  }
+  // bouton admin : nombre de magasins servis, affiché dans la console
+  if (DOC_ONLY && !DRY && DOC[DOC_ONLY]) {
+    await sb.from('campagne_publications').update({ notifies: envoyes })
+      .eq('doc_id', DOC_ONLY).eq('published_at', DOC[DOC_ONLY].updated_at);
   }
   console.log(echecs ? `Terminé avec ${echecs} problème(s).` : 'Terminé.');
   if (echecs) process.exitCode = 1;
