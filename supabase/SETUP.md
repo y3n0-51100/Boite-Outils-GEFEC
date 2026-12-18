@@ -109,9 +109,10 @@ Fonctionnement :
 - Le journal `campagne_envois` empêche tout doublon.
 
 Secrets à vérifier :
-- **Supabase → Edge Functions → Secrets** : `SMTP_HOST`, `SMTP_PORT` (465 ou
-  587), `SMTP_USER`, `SMTP_PASS` (mot de passe d'application), `MAIL_FROM`,
-  `MAIL_REPLY_TO` (facultatif) ; `GH_DISPATCH_TOKEN` (existe déjà).
+- **Supabase → Edge Functions → Secrets** : `SMTP_USER` (adresse Gmail) et
+  `SMTP_PASS` (mot de passe d'application). Par défaut : `SMTP_HOST`
+  smtp.gmail.com, `SMTP_PORT` 465, `MAIL_FROM` « Boîte à Outils GEFEC
+  <SMTP_USER> » (à définir seulement pour changer). `GH_DISPATCH_TOKEN` existe déjà.
 - **GitHub → Settings → Secrets and variables → Actions** :
   `GEFEC_ROBOT_USER` / `GEFEC_ROBOT_PASS` (compte admin `robot-affiches`).
 - Essai manuel : Actions → « Plans promo par mail (18 h) » → Run workflow

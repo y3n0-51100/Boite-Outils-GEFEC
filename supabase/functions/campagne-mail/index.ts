@@ -15,8 +15,9 @@
 // plan / référence) : un même envoi ne part jamais deux fois.
 //
 // Secrets (Edge Functions -> Secrets) :
-//   SMTP_HOST, SMTP_PORT (465 TLS direct, ou 587 STARTTLS), SMTP_USER,
-//   SMTP_PASS (mot de passe d'application), MAIL_FROM, MAIL_REPLY_TO (facultatif),
+//   SMTP_USER (adresse), SMTP_PASS (mot de passe d'application) — obligatoires ;
+//   SMTP_HOST (défaut smtp.gmail.com), SMTP_PORT (défaut 465 ; 587 = STARTTLS),
+//   MAIL_FROM (défaut « Boîte à Outils GEFEC <SMTP_USER> »), MAIL_REPLY_TO,
 //   SITE_URL (facultatif, défaut https://outil-promo.pages.dev)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -64,11 +65,12 @@ function gabarit(titre: string, paras: string[], bouton?: { txt: string; url: st
 type PJ = { filename: string; content: Uint8Array; contentType: string; encoding: "binary" };
 
 async function envoyerSmtp(to: string[], subject: string, corps: { html: string; text: string }, pj: PJ[] = []) {
-  const host = Deno.env.get("SMTP_HOST") ?? "";
-  const from = Deno.env.get("MAIL_FROM") ?? Deno.env.get("SMTP_USER") ?? "";
-  if (!host || !from) throw Object.assign(new Error("Messagerie non configurée (secrets SMTP_HOST / MAIL_FROM)."), { code: "mail_not_configured" });
-  const port = Number(Deno.env.get("SMTP_PORT") ?? 465);
+  // par défaut : Gmail en TLS direct, expéditeur « Boîte à Outils GEFEC <SMTP_USER> »
+  const host = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
   const user = Deno.env.get("SMTP_USER") ?? "";
+  const from = Deno.env.get("MAIL_FROM") || (user ? `Boîte à Outils GEFEC <${user}>` : "");
+  if (!user || !Deno.env.get("SMTP_PASS")) throw Object.assign(new Error("Messagerie non configurée (secrets SMTP_USER / SMTP_PASS)."), { code: "mail_not_configured" });
+  const port = Number(Deno.env.get("SMTP_PORT") || 465);
   const replyTo = Deno.env.get("MAIL_REPLY_TO") ?? "";
   const { SMTPClient } = await import("https://deno.land/x/denomailer@1.6.0/mod.ts");
   const client = new SMTPClient({
