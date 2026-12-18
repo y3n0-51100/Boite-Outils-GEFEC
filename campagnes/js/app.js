@@ -27,14 +27,26 @@
 (function () {
   'use strict';
   const cfg = window.CAMP_CONFIG;
+  /* Session PARTAGÉE avec la Boîte à Outils (même site, même clé de
+     stockage que app-auth.js) : connecté sur l'outil, on arrive ici sans
+     ressaisir identifiant et mot de passe — et inversement. Une ancienne
+     session propre au site Campagnes est reprise une fois. */
+  const SESSION_KEY = 'sb-' + new URL(cfg.SUPABASE_URL).hostname.split('.')[0] + '-auth-token';
+  try {
+    const old = localStorage.getItem('gefec-campagnes-auth');
+    if (old && !localStorage.getItem(SESSION_KEY)) localStorage.setItem(SESSION_KEY, old);
+    if (old) localStorage.removeItem('gefec-campagnes-auth');
+  } catch (e) {}
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'gefec-campagnes-auth' },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: SESSION_KEY },
   });
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.js';
 
   const CAMPAGNES = [
     { id: 'pem',     nom: 'PEM',           long: 'Plan promo Petit électroménager', docId: 'plan-promo-pem',    icon: '🔌', periode: true },
     { id: 'tv',      nom: 'TV',            long: 'Plan promo Téléviseurs',          docId: 'plan-promo-tv',     icon: '📺', periode: true },
+    // outil libre : ni plan publié, ni valorisation (masques officiels intégrés)
+    { id: 'literie', nom: 'Literie',       long: 'Affiches Literie',                libre: true,                icon: '🛏️' },
     { id: 'star',    nom: 'Produits Star', long: 'Produits Star',                   docId: 'plan-promo-star',   icon: '🌟' },
     { id: 'cetelem', nom: 'CETELEM',       long: 'Affiches financement CETELEM',    docId: 'affiches-cetelem',  icon: '💳' },
     { id: 'premier', nom: '1er Prix',      long: 'Affiches 1er Prix',               docId: 'plan-premier-prix', icon: '🥇' },
@@ -51,6 +63,7 @@
   const isoFr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 
   let toastTimer = null;
+  window.campToast = (msg, bad) => toast(msg, bad);
   function toast(msg, bad) {
     const t = $('toast');
     t.textContent = msg; t.classList.toggle('is-bad', !!bad); t.classList.remove('hide');
@@ -60,7 +73,7 @@
   const S = { user: null, valo: null, metas: {}, imps: {}, gen: null, result: null };
 
   /* ── Écrans ───────────────────────────────────────────────── */
-  const ECRANS = ['ecranChargement', 'ecranAuth', 'ecranBoard', 'ecranCamp'];
+  const ECRANS = ['ecranChargement', 'ecranAuth', 'ecranBoard', 'ecranCamp', 'ecranLiterie'];
   function montrer(id) { ECRANS.forEach(e => $(e).classList.toggle('hide', e !== id)); window.scrollTo(0, 0); }
   function erreur(id, msg) { const e = $(id); e.textContent = msg; e.classList.toggle('hide', !msg); }
 
@@ -151,7 +164,7 @@
 
   /* ── Données ──────────────────────────────────────────────── */
   async function chargerTout() {
-    const ids = CAMPAGNES.map(c => c.docId);
+    const ids = CAMPAGNES.filter(c => c.docId).map(c => c.docId);
     const [valo, docs, imps] = await Promise.all([
       sb.from('valorisations').select('file_path, file_name, ean_count, updated_at').eq('store_id', S.user.storeId).maybeSingle(),
       sb.from('shared_docs').select('id, file_path, file_name, updated_at').in('id', ids),
@@ -205,6 +218,17 @@
     $('campStep').className = 'card_step' + (v.ok ? '' : ' is-off');
 
     $('campGrid').innerHTML = CAMPAGNES.map(c => {
+      if (c.libre) {
+        // Literie : toujours accessible, sans valorisation ni plan publié
+        const ok = window.CampLiterie && CampLiterie.disponible();
+        const n = window.LITERIE_CATALOGUE || {};
+        return '<button class="camp_card" data-camp="' + c.id + '" type="button"' + (ok ? '' : ' disabled') + '>' +
+          '<span class="camp_card-icon">' + c.icon + '</span>' +
+          '<span class="camp_card-name">' + esc(c.nom) + '</span>' +
+          '<span class="camp_card-pub">' + (n.matelas ? n.matelas.length + ' matelas · ' + n.sommiers.length + ' sommiers' : '—') + '</span>' +
+          '<div class="camp_status">Matelas + sommier au choix · FDR, promo, pub</div>' +
+        '</button>';
+      }
       const e = etatCampagne(c);
       const off = !v.ok || !e.pub;
       let statut;
@@ -499,6 +523,12 @@
   function router() {
     if (!S.user) { afficherAuth(); return; }
     const c = CAMP[location.hash.replace('#', '')];
+    if (c && c.libre) {
+      $('btnAccueil').classList.remove('hide');
+      montrer('ecranLiterie');
+      CampLiterie.ouvrir();
+      return;
+    }
     const e = c ? etatCampagne(c) : null;
     if (!c || !valoEtat().ok || !e.pub) { if (location.hash) history.replaceState(null, '', location.pathname); renderBoard(); return; }
     ouvrirCampagne(c);
@@ -516,7 +546,7 @@
   });
   // retour sur l'onglet : une publication a pu arriver entre-temps
   document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible' || !S.user || !$('ecranCamp').classList.contains('hide')) return;
+    if (document.visibilityState !== 'visible' || !S.user || !$('ecranCamp').classList.contains('hide') || !$('ecranLiterie').classList.contains('hide')) return;
     try { await chargerTout(); renderBoard(); } catch (e) {}
   });
 

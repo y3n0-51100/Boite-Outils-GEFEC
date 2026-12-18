@@ -11,7 +11,8 @@
     "start": "node server.js",
     "test": "node tests/run.js",
     "test:navigateur": "node tests/browser.js",
-    "test:tout": "node tests/run.js && node tests/browser.js"
+    "test:literie": "node tests/literie.js",
+    "test:tout": "node tests/run.js && node tests/browser.js && node tests/literie.js"
   },
   "repository": {
     "type": "git",

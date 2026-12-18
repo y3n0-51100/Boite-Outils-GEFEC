@@ -149,6 +149,96 @@
       </div>
     </section>
 
+    <!-- ═══ 4. Literie : matelas + sommier au choix, sur le masque officiel ═══ -->
+    <section class="section_camp hide" id="ecranLiterie">
+      <div class="padding-global padding-section-small">
+        <div class="container-large">
+          <header class="camp_header">
+            <div class="camp_header-icon">🛏️</div>
+            <div>
+              <h1 class="camp_title">Affiches Literie</h1>
+              <div class="camp_pub">Associez le matelas et le sommier exposés : l'affiche sort sur le masque officiel, à l'identique.</div>
+            </div>
+          </header>
+          <div id="litNotice"></div>
+
+          <!-- Étape 1 : type d'affiche -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step">1</div><div class="card_title">Type d'affiche</div></div>
+            <div class="opt_grid is-4" id="litTypeGrid">
+              <button class="opt_card" data-lit-type="fdr" type="button"><span class="opt_card-title">Fond de rayon</span><span class="opt_card-sub">Prix permanents · masque n°1</span></button>
+              <button class="opt_card" data-lit-type="promo" type="button"><span class="opt_card-title">Promo</span><span class="opt_card-sub">Prix promo si le produit est en promo · masque n°2</span></button>
+              <button class="opt_card" data-lit-type="pub" type="button"><span class="opt_card-title">Pub (spot)</span><span class="opt_card-sub">Produits du dépliant</span></button>
+              <button class="opt_card" data-lit-type="ens" type="button"><span class="opt_card-title">Ensembles &amp; relax</span><span class="opt_card-sub">Packs, relax, 3 colonnes</span></button>
+            </div>
+            <div class="lit_variant hide" id="litVariant">
+              <span class="form_label">Masque promo</span>
+              <div class="lit_chips" id="litVariantChips">
+                <button class="lit_chip" data-lit-var="promo" type="button">PROMO</button>
+                <button class="lit_chip" data-lit-var="destockage" type="button">DÉSTOCKAGE</button>
+                <button class="lit_chip" data-lit-var="destockage2" type="button">DÉSTOCKAGE V2</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Étape 2 : produits -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step">2</div><div class="card_title" id="litStep2Title">Matelas et sommiers</div></div>
+            <div class="lit_pick" id="litPickPair">
+              <div class="lit_col">
+                <div class="lit_col-head"><b>Matelas</b><span class="lit_count" id="litCountM"></span></div>
+                <input class="form_input" id="litSearchM" type="search" placeholder="Rechercher un matelas, une marque…" autocomplete="off">
+                <div class="lit_list" id="litListM" role="listbox" aria-multiselectable="true"></div>
+              </div>
+              <div class="lit_col">
+                <div class="lit_col-head"><b>Sommiers</b><span class="lit_count" id="litCountS"></span></div>
+                <input class="form_input" id="litSearchS" type="search" placeholder="Rechercher un sommier…" autocomplete="off">
+                <div class="lit_list" id="litListS" role="listbox" aria-multiselectable="true"></div>
+              </div>
+            </div>
+            <div class="lit_pick-actions" id="litPairActions">
+              <button class="button is-primary" id="litAssocier" type="button" disabled>➕ Associer</button>
+              <span class="text-size-small text-color-secondary" id="litAssocHint">Cochez un ou plusieurs matelas et un ou plusieurs sommiers : chaque matelas est associé à chaque sommier coché.</span>
+            </div>
+            <div class="lit_pick hide" id="litPickEns">
+              <div class="lit_col is-full">
+                <input class="form_input" id="litSearchE" type="search" placeholder="Rechercher un ensemble…" autocomplete="off">
+                <div class="lit_list" id="litListE"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Étape 3 : affiches à imprimer -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step" id="litStep3">3</div><div class="card_title">Affiches à imprimer <span class="lit_count" id="litCountP"></span></div>
+              <button class="button is-small lit_clear hide" id="litVider" type="button">Tout retirer</button></div>
+            <div id="litPanier"></div>
+          </div>
+
+          <!-- Étape 4 : format, papier, impression -->
+          <div class="card_component">
+            <div class="card_head"><div class="card_step">4</div><div class="card_title">Format et impression</div></div>
+            <span class="form_label">Format</span>
+            <div class="opt_grid is-3" id="litFmtGrid">
+              <button class="opt_card" data-lit-fmt="a3" type="button"><span class="opt_card-title">A3</span><span class="opt_card-sub">Taille réelle du masque</span></button>
+              <button class="opt_card" data-lit-fmt="a4" type="button"><span class="opt_card-title">A4</span><span class="opt_card-sub">1 affiche par feuille</span></button>
+              <button class="opt_card" data-lit-fmt="a5" type="button"><span class="opt_card-title">A5</span><span class="opt_card-sub">2 affiches par feuille A4</span></button>
+            </div>
+            <span class="form_label margin-top">Papier</span>
+            <div class="opt_grid" id="litPapGrid">
+              <button class="opt_card" data-lit-pap="blanc" type="button"><span class="opt_card-title">Papier blanc</span><span class="opt_card-sub">Le masque est imprimé avec les prix</span></button>
+              <button class="opt_card" data-lit-pap="pre" type="button"><span class="opt_card-title">Masque pré-imprimé</span><span class="opt_card-sub">Seuls textes, prix et codes-barres sont imprimés</span></button>
+            </div>
+            <div class="margin-top">
+              <button class="button is-primary is-large" id="litGen" type="button" disabled>Préparer mes affiches</button>
+            </div>
+            <div class="gen_progress hide" id="litProg"><div class="gen_progress-bar"><span id="litBar"></span></div><div class="text-size-small text-color-secondary" id="litProgTxt"></div></div>
+            <div id="litResult"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="ecranChargement">
       <div class="padding-global padding-section-medium"><div class="container-small"><div class="busy_component"><span class="busy_spinner"></span>Chargement…</div></div></div>
     </section>
@@ -158,6 +248,10 @@
 </div>
 
 <div class="toast_component hide" id="toast"></div>
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="literie/catalogue.js"></script>
+<script src="js/literie-compose.js"></script>
+<script src="js/literie.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

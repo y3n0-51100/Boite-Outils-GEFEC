@@ -589,7 +589,7 @@ async function buildInputs() {
     const bd = await sp.evaluate(() => ({ valo: document.getElementById('valoBody').textContent,
       cards: [...document.querySelectorAll('.camp_card')].map(c => ({ id: c.dataset.camp, off: c.disabled, txt: c.textContent })) }));
     ok(/Valorisation à jour/.test(bd.valo) && /Valable jusqu'au/.test(bd.valo), 'valorisation à jour affichée en premier');
-    eq(bd.cards.map(c => c.id).join(','), 'pem,tv,star,cetelem,premier', '5 campagnes : PEM, TV, Star, CETELEM, 1er Prix');
+    eq(bd.cards.map(c => c.id).join(','), 'pem,tv,literie,star,cetelem,premier', '6 onglets : PEM, TV, Literie, Star, CETELEM, 1er Prix');
     const card = (id) => bd.cards.find(c => c.id === id);
     ok(/Publié le/.test(card('pem').txt) && /Nouveau plan publié depuis votre impression/.test(card('pem').txt), 'PEM : date de publication + « nouveau plan »');
     ok(/Pas encore imprimée/.test(card('tv').txt) && !card('tv').off, 'TV : publiée, pas encore imprimée');
@@ -627,7 +627,7 @@ async function buildInputs() {
     await old.fill('#loginId', 'butlongwy'); await old.fill('#loginPass', 'secret123'); await old.click('#loginBtn');
     await old.waitForSelector('#ecranBoard:not(.hide) .camp_card');
     ok(/trop ancienne : 25 jours/.test(await old.textContent('#valoBody')), 'valorisation de 25 jours : alerte');
-    ok(await old.evaluate(() => [...document.querySelectorAll('.camp_card')].every(c => c.disabled)), 'valorisation > 20 jours : aucune campagne accessible');
+    ok(await old.evaluate(() => [...document.querySelectorAll('.camp_card')].every(c => c.disabled === (c.dataset.camp !== 'literie'))), 'valorisation > 20 jours : seule Literie reste accessible');
     ok(await old.isVisible('#valoDrop'), 'zone de dépôt de la valorisation proposée');
     await old.evaluate(() => { location.hash = 'pem'; });
     await old.waitForTimeout(300);

@@ -525,9 +525,9 @@
         el('agErr').classList.add('show');
         await sb.auth.signOut(); showGate(); return;
       }
-      await loadStoreRow();
-      hideGate();
-      await openStorePortal();
+      // directement sur le site Campagnes : même session (même clé de
+      // stockage Supabase), donc ni identifiant ni mot de passe à ressaisir
+      location.replace('campagnes/');
       return;
     }
 
