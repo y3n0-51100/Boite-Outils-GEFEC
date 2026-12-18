@@ -253,24 +253,36 @@
     montrer('ecranBoard');
   }
 
-  /* ── Étape 3 : plans promo par mail ───────────────────────── */
+  /* ── Étapes 4 et 5 : mails ─────────────────────────────────
+     4 : affiches PEM / TV (la veille à 18 h) et Star / CETELEM / 1er Prix
+         (quand l'admin les envoie), au format choisi ;
+     5 : mail « mise à jour » des 1er Prix / Produits Star / CETELEM.
+     Une seule ligne campagne_abonnements par magasin, adresses communes. */
   const MAIL_PLANS = ['pem', 'tv', 'star', 'cetelem', 'premier'];
   const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-  const mail = { choix: null, plans: {} };   // plans : { pem:'a4', … } (cochés uniquement)
+  const mail = { choix: null, plans: {}, notif: null };   // plans : { pem:'a4', … } (cochés uniquement)
+  const adresses = pre => [1, 2, 3].map(i => $(pre + i).value.trim().toLowerCase()).filter(Boolean);
+  const remplirAdr = pre => [1, 2, 3].forEach(i => { $(pre + i).value = (S.abo && S.abo.emails && S.abo.emails[i - 1]) || ''; });
+  function verifAdr(emails) {
+    if (emails.some(x => !EMAIL_RE.test(x))) return 'Une adresse mail n\'est pas valide.';
+    if (new Set(emails).size !== emails.length) return 'La même adresse est saisie deux fois.';
+    return '';
+  }
 
   function renderMail() {
     const a = S.abo;
     mail.choix = a ? (a.actif ? 'oui' : 'non') : null;
+    mail.notif = a ? (a.notif_publication ? 'oui' : 'non') : null;
     mail.plans = Object.assign({}, (a && a.plans) || {});
-    [1, 2, 3].forEach(i => { $('mailAdr' + i).value = (a && a.emails && a.emails[i - 1]) || ''; });
-    $('mailNotif').checked = !!(a && a.notif_publication);
-    erreur('mailErr', '');
-    $('mailForm').classList.add('hide');
-    renderMailChoix();
-    renderMailEtat();
+    remplirAdr('mailAdr'); remplirAdr('notifAdr');
+    erreur('mailErr', ''); erreur('notifErr', '');
+    $('mailForm').classList.add('hide'); $('notifForm').classList.add('hide');
+    renderMailChoix(); renderNotifChoix();
+    renderMailEtat(); renderNotifEtat();
   }
   function renderMailChoix() {
     document.querySelectorAll('[data-mail]').forEach(b => b.classList.toggle('is-active', b.dataset.mail === mail.choix));
+    $('mailAdrBlock').classList.toggle('hide', mail.choix !== 'oui');
     $('mailPlansBlock').classList.toggle('hide', mail.choix !== 'oui');
     $('mailPlans').innerHTML = MAIL_PLANS.map(id => {
       const c = CAMP[id], f = mail.plans[id];
@@ -280,28 +292,44 @@
       '</div>';
     }).join('');
   }
+  function renderNotifChoix() {
+    document.querySelectorAll('[data-notif]').forEach(b => b.classList.toggle('is-active', b.dataset.notif === mail.notif));
+    $('notifAdrBlock').classList.toggle('hide', mail.notif !== 'oui');
+  }
+  const lienModif = id => ' <button class="button is-link" id="' + id + '" type="button">Modifier</button>';
   function renderMailEtat() {
     const a = S.abo, el = $('mailEtat');
-    const ouvert = !$('mailForm').classList.contains('hide');
-    $('mailStep').className = 'card_step' + (a && (a.actif || a.notif_publication) ? ' is-done' : '');
-    if (ouvert || !a) { el.innerHTML = ''; return; }
+    $('mailStep').className = 'card_step' + (a && a.actif ? ' is-done' : '');
+    if (!$('mailForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     const plans = Object.keys(a.plans || {}).filter(k => CAMP[k]).map(k => esc(CAMP[k].nom) + ' (' + String(a.plans[k]).toUpperCase() + ')');
-    const lignes = [];
-    if (a.actif && plans.length) lignes.push('<b>Affiches par mail</b> la veille vers 18 h : ' + plans.join(', ') + '.');
-    else lignes.push('Pas d\'affiches par mail.');
-    if (a.notif_publication) lignes.push('Mail à chaque mise à jour des 1er Prix, Produits Star et affiches CETELEM.');
-    if ((a.actif || a.notif_publication) && a.emails && a.emails.length) lignes.push('Adresses : ' + a.emails.map(esc).join(', ') + '.');
-    el.innerHTML = '<div class="alert_component' + (a.actif || a.notif_publication ? ' is-ok' : '') + '">' + lignes.join('<br>') +
-      ' <button class="button is-link" id="mailModif" type="button">Modifier</button></div>';
+    el.innerHTML = a.actif && plans.length
+      ? '<div class="alert_component is-ok"><b>Affiches par mail :</b> ' + plans.join(', ') + '.<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('mailModif') + '</div>'
+      : '<div class="alert_component">Pas d\'affiches par mail.' + lienModif('mailModif') + '</div>';
     $('mailModif').addEventListener('click', () => ouvrirMail(mail.choix || 'non'));
+  }
+  function renderNotifEtat() {
+    const a = S.abo, el = $('notifEtat');
+    $('notifStep').className = 'card_step' + (a && a.notif_publication ? ' is-done' : '');
+    if (!$('notifForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
+    el.innerHTML = a.notif_publication
+      ? '<div class="alert_component is-ok"><b>Mail à chaque mise à jour.</b><br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
+      : '<div class="alert_component">Pas de mail de mise à jour.' + lienModif('notifModif') + '</div>';
+    $('notifModif').addEventListener('click', () => ouvrirNotif(mail.notif || 'non'));
   }
   function ouvrirMail(choix) {
     mail.choix = choix;
+    remplirAdr('mailAdr');
     $('mailForm').classList.remove('hide');
-    renderMailChoix();
-    renderMailEtat();
+    renderMailChoix(); renderMailEtat();
+  }
+  function ouvrirNotif(choix) {
+    mail.notif = choix;
+    remplirAdr('notifAdr');
+    $('notifForm').classList.remove('hide');
+    renderNotifChoix(); renderNotifEtat();
   }
   document.querySelectorAll('[data-mail]').forEach(b => b.addEventListener('click', () => ouvrirMail(b.dataset.mail)));
+  document.querySelectorAll('[data-notif]').forEach(b => b.addEventListener('click', () => ouvrirNotif(b.dataset.notif)));
   $('mailPlans').addEventListener('click', e => {
     const row = e.target.closest('[data-plan]'); if (!row) return;
     const id = row.dataset.plan;
@@ -312,33 +340,49 @@
       renderMailChoix();
     }
   });
-  $('mailForm').addEventListener('submit', async ev => {
-    ev.preventDefault();
-    erreur('mailErr', '');
-    const emails = [1, 2, 3].map(i => $('mailAdr' + i).value.trim().toLowerCase()).filter(Boolean);
-    const actif = mail.choix === 'oui';
-    const notif = $('mailNotif').checked;
-    const plans = actif ? Object.fromEntries(MAIL_PLANS.filter(k => mail.plans[k]).map(k => [k, mail.plans[k]])) : {};
-    if (emails.some(x => !EMAIL_RE.test(x))) return erreur('mailErr', 'Une adresse mail n\'est pas valide.');
-    if (new Set(emails).size !== emails.length) return erreur('mailErr', 'La même adresse est saisie deux fois.');
-    if (actif && !Object.keys(plans).length) return erreur('mailErr', 'Cochez au moins un plan à recevoir.');
-    if ((actif || notif) && !emails.length) return erreur('mailErr', 'Indiquez au moins une adresse mail.');
-    const btn = $('mailOk'); btn.disabled = true; btn.textContent = 'Enregistrement…';
+
+  // enregistre la ligne complète (les réglages de l'autre point sont repris tels quels)
+  async function enregistrer(champs, btn, errId, msgSans) {
+    const a = S.abo || {};
+    const row = Object.assign({ store_id: S.user.storeId, actif: !!a.actif, plans: a.plans || {}, emails: a.emails || [],
+      notif_publication: !!a.notif_publication }, champs, { updated_at: new Date().toISOString(), updated_by: S.user.id });
+    btn.disabled = true; btn.textContent = 'Enregistrement…';
     try {
-      const row = { store_id: S.user.storeId, actif, emails, plans, notif_publication: notif, updated_at: new Date().toISOString(), updated_by: S.user.id };
       const { data, error } = await sb.from('campagne_abonnements').upsert(row, { onConflict: 'store_id' }).select().single();
       if (error) throw error;
       S.abo = data;
-      $('mailForm').classList.add('hide');
-      renderMailEtat();
-      if (actif || notif) {
-        // mail de confirmation aux adresses saisies (sans bloquer si la messagerie n'est pas encore réglée)
+      renderMail();
+      if (row.actif || row.notif_publication) {
+        // mail de confirmation aux adresses (sans bloquer si la messagerie ne répond pas)
         const { data: r } = await sb.functions.invoke('campagne-mail', { body: { action: 'confirmation' } }).catch(() => ({ data: null }));
         toast(r && r.ok && r.sent ? 'Enregistré ✓ — mail de confirmation envoyé' : 'Enregistré ✓');
-      } else toast('Enregistré ✓ — aucun mail ne sera envoyé');
+      } else toast(msgSans);
     } catch (e) {
-      erreur('mailErr', 'Enregistrement impossible : ' + (e.message || e));
+      erreur(errId, 'Enregistrement impossible : ' + (e.message || e));
     } finally { btn.disabled = false; btn.textContent = 'OK'; }
+  }
+  $('mailForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    erreur('mailErr', '');
+    const actif = mail.choix === 'oui';
+    if (!actif) return enregistrer({ actif: false, plans: {} }, $('mailOk'), 'mailErr', 'Enregistré ✓ — pas d\'affiches par mail');
+    const emails = adresses('mailAdr');
+    const plans = Object.fromEntries(MAIL_PLANS.filter(k => mail.plans[k]).map(k => [k, mail.plans[k]]));
+    const bad = verifAdr(emails);
+    if (bad) return erreur('mailErr', bad);
+    if (!Object.keys(plans).length) return erreur('mailErr', 'Cochez au moins un plan à recevoir.');
+    if (!emails.length) return erreur('mailErr', 'Indiquez au moins une adresse mail.');
+    enregistrer({ actif: true, plans, emails }, $('mailOk'), 'mailErr');
+  });
+  $('notifForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    erreur('notifErr', '');
+    if (mail.notif !== 'oui') return enregistrer({ notif_publication: false }, $('notifOk'), 'notifErr', 'Enregistré ✓ — pas de mail de mise à jour');
+    const emails = adresses('notifAdr');
+    const bad = verifAdr(emails);
+    if (bad) return erreur('notifErr', bad);
+    if (!emails.length) return erreur('notifErr', 'Indiquez au moins une adresse mail.');
+    enregistrer({ notif_publication: true, emails }, $('notifOk'), 'notifErr');
   });
   $('campGrid').addEventListener('click', e => {
     const c = e.target.closest('[data-camp]');

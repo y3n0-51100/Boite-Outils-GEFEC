@@ -51,18 +51,21 @@ const server = http.createServer((req, res) => {
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
 
-  console.log('Site Campagnes — case 4 « Plans promo par mail »');
+  console.log('Site Campagnes — points 4 et 5 (mails)');
   await p.goto(base + '/campagnes/');
   await p.waitForSelector('#ecranBoard:not(.hide)');
-  ok(await p.textContent('#mailStep') === '4', 'case numérotée 4');
-  ok(/automatiquement par mail le jour où une offre débute/.test(await p.textContent('#mailCard')), 'question affichée');
-  ok(await p.isHidden('#mailForm'), 'formulaire fermé avant le choix');
+  ok(await p.textContent('#mailStep') === '4' && await p.textContent('#notifStep') === '5', 'points numérotés 4 et 5');
+  ok(/automatiquement par mail le jour où une offre débute/.test(await p.textContent('#mailCard')), 'question du point 4');
+  ok(/1er Prix, les Produits Star ou les affiches CETELEM ont été mis à jour par l'administrateur/.test(await p.textContent('#notifCard')), 'question du point 5');
+  const r4 = await p.$eval('#mailCard', e => e.getBoundingClientRect().toJSON());
+  const r5 = await p.$eval('#notifCard', e => e.getBoundingClientRect().toJSON());
+  ok(Math.abs(r4.top - r5.top) < 2 && r5.left > r4.right, 'point 5 à côté du point 4 (ordinateur)');
+  ok(await p.isHidden('#mailForm') && await p.isHidden('#notifForm'), 'formulaires fermés avant le choix');
 
+  // ── point 4 ──
   await p.click('[data-mail="oui"]');
-  ok(await p.isVisible('#mailForm') && await p.isVisible('#mailPlansBlock'), 'Oui : adresses et plans apparaissent');
+  ok(await p.isVisible('#mailAdrBlock') && await p.isVisible('#mailPlansBlock'), 'Oui : adresses et plans apparaissent');
   ok((await p.$$('#mailPlans [data-plan]')).length === 5, '5 plans proposés (PEM, TV, Star, CETELEM, 1er Prix)');
-
-  // validations
   await p.click('#mailOk');
   ok(/au moins un plan/.test(await p.textContent('#mailErr')), 'refus sans plan coché');
   await p.check('[data-plan="pem"] input');
@@ -75,29 +78,41 @@ const server = http.createServer((req, res) => {
   ok(/pas valide/.test(await p.textContent('#mailErr')), 'refus d\'une adresse invalide');
   await p.fill('#mailAdr1', 'Directeur@Exemple.fr');
   await p.fill('#mailAdr2', 'adjoint@exemple.fr');
-  await p.check('#mailNotif');
   await p.click('#mailOk');
   await p.waitForFunction(() => window.__invoke.length > 0);
-
-  const s = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
-  ok(s.actif === true && s.store_id === 'test', 'abonnement actif enregistré pour le magasin');
+  let s = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
+  ok(s.actif === true && s.store_id === 'test' && s.notif_publication === false, 'point 4 enregistré (point 5 inchangé)');
   ok(JSON.stringify(s.emails) === '["directeur@exemple.fr","adjoint@exemple.fr"]', '2 adresses (minuscules) : ' + s.emails.join(', '));
   ok(JSON.stringify(s.plans) === '{"pem":"a4","star":"a5"}', 'plans et formats : ' + JSON.stringify(s.plans));
-  ok(s.notif_publication === true, 'notification de mise en ligne demandée');
   const inv = await p.evaluate(() => window.__invoke[0]);
   ok(inv[0] === 'campagne-mail' && inv[1].action === 'confirmation', 'mail de confirmation demandé');
-  ok(await p.isHidden('#mailForm') && /Star \(A5\)/.test(await p.textContent('#mailEtat')), 'résumé affiché après OK');
-  ok(await p.evaluate(() => document.getElementById('mailStep').classList.contains('is-done')), 'case 4 marquée faite');
+  ok(await p.isHidden('#mailForm') && /Star \(A5\)/.test(await p.textContent('#mailEtat')), 'résumé du point 4 affiché');
 
-  // Non : plus d'affiches, la notification reste possible
+  // ── point 5 : reprend les adresses du point 4 ──
+  await p.click('[data-notif="oui"]');
+  ok(await p.inputValue('#notifAdr1') === 'directeur@exemple.fr', 'point 5 : adresses du point 4 reprises');
+  await p.fill('#notifAdr3', 'second@exemple.fr');
+  await p.click('#notifOk');
+  await p.waitForFunction(() => window.__saved.length >= 2);
+  s = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
+  ok(s.notif_publication === true && s.actif === true && JSON.stringify(s.plans) === '{"pem":"a4","star":"a5"}', 'point 5 enregistré (point 4 conservé)');
+  ok(s.emails.length === 3, 'adresse ajoutée au point 5 : ' + s.emails.join(', '));
+  ok(await p.evaluate(() => ['mailStep', 'notifStep'].every(i => document.getElementById(i).classList.contains('is-done'))), 'points 4 et 5 marqués faits');
+
+  // ── point 4 : Non (le point 5 reste actif) ──
   await p.click('#mailModif');
   await p.click('[data-mail="non"]');
-  ok(await p.isHidden('#mailPlansBlock'), 'Non : choix des plans masqué');
-  await p.uncheck('#mailNotif');
+  ok(await p.isHidden('#mailPlansBlock') && await p.isHidden('#mailAdrBlock'), 'Non : plans et adresses masqués');
   await p.click('#mailOk');
-  await p.waitForFunction(() => window.__saved.length >= 2);
-  const s2 = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
-  ok(s2.actif === false && JSON.stringify(s2.plans) === '{}' && s2.notif_publication === false, 'désabonnement enregistré');
+  await p.waitForFunction(() => window.__saved.length >= 3);
+  s = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
+  ok(s.actif === false && JSON.stringify(s.plans) === '{}' && s.notif_publication === true, 'plus d\'affiches, mail de mise à jour conservé');
+
+  // ── téléphone : l'un sous l'autre ──
+  await p.setViewportSize({ width: 390, height: 900 });
+  const t4 = await p.$eval('#mailCard', e => e.getBoundingClientRect().toJSON());
+  const t5 = await p.$eval('#notifCard', e => e.getBoundingClientRect().toJSON());
+  ok(t5.top >= t4.bottom, 'téléphone : point 5 sous le point 4');
 
   ok(!errs.length, 'aucune erreur de page' + (errs.length ? ' : ' + errs.join(' | ') : ''));
   await browser.close(); server.close();

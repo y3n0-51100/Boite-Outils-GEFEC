@@ -96,7 +96,9 @@
             <div class="camp_grid" id="campGrid"></div>
           </div>
 
-          <!-- Étape 4 : plans promo par mail -->
+          <!-- Étapes 4 et 5 : mails (côte à côte) -->
+          <div class="mail_duo">
+          <!-- Étape 4 : plans promo PEM / TV / Star / CETELEM / 1er Prix par mail -->
           <div class="card_component" id="mailCard">
             <div class="card_head"><div class="card_step" id="mailStep">4</div><div class="card_title">Souhaitez-vous recevoir vos plans promo automatiquement par mail le jour où une offre débute ?</div></div>
             <div class="opt_grid" id="mailChoix">
@@ -115,17 +117,35 @@
               <div class="mail_block" id="mailPlansBlock">
                 <div class="form_label">Plans à recevoir et format</div>
                 <div class="mail_plans" id="mailPlans"></div>
-                <p class="text-size-small text-color-secondary">PEM et TV : seules les offres qui démarrent le lendemain. Star, CETELEM et 1er Prix : le plan complet, dès qu'un nouveau plan est annoncé. Valorisation de plus de 20 jours : vous recevrez un rappel à la place des affiches.</p>
+                <p class="text-size-small text-color-secondary">PEM et TV : seules les offres qui démarrent le lendemain. Star, CETELEM et 1er Prix : le plan complet, quand l'administrateur l'envoie. Valorisation de plus de 20 jours : vous recevrez un rappel à la place des affiches.</p>
               </div>
-              <label class="mail_notif">
-                <input type="checkbox" id="mailNotif">
-                <span><b>Je souhaite recevoir un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM ont été mis à jour par l'administrateur.</b><br>
-                <span class="text-size-small text-color-secondary">Pour imprimer vous-même vos affiches dès la mise à jour. Facultatif.</span></span>
-              </label>
               <div class="form_error hide" id="mailErr"></div>
               <button class="button is-primary" id="mailOk" type="submit">OK</button>
             </form>
             <div class="mail_etat" id="mailEtat"></div>
+          </div>
+
+          <!-- Étape 5 : mail de mise à jour 1er Prix / Produits Star / CETELEM -->
+          <div class="card_component" id="notifCard">
+            <div class="card_head"><div class="card_step" id="notifStep">5</div><div class="card_title">Je souhaite recevoir un mail quand les 1er Prix, les Produits Star ou les affiches CETELEM ont été mis à jour par l'administrateur.</div></div>
+            <div class="opt_grid" id="notifChoix">
+              <button class="opt_card" data-notif="oui" type="button"><span class="opt_card-title">Oui</span><span class="opt_card-sub">Pour imprimer moi-même dès la mise à jour</span></button>
+              <button class="opt_card" data-notif="non" type="button"><span class="opt_card-title">Non</span><span class="opt_card-sub">Pas de mail</span></button>
+            </div>
+            <form class="mail_form hide" id="notifForm" novalidate>
+              <div class="mail_block" id="notifAdrBlock">
+                <div class="form_label">Adresses de réception <span class="text-color-secondary">(les mêmes qu'au point 4)</span></div>
+                <div class="mail_adr">
+                  <input class="form_input" type="email" id="notifAdr1" placeholder="adresse 1" autocomplete="email">
+                  <input class="form_input" type="email" id="notifAdr2" placeholder="adresse 2 (facultatif)">
+                  <input class="form_input" type="email" id="notifAdr3" placeholder="adresse 3 (facultatif)">
+                </div>
+              </div>
+              <div class="form_error hide" id="notifErr"></div>
+              <button class="button is-primary" id="notifOk" type="submit">OK</button>
+            </form>
+            <div class="mail_etat" id="notifEtat"></div>
+          </div>
           </div>
         </div>
       </div>
