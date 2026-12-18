@@ -86,7 +86,7 @@ async function envoyerSmtp(to: string[], subject: string, corps: { html: string;
       ...(pj.length ? { attachments: pj } : {}),
     });
   } finally {
-    await client.close().catch(() => {});
+    try { await client.close(); } catch (_e) { /* déjà fermée */ }
   }
 }
 
