@@ -65,7 +65,8 @@ async function masque(n) {
     const store = window.__store = new Map();
     const blob = (v) => v instanceof Blob ? v : new Blob([v]);
     const bucket = (b) => ({
-      async upload(p, data, o) { store.set(b + '/' + p, blob(data)); return { data: { path: p }, error: null }; },
+      // limite Supabase : 50 Mo par fichier
+      async upload(p, data, o) { const v = blob(data); if (v.size > 50 * 1048576) return { data: null, error: { message: 'The object exceeded the maximum allowed size' } }; store.set(b + '/' + p, v); return { data: { path: p }, error: null }; },
       async download(p) { const v = store.get(b + '/' + p); return v ? { data: v, error: null } : { data: null, error: { message: 'Object not found' } }; },
       async list(d) { const pre = b + '/' + d + '/'; return { data: [...store.keys()].filter(k => k.startsWith(pre)).map(k => ({ name: k.slice(pre.length) })), error: null }; },
       async remove(ps) { ps.forEach(p => store.delete(b + '/' + p)); return { data: [], error: null }; },
@@ -114,6 +115,12 @@ async function masque(n) {
     ok(/prix barré/.test(an), 'analyse : prix barré repéré sur la promo');
   } else console.log('    ' + an.slice(0, 300));
 
+  // barre d'avancement : on note tout ce qu'elle affiche pendant l'envoi
+  await p.evaluate(() => {
+    window.__prog = [];
+    const note = () => { const b = document.getElementById('litProg'); if (b && !b.hidden) window.__prog.push(document.getElementById('litEtape').textContent + ' | ' + document.getElementById('litPct').textContent); };
+    new MutationObserver(note).observe(document.getElementById('litProg'), { subtree: true, childList: true, characterData: true, attributes: true });
+  });
   await p.click('[data-lit-publier]');
   await p.waitForFunction(() => /Bibliothèque publiée/.test(document.getElementById('litEnLigne').textContent), null, { timeout: 300000 });
   const st = await p.evaluate(async () => {
@@ -122,11 +129,15 @@ async function masque(n) {
     const man = JSON.parse(await window.__store.get('literie/build/manifest.json').text());
     return { k, cat: { m: cat.matelas.map(x => x.nom), s: cat.sommiers.map(x => x.nom), masques: Object.keys(cat.masques), bib: cat.bibliotheque }, sources: man.sources.map(s => s.nom) };
   });
-  ok(st.k.filter(k => k.startsWith('literie/sources/')).length === zips.length, 'zip envoyés dans le bucket (sources/)');
+  const dossiers = ks => new Set(ks.filter(k => k.startsWith('literie/sources/')).map(k => k.split('/')[2])).size;
+  ok(dossiers(st.k) === zips.length && st.k.every(k => !/^literie\/sources\/.*\.zip$/i.test(k)), 'PDF envoyés un par un, un dossier par zip (' + st.k.filter(k => k.startsWith('literie/sources/')).length + ' PDF)');
   ok(st.k.includes('literie/' + st.cat.bib), 'bibliothèque PDF publiée (' + st.cat.bib + ')');
   if (!process.env.LITERIE_ZIPS) {
     ok(st.cat.m.join() === 'ALPHA' && st.cat.s.join() === 'BETA' && st.cat.masques.sort().join() === 'N1,N2', 'catalogue : ALPHA / BETA / masques N1, N2 (' + JSON.stringify(st.cat) + ')');
   } else console.log('    ' + st.cat.m.length + ' matelas, ' + st.cat.s.length + ' sommiers, masques ' + st.cat.masques.join(','));
+  const prog = await p.evaluate(() => window.__prog);
+  ok(prog.some(t => /^Envoi de .*PDF.*\| \d+ %$/.test(t)) && prog.some(t => /\| 100 %$/.test(t)), 'barre d\'avancement de l\'envoi affichée jusqu\'à 100 % (' + prog.filter(t => /^Envoi/.test(t)).length + ' étapes)');
+  ok(await p.isHidden('#litProg'), 'barre masquée une fois publié');
   const enLigne = (await p.textContent('#litEnLigne')).replace(/\s+/g, ' ');
   ok(st.sources.length === zips.length && zips.every(z => enLigne.includes(path.basename(z))), 'zip listés « En ligne » avec leur analyse');
 
@@ -134,7 +145,7 @@ async function masque(n) {
   await p.click('[data-lit-suppr]');
   await p.waitForFunction(n => document.querySelectorAll('[data-lit-suppr]').length === n - 1 && !document.querySelector('[data-lit-suppr][disabled]'), zips.length, { timeout: 300000 });
   const k2 = await p.evaluate(() => [...window.__store.keys()]);
-  ok(k2.filter(k => k.startsWith('literie/sources/')).length === zips.length - 1, 'zip supprimé du bucket');
+  ok(dossiers(k2) === zips.length - 1, 'PDF du zip supprimés du bucket');
   ok(k2.filter(k => /bibliotheque-.*\.pdf$/.test(k)).length <= 1, 'une seule bibliothèque gardée');
   ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
   const toasts = await p.evaluate(() => window.__toasts);

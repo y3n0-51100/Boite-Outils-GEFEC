@@ -893,9 +893,12 @@
     return `<button class="button_component is-small" data-notif type="button" title="Envoyer le mail « nouveau plan en ligne » aux magasins qui l'ont demandé">📧 Prévenir les magasins (${NOTIF.abonnes})</button>`;
   }
   async function prevenir(t, btn) {
-    const msg = NOTIF.abonnes
-      ? `Envoyer le mail « nouveau plan en ligne » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
-      : `Aucun magasin n'a demandé la notification. Marquer quand même « ${DOCS[t].label} » comme annoncé (envoi du plan complet à 18 h aux abonnés) ?`;
+    const affiches = ['star', 'cetelem', 'premier'].includes(t)
+      ? `\n\nLes magasins abonnés aux affiches « ${DOCS[t].label} » les recevront aussi par mail, une seule fois, ce soir à 18 h.`
+      : '';
+    const msg = (NOTIF.abonnes
+      ? `Envoyer maintenant le mail « nouveau plan en ligne » pour « ${DOCS[t].label} » aux ${NOTIF.abonnes} magasin(s) qui l'ont demandé ?`
+      : `Aucun magasin n'a demandé la notification « nouveau plan en ligne » pour « ${DOCS[t].label} ».`) + affiches + (NOTIF.abonnes ? '' : '\n\nContinuer ?');
     if (!confirm(msg)) return;
     btn.disabled = true; btn.textContent = 'Envoi…';
     try {

@@ -308,3 +308,10 @@ body[data-console="1"] #statusRibbon { display: none !important; }
 .lit_adm-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
 .lit_adm-type ul { margin: 6px 0 0 16px; padding: 0; font-size: 12.5px; line-height: 1.5; }
 .lit_adm-type li { margin-bottom: 4px; }
+/* barre d'avancement (envoi, construction) */
+.lit_adm-prog { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--g-border); border-radius: 10px; }
+.lit_adm-prog-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+.lit_adm-prog-bar { height: 10px; border-radius: 6px; background: rgba(127,127,127,.18); overflow: hidden; position: relative; }
+.lit_adm-prog-bar span { display: block; height: 100%; width: 0; background: #e30613; border-radius: 6px; transition: width .25s; }
+.lit_adm-prog.is-indet .lit_adm-prog-bar span { width: 35%; position: absolute; animation: litIndet 1.2s ease-in-out infinite; }
+@keyframes litIndet { 0% { left: -35%; } 100% { left: 100%; } }

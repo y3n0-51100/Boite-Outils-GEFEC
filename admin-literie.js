@@ -5,8 +5,9 @@
    (FDR, promo, pub/spots, masques N1–N8, déstockage) :
      · dépôt d'un ou plusieurs .zip : chaque PDF est analysé (masque,
        fond de rayon, promo, pub, ignoré) et ses produits listés ;
-     · « Ajouter et publier » : le zip part dans le bucket Supabase
-       « literie » (sources/), puis la bibliothèque est reconstruite à
+     · « Ajouter et publier » : les PDF du zip partent un par un dans le
+       bucket Supabase « literie » (sources/<zip>/ — un zip de plus de
+       50 Mo dépasserait la limite d'un fichier Supabase), puis la bibliothèque est reconstruite à
        partir de TOUS les zip en ligne (moteur campagnes/js/literie-build.js)
        et publiée (build/) : les magasins la reçoivent à leur prochaine
        ouverture de l'onglet Literie du site Campagnes ;
@@ -69,6 +70,8 @@
     for (const f of fichiers) n[f.type] = (n[f.type] || 0) + 1;
     return n;
   };
+  // dossier des PDF d'un zip dans le bucket : sources/<nom du zip sans .zip>/
+  const dossierDe = (nomZip) => 'sources/' + nomSur(String(nomZip).replace(/\.zip$/i, '')) + '/';
   const nomSur = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/_+/g, '_');
 
   /* ── Écran ───────────────────────────────────────────────────── */
@@ -87,7 +90,10 @@
           <div class="drop_hint">ou cliquez pour les choisir — chaque PDF est reconnu : masque, fond de rayon, promo, pub</div>
         </label>
         <div id="litAttente" style="display:flex;flex-direction:column;gap:14px"></div>
-        <div class="status_line" id="litEtape" hidden></div>
+        <div class="lit_adm-prog" id="litProg" hidden>
+          <div class="lit_adm-prog-head"><span id="litEtape"></span><b id="litPct"></b></div>
+          <div class="lit_adm-prog-bar"><span id="litBar"></span></div>
+        </div>
         <div class="section_title">En ligne chez les magasins</div>
         <div id="litEnLigne" style="display:flex;flex-direction:column;gap:14px"><div class="status_line">Chargement…</div></div>
       </div>`;
@@ -102,10 +108,17 @@
     root.addEventListener('click', onClick);
   }
 
-  function etape(t) {
+  function etape(t, frac) {
     ST.etape = t || '';
-    const el = $('#litEtape'); if (!el) return;
-    el.hidden = !t; el.textContent = t || '';
+    const box = $('#litProg'); if (!box) return;
+    box.hidden = !t;
+    $('#litEtape').textContent = t || '';
+    // frac : avancement 0..1 de l'étape ; absent = étape sans mesure (barre animée)
+    const bar = $('#litBar'), pct = $('#litPct');
+    const mesure = typeof frac === 'number' && isFinite(frac);
+    box.classList.toggle('is-indet', !!t && !mesure);
+    bar.style.width = mesure ? Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%' : '';
+    pct.textContent = mesure ? Math.round(frac * 100) + ' %' : '';
   }
 
   /* Tableau d'analyse d'un zip : comptes par type, puis fichiers par type */
@@ -131,7 +144,7 @@
         <div class="plan_actions"><button class="button_component" data-lit-annuler type="button"${ST.busy ? ' disabled' : ''}>Annuler</button>
         <button class="button_component is-primary" data-lit-publier type="button"${!pret || ST.busy ? ' disabled' : ''}>Ajouter et publier</button></div></div>` +
       ST.attente.map((z, i) => {
-        const deja = (ST.manifest && ST.manifest.sources || []).some(s => s.chemin === 'sources/' + nomSur(z.file.name));
+        const deja = (ST.manifest && ST.manifest.sources || []).some(s => s.chemin === dossierDe(z.file.name));
         return `<div class="plan_card"><div class="plan_head"><span class="plan_name">🗜️ ${esc(z.file.name)}</span>
           <span class="plan_meta">${mo(z.file.size)}${deja ? ' · remplace le zip du même nom' : ''}</span>
           <div class="plan_actions"><button class="button_component is-small" data-lit-retirer="${i}" type="button"${ST.busy ? ' disabled' : ''}>✕</button></div></div>
@@ -173,14 +186,20 @@
     try { await moteurs(); } catch (e) { toast(e.message, true); return; }
     for (const z of ST.attente.filter(x => !x.fichiers && !x.erreur)) {
       try {
+        etape(`Ouverture de ${z.file.name} (${mo(z.file.size)})…`);
         const pdfs = await pdfsDuZip(z.file);
         if (!pdfs.length) throw new Error('aucun PDF dans ce zip');
+        z.pdfs = pdfs;
         const res = [];
-        for (const p of pdfs) res.push(Object.assign({ chemin: p.chemin }, await LiterieBuild.analyserPdf(PDFLib, p.nom, p.octets)));
+        for (let i = 0; i < pdfs.length; i++) {
+          etape(`Analyse de ${z.file.name} : ${i + 1}/${pdfs.length} — ${pdfs[i].nom}`, i / pdfs.length);
+          res.push(Object.assign({ chemin: pdfs[i].chemin }, await LiterieBuild.analyserPdf(PDFLib, pdfs[i].nom, pdfs[i].octets)));
+        }
         z.fichiers = res;
       } catch (e) { z.erreur = 'Zip illisible : ' + ((e && e.message) || e); }
       renderAttente();
     }
+    if (!ST.busy) etape('');
   }
 
   /* ── Reconstruction et publication ────────────────────────────── */
@@ -192,19 +211,30 @@
     const ordre = sources.slice().sort((a, b) => String(a.ajoute).localeCompare(String(b.ajoute)));
     for (let i = 0; i < ordre.length; i++) {
       const s = ordre[i];
-      etape(`Lecture des zip (${i + 1}/${ordre.length}) : ${s.nom}…`);
-      let blob = nouveaux && nouveaux.get(s.chemin);
-      if (!blob) {
-        const { data, error } = await sb().storage.from(BUCKET).download(s.chemin);
-        if (error || !data) throw new Error('zip introuvable dans le bucket : ' + s.nom);
-        blob = data;
+      etape(`Lecture des fichiers en ligne (${i + 1}/${ordre.length}) : ${s.nom}…`, i / ordre.length);
+      let pdfs = nouveaux && nouveaux.get(s.chemin);
+      if (!pdfs) {
+        pdfs = [];
+        if (s.chemin.endsWith('/')) {
+          // PDF déposés un par un (sources/<zip>/…)
+          for (const chemin of s.pdfs || []) {
+            const { data, error } = await sb().storage.from(BUCKET).download(chemin);
+            if (error || !data) throw new Error('PDF introuvable dans le bucket : ' + chemin);
+            pdfs.push({ nom: chemin.split('/').pop(), chemin, octets: new Uint8Array(await data.arrayBuffer()) });
+          }
+        } else {
+          // ancien format : zip entier
+          const { data, error } = await sb().storage.from(BUCKET).download(s.chemin);
+          if (error || !data) throw new Error('zip introuvable dans le bucket : ' + s.nom);
+          pdfs = await pdfsDuZip(data);
+        }
       }
-      for (const p of await pdfsDuZip(blob)) parNom.set(p.nom.toLowerCase(), p);
+      for (const p of pdfs) parNom.set(p.nom.toLowerCase(), p);
     }
     tous.push(...parNom.values());
     if (!tous.length) throw new Error('aucun PDF dans les zip en ligne');
     const res = await LiterieBuild.construire(PDFLib, tous, {
-      progres: (i, n, nom) => etape(i < n ? `Construction de la bibliothèque : ${i + 1}/${n} — ${nom}` : 'Assemblage et dédoublonnage…'),
+      progres: (i, n, nom) => i < n ? etape(`Construction de la bibliothèque : ${i + 1}/${n} — ${nom}`, i / n) : etape('Assemblage et dédoublonnage…'),
     });
     if (!res.catalogue.matelas.length && !res.catalogue.ensembles.length) throw new Error('aucune affiche Literie reconnue');
     etape('Publication de la bibliothèque (' + mo(res.pdf.length) + ')…');
@@ -242,17 +272,42 @@
       const m = ST.manifest || await lireManifest();
       const sources = (m.sources || []).slice();
       const nouveaux = new Map();
+      const aRetirer = [];
       for (const z of ST.attente.filter(x => x.fichiers)) {
-        const chemin = 'sources/' + nomSur(z.file.name);
-        etape(`Envoi de ${z.file.name} (${mo(z.file.size)})…`);
-        const r = await sb().storage.from(BUCKET).upload(chemin, z.file, { upsert: true, contentType: 'application/zip', cacheControl: '0' });
-        if (r.error) throw new Error('envoi de ' + z.file.name + ' : ' + r.error.message);
-        nouveaux.set(chemin, z.file);
-        const s = { nom: z.file.name, chemin, taille: z.file.size, ajoute: new Date().toISOString(), resume: resume(z.fichiers), fichiers: z.fichiers };
+        const chemin = dossierDe(z.file.name);
+        // seuls les PDF utiles sont gardés (les fichiers « ignorés » ne servent pas)
+        const utiles = new Set(z.fichiers.filter(f => f.type !== 'ignore').map(f => f.chemin));
+        const pdfs = z.pdfs.filter(p => utiles.has(p.chemin));
+        const trop = pdfs.find(p => p.octets.length > 49 * 1048576);
+        if (trop) throw new Error(`« ${trop.nom} » fait ${mo(trop.octets.length)} : un fichier ne peut pas dépasser 50 Mo`);
+        // un même nom de PDF peut exister dans deux dossiers du zip : nom unique
+        const vus = new Set(), chemins = [];
+        for (const p of pdfs) {
+          let n = nomSur(p.nom), k = 2;
+          while (vus.has(n.toLowerCase())) n = nomSur(p.nom).replace(/(\.pdf)?$/i, '-' + (k++) + '.pdf');
+          vus.add(n.toLowerCase()); chemins.push(chemin + n);
+        }
+        // envoi 4 par 4, barre au poids envoyé
+        const total = pdfs.reduce((t, p) => t + p.octets.length, 0) || 1;
+        let fait = 0, octets = 0;
+        const avance = () => etape(`Envoi de ${z.file.name} : ${fait}/${pdfs.length} PDF (${mo(octets)} / ${mo(total)})`, octets / total);
+        avance();
+        for (let i = 0; i < pdfs.length; i += 4) {
+          await Promise.all(pdfs.slice(i, i + 4).map(async (p, j) => {
+            const r = await sb().storage.from(BUCKET).upload(chemins[i + j], new Blob([p.octets], { type: 'application/pdf' }), { upsert: true, contentType: 'application/pdf', cacheControl: '0' });
+            if (r.error) throw new Error('envoi de ' + p.nom + ' : ' + r.error.message);
+            fait++; octets += p.octets.length; avance();
+          }));
+        }
+        nouveaux.set(chemin, pdfs);
         const i = sources.findIndex(x => x.chemin === chemin);
+        // zip du même nom remplacé : ses anciens PDF absents du nouveau seront retirés
+        if (i >= 0) aRetirer.push(...(sources[i].pdfs || []).filter(c => !chemins.includes(c)));
+        const s = { nom: z.file.name, chemin, pdfs: chemins, taille: z.file.size, ajoute: new Date().toISOString(), resume: resume(z.fichiers), fichiers: z.fichiers };
         if (i >= 0) sources[i] = s; else sources.push(s);
       }
       ST.manifest = await reconstruire(sources, nouveaux);
+      if (aRetirer.length) await sb().storage.from(BUCKET).remove(aRetirer);
       ST.attente = [];
       toast('Bibliothèque Literie publiée ✓ — ' + ST.manifest.build.matelas + ' matelas, ' + ST.manifest.build.sommiers + ' sommiers');
     } catch (e) {
@@ -279,7 +334,7 @@
         if (tout.length) await sb().storage.from(BUCKET).remove(tout);
         ST.manifest = { sources: [], build: null };
       }
-      const r = await sb().storage.from(BUCKET).remove([chemin]);
+      const r = await sb().storage.from(BUCKET).remove(chemin.endsWith('/') ? (s.pdfs || []) : [chemin]);
       if (r.error) throw new Error(r.error.message);
       toast('« ' + s.nom + ' » supprimé ✓');
     } catch (e) {
