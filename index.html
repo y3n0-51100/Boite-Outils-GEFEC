@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Boîte à Outils GEFEC</title>
+<script>
+/* Compte MAGASIN déjà connecté : sa page d'accueil est le site Campagnes.
+   Renvoi immédiat, avant tout chargement (repère posé à la connexion d'un
+   magasin, retiré à la déconnexion). */
+try {
+  if (localStorage.getItem('gefec-accueil') === 'campagnes' &&
+      Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); })) location.replace('campagnes/');
+} catch (e) {}
+</script>
 <meta name="theme-color" content="#e30613">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -2887,6 +2896,7 @@ function showToast(msg,isErr=false){
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),2600);
 }
 </script>
+<script src="admin-literie.js"></script>
 <script src="admin-console.js"></script>
 <script src="gefec-app.js"></script>
 <script src="app-auth.js"></script>

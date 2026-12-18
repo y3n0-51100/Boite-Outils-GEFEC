@@ -74,6 +74,7 @@
     ] },
     { group: 'Réglages', items: [
       { id: 'operations', icon: '📅', label: 'Opérations commerciales' },
+      { id: 'literie',  icon: '🛏️', label: 'Masques Literie' },
       { id: 'stores',  icon: '📂', label: 'Valorisations des magasins', modal: true },
       { id: 'comptes', icon: '👤', label: 'Comptes utilisateurs', modal: true },
       { id: 'base',    icon: '🔄', label: 'Base NOSICA', modal: true },
@@ -132,6 +133,16 @@
     pub.innerHTML = publierHtml();
     main.appendChild(pub);
     bindPublier(pub);
+
+    // « Masques Literie » : zip de la centrale -> bibliothèque du site Campagnes (admin-literie.js)
+    if (window.AdminLiterie) {
+      const lit = document.createElement('section');
+      lit.className = 'view view-tool view-admin';
+      lit.dataset.view = 'literie';
+      lit.innerHTML = window.AdminLiterie.html();
+      main.appendChild(lit);
+      window.AdminLiterie.bind(lit);
+    }
 
     // « Gestion des Stocks » : SISTO Checker et Promo Perso, une barre commune
     for (const v of Object.keys(STOCK_VIEWS)) {
@@ -211,6 +222,7 @@
     if (STOCK_VIEWS[id]) lastStock = id;
     origSwitch(id);
     if (id === 'dash') refreshDash(false);
+    if (id === 'literie' && window.AdminLiterie) window.AdminLiterie.refresh();
     if (id === 'publier') { renderLive(); if (arg) setTimeout(() => { const c = $('#live-' + arg); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
     const navId = STOCK_VIEWS[id] ? 'stocks' : id;
     document.querySelectorAll('.sidebar_link').forEach(b => b.classList.toggle('is-active', b.dataset.nav === navId));

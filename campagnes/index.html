@@ -248,6 +248,21 @@
 </div>
 
 <div class="toast_component hide" id="toast"></div>
+<!-- Literie : modification des prix d'un matelas / sommier (saisie puis confirmation) -->
+<dialog class="lit_dialog" id="litPrixDlg" aria-labelledby="litPrixTitre">
+  <div class="lit_dialog-head">
+    <div class="card_title">✎ Prix — <span id="litPrixTitre"></span></div>
+  </div>
+  <div class="lit_dialog-body" id="litPrixBody"></div>
+  <div class="lit_dialog-foot">
+    <button class="button" id="litPrixAnnuler" type="button">Annuler</button>
+    <button class="button hide" id="litPrixReset" type="button">↺ Prix de la centrale</button>
+    <span class="lit_dialog-spacer"></span>
+    <button class="button hide" id="litPrixRetour" type="button">← Corriger</button>
+    <button class="button is-primary" id="litPrixValider" type="button">Valider les prix →</button>
+    <button class="button is-primary hide" id="litPrixOk" type="button">✔ Confirmer les nouveaux prix</button>
+  </div>
+</dialog>
 <script src="../vendor/pdf-lib.min.js"></script>
 <script src="literie/catalogue.js"></script>
 <script src="js/literie-compose.js"></script>

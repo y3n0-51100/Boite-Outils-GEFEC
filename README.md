@@ -196,6 +196,35 @@ Architecture : `campagnes/index.html`, `campagnes/js/app.js`,
 `etiquette.html?export=1` (`gefecBuildCampagne()`, `gefecBuildCetelem()`),
 chargé dans un cadre caché. Base : [`supabase/add-campagnes-directeurs.sql`](./supabase/add-campagnes-directeurs.sql).
 
+Un compte **magasin** qui se connecte sur la Boîte à Outils arrive
+directement sur Campagnes (même session Supabase) ; aux visites suivantes,
+l'accueil du site l'y renvoie avant tout chargement (repère `gefec-accueil`).
+
+### Onglet « Literie » (3e onglet, sans valorisation)
+
+Les masques de la centrale associent toujours un matelas et un sommier : ici
+le directeur associe librement les matelas et sommiers exposés (sélections
+multiples), choisit le type (fond de rayon, promo / déstockage, pub,
+ensembles), le format (A3, A4, A5) et le papier (blanc ou masque
+pré-imprimé). Le masque officiel est choisi seul.
+
+- **Prix magasin** : bouton « ✎ Prix » sur chaque matelas / sommier. Prix de
+  vente par dimension, remise en € ou en % (prix remisé et pourcentage
+  calculés), **écran de confirmation** avant enregistrement (sur le poste).
+  Avec une remise : gabarit promo (prix barré, pastille « -xx % »), sinon
+  fond de rayon. Les prix sont redessinés dans leur cadre d'origine, police
+  d'origine (CircularStd), alignement recalculé.
+- **Bibliothèque** : `campagnes/js/literie-build.js` (navigateur et Node)
+  découpe chaque affiche en moitié matelas / moitié sommier vectorielles,
+  met à part les champs prix, garde les masques N1–N8 et déstockage.
+- **Masques gérés par l'admin** : console → **Masques Literie**. Dépôt de
+  `.zip` (analyse de chaque PDF : masque, FDR, promo, pub, ignoré, produits
+  lus), suppression d'un zip ; la bibliothèque est reconstruite dans le
+  navigateur et publiée dans le bucket `literie`
+  ([`supabase/add-literie.sql`](./supabase/add-literie.sql)). Sans zip en
+  ligne, le site utilise sa copie `campagnes/literie/`
+  (`node scripts/build-literie.js <dossier des PDF>`).
+
 ## Site directeurs « Ventes privées & Soldes » (`directeurs/`)
 
 Site autonome (servi tel quel par Cloudflare Pages, dossier `directeurs/`),
@@ -241,6 +270,7 @@ le PDF pour qu'il soit identique partout.
 npm install                 # dépendances de test (pdf.js, JSZip, pdf-lib, pdfkit)
 npm test                    # lecteur de plan promo
 npm run test:navigateur     # outil complet dans Chromium (Playwright requis)
+npm run test:literie        # onglet Literie (Campagnes) + console « Masques Literie »
 GEFEC_REF=/chemin/ancien/etiquette.html npm run test:navigateur   # + comparaison des masques
 ```
 

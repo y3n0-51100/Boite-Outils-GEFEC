@@ -302,3 +302,9 @@ body[data-console="1"] #statusRibbon { display: none !important; }
   .search_panel { left: 8px; right: 8px; top: 64px; width: auto; z-index: 10045; }
   .search_row { grid-template-columns: 1fr auto !important; }
 }
+
+/* Masques Literie (admin-literie.js) */
+.lit_adm-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.lit_adm-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
+.lit_adm-type ul { margin: 6px 0 0 16px; padding: 0; font-size: 12.5px; line-height: 1.5; }
+.lit_adm-type li { margin-bottom: 4px; }

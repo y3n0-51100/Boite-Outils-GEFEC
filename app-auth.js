@@ -486,6 +486,7 @@
   }
 
   async function doLogout() {
+    try { localStorage.removeItem('gefec-accueil'); } catch (e) {}
     try { await sb.auth.signOut(); } catch (e) {}
     location.reload();
   }
@@ -513,6 +514,7 @@
     }
     CURRENT = { userId: user.id, role: prof.role, storeId: prof.store_id, name: prof.display_name || user.email };
     window.GEFEC_ROLE = prof.role;   // lu par les outils (réglages réservés à l'administrateur)
+    if (prof.role !== 'store') { try { localStorage.removeItem('gefec-accueil'); } catch (e) {} }
 
     // horodatage de connexion (tableau de bord) — sans bloquer si la migration SQL n'est pas faite
     try { sb.rpc('mark_seen'); } catch (e) {}
@@ -526,7 +528,10 @@
         await sb.auth.signOut(); showGate(); return;
       }
       // directement sur le site Campagnes : même session (même clé de
-      // stockage Supabase), donc ni identifiant ni mot de passe à ressaisir
+      // stockage Supabase), donc ni identifiant ni mot de passe à ressaisir.
+      // Mémorisé : aux visites suivantes, l'accueil du site renvoie vers
+      // Campagnes avant même de charger la Boîte à Outils (index.html).
+      try { localStorage.setItem('gefec-accueil', 'campagnes'); } catch (e) {}
       location.replace('campagnes/');
       return;
     }

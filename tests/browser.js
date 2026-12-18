@@ -281,7 +281,7 @@ async function buildInputs() {
       tabs: getComputedStyle(document.getElementById('tabNav')).display, view: document.querySelector('.shell').dataset.view,
       ops: document.querySelector('.view-tool[data-view="operations"] .tool-frame').dataset.src || '' }));
     eq(k1.console, '1', 'console administrateur montée');
-    eq(k1.links, 11, 'menu latéral : 11 entrées (sans envoi mail)');
+    eq(k1.links, 12, 'menu latéral : 12 entrées (sans envoi mail)');
     eq(await ad.evaluate(() => !!document.querySelector('.view-tool[data-view="solde"]')), false, 'outil Soldes retiré de la console');
     eq(k1.tabs, 'none', "barre d'onglets masquée");
     eq(k1.view, 'dash', 'arrivée sur le tableau de bord');

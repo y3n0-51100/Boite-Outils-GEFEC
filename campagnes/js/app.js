@@ -41,6 +41,7 @@
     auth: { persistSession: true, autoRefreshToken: true, storageKey: SESSION_KEY },
   });
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdf.worker.min.js';
+  window.campSb = sb;   // outil Literie : catalogue publié par l'admin (bucket « literie »)
 
   const CAMPAGNES = [
     { id: 'pem',     nom: 'PEM',           long: 'Plan promo Petit électroménager', docId: 'plan-promo-pem',    icon: '🔌', periode: true },
@@ -149,6 +150,8 @@
       return;
     }
     S.user = { id: user.id, role: prof.role, nom: prof.display_name || prof.username || store, storeId: store };
+    // magasin : l'accueil du site (Boîte à Outils) renverra ici directement
+    try { if (prof.role === 'store') localStorage.setItem('gefec-accueil', 'campagnes'); else localStorage.removeItem('gefec-accueil'); } catch (e) {}
     $('navUser').classList.remove('hide');
     $('navNom').textContent = S.user.nom;
     $('boardMag').textContent = S.user.nom;
@@ -169,6 +172,7 @@
       sb.from('valorisations').select('file_path, file_name, ean_count, updated_at').eq('store_id', S.user.storeId).maybeSingle(),
       sb.from('shared_docs').select('id, file_path, file_name, updated_at').in('id', ids),
       sb.from('campagne_impressions').select('campagne, printed_at, published_at, details').eq('store_id', S.user.storeId),
+      window.CampLiterie ? CampLiterie.charger().catch(() => {}) : null,
     ]);
     S.valo = valo.data || null;
     S.metas = {};
@@ -541,6 +545,7 @@
   });
   $('btnDeconnexion').addEventListener('click', async () => {
     try { await sb.auth.signOut(); } catch (e) {}
+    try { localStorage.removeItem('gefec-accueil'); } catch (e) {}
     history.replaceState(null, '', location.pathname);
     afficherAuth();
   });
