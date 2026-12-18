@@ -192,7 +192,14 @@
 
           <div class="card_component">
             <div class="card_head"><div class="card_step" id="genStep">3</div><div class="card_title">Vos affiches</div></div>
-            <p class="text-size-small text-color-secondary">Seuls les produits présents dans votre valorisation sont imprimés.</p>
+            <div class="hide" id="papBlock">
+              <span class="form_label">Impression</span>
+              <div class="opt_grid" id="papGrid">
+                <button class="opt_card" data-camp-pap="avec" type="button"><span class="opt_card-title">Avec masque</span><span class="opt_card-sub">Papier blanc : le masque est imprimé avec les prix</span></button>
+                <button class="opt_card" data-camp-pap="sans" type="button"><span class="opt_card-title">Sans masque</span><span class="opt_card-sub">Masque pré-imprimé : seuls textes, prix et codes-barres sont imprimés</span></button>
+              </div>
+            </div>
+            <p class="text-size-small text-color-secondary margin-top">Seuls les produits présents dans votre valorisation sont imprimés.</p>
             <button class="button is-primary is-large" id="btnGen" type="button">Préparer mes affiches</button>
             <div class="gen_progress hide" id="genProg"><div class="gen_progress-bar"><span id="genBar"></span></div><div class="text-size-small text-color-secondary" id="genTxt"></div></div>
             <div id="genResult"></div>

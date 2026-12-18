@@ -236,7 +236,11 @@ pré-imprimé). Le masque officiel est choisi seul.
   1er Prix, les Produits Star ou les affiches CETELEM sont mis à jour. Le
   bouton admin « 📧 Prévenir les magasins » lance tout de suite le robot :
   chaque magasin reçoit le PDF fabriqué avec SA valorisation (point 4 avec
-  ce plan coché : au format choisi). Les adresses sont communes aux points 4 et 5.
+  ce plan coché : au format choisi). Produits Star : toujours 2 PDF, PEM et
+  accessoires en A5 (repérés par la sous-famille), le reste en A4. Les
+  adresses sont communes aux points 4 et 5.
+- Impression manuelle PEM / TV : au point 3, choix « Avec masque » (papier
+  blanc) ou « Sans masque » (masque pré-imprimé), mémorisé par campagne.
 - Chaque soir vers 18 h, le robot (`scripts/envoi-mails.js`, workflow
   `envoi-mails-campagnes.yml`) envoie :
   - les affiches PEM / TV des offres qui démarrent le lendemain ;

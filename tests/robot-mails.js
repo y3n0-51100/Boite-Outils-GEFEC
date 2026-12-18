@@ -52,8 +52,8 @@ module.exports.createClient = () => ({
   const XLSX = require('../vendor/xlsx.full.min.js');
   const star = [['RECAPITULATIF DES STARS AU 18 DECEMBRE 2026'], ['GROUPE 1'],
     ['SOUS FAMILLE', 'MARQUE', 'LIBELLE', 'CODE EAN', 'PRIX FOND DE RAYON', 'PRIX PROMO', 'VALIDITE'],
-    [F.PEM[0].cat || 'PEM', 'ROWENTA', 'PRODUIT UN', F.PEM[0].ean, 129.99, 99.99, 'du 1 Decembre au 31 Decembre'],
-    [F.PEM[1].cat || 'PEM', 'SEB', 'PRODUIT DEUX', F.PEM[1].ean, 79.99, '', 'du 1 Decembre au 31 Decembre'],
+    ['ASPIRATEUR TRAINEAU', 'ROWENTA', 'PRODUIT UN', F.PEM[0].ean, 129.99, 99.99, 'du 1 Decembre au 31 Decembre'],
+    ['LAVE LINGE', 'BEKO', 'PRODUIT DEUX', F.PEM[1].ean, 379.99, '', 'du 1 Decembre au 31 Decembre'],
     ['PEM', 'X', 'HORS STOCK', '3000000000017', 49.99, '', 'du 1 Decembre au 31 Decembre']];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(star), 'Recap');
   const starXlsx = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })).toString('base64');
@@ -98,10 +98,11 @@ module.exports.createClient = () => ({
   const de = s => env.filter(b => b.store_id === s);
   ok(env.every(b => b.action === 'envoi' && b.type === 'maj' && b.plan === 'star'), 'uniquement des envois « maj » Star (pas de PEM / TV)');
   const m5 = de('m5')[0], m4 = de('m4')[0];
-  ok(m5 && m5.fichiers && m5.fichiers.length === 1 && /^m5\/mails\/.*-star-a4\.pdf$/.test(m5.fichiers[0].path), 'point 5 : PDF A4 joint');
-  ok(m4 && m4.fichiers && /^m4\/mails\/.*-star-a5\.pdf$/.test(m4.fichiers[0].path), 'point 4 (Star coché) : PDF au format choisi (A5)');
-  ok(m5 && m5.fichiers && m5.fichiers[0].affiches === 2, 'PDF limité aux produits de la valorisation du magasin (2 sur 3)');
-  ok(log.upload.some(u => u[0] === 'affiches' && u[1].startsWith('m5/') && u[2] > 1000), 'PDF du magasin déposé dans son dossier');
+  const f5 = (m5 && m5.fichiers) || [], f4 = (m4 && m4.fichiers) || [];
+  ok(f5.length === 2 && /-star-pem-a5\.pdf$/.test(f5[0].path) && /-star-autres-a4\.pdf$/.test(f5[1].path), 'Star : deux PDF joints (PEM et accessoires en A5, le reste en A4)');
+  ok(f5.length === 2 && f5[0].affiches === 1 && f5[1].affiches === 1, 'aspirateur dans le PDF A5, lave-linge dans le PDF A4 ; produit hors stock écarté');
+  ok(f4.length === 2 && f4.every(f => f.path.startsWith('m4/')), 'point 4 (Star coché) : les deux mêmes PDF');
+  ok(log.upload.filter(u => u[0] === 'affiches' && u[1].startsWith('m5/') && u[2] > 1000).length === 2, 'PDF du magasin déposés dans son dossier');
   ok(de('mvieux').length === 1 && de('mvieux')[0].rappel === true && !de('mvieux')[0].fichiers, 'valorisation périmée : mail de rappel');
   ok(!de('mpem').length, 'magasin non inscrit à Star : rien');
   ok(!de('mdeja').length, 'magasin déjà servi : rien (pas de doublon)');

@@ -11,6 +11,7 @@
  *                     magasins ») : le bouton lance le robot tout de suite
  *                     (GEFEC_DOC) ; le passage de 18 h rattrape les oublis.
  *                     Destinataires : point 5 (A4) et point 4 si le plan est coché ;
+ *                     Star : toujours 2 PDF (PEM et accessoires en A5, le reste en A4) ;
  *  · valorisation de plus de 20 jours : mail de rappel à la place des affiches
  *                     (seulement s'il y avait quelque chose à envoyer).
  * Les affiches sont fabriquées par le moteur du site (etiquette.html?export=1)
@@ -182,7 +183,7 @@ function serve() {
         const b = { valo: await get(o.valo), valoName: 'valorisation.pdf', fmt: o.fmt,
           files: await Promise.all(o.files.map(async f => ({ data: await get(f.k), name: f.name }))) };
         const r = o.plan === 'cetelem' ? await window.gefecBuildCetelem(b)
-          : await window.gefecBuildCampagne(Object.assign(b, { plan: o.plan, plansToken: o.token, masks: o.masks, operations: o.operations, period: o.period }));
+          : await window.gefecBuildCampagne(Object.assign(b, { plan: o.plan, plansToken: o.token, masks: o.masks, operations: o.operations, period: o.period, filtre: o.filtre }));
         if (r.blob) await fetch('/__out/' + o.out, { method: 'POST', body: r.blob });
         return { pages: r.pages || 0, products: r.products || 0, alerts: r.alerts || [] };
       }, o);
@@ -250,31 +251,40 @@ function serve() {
       }
 
       // 2) Star / CETELEM / 1er Prix : version annoncée par l'admin et pas encore envoyée.
-      //    Point 5 → PDF au format A4 ; point 4 avec le plan coché → format choisi.
+      //    CETELEM / 1er Prix : point 5 → A4 ; point 4 avec le plan coché → format choisi.
+      //    Star : deux PDF — PEM et accessoires en A5 (2 par feuille), le reste en A4.
       for (const id of ['star', 'cetelem', 'premier']) {
         const doc = DOC[PLANS[id].doc];
         if (!doc || (DOC_ONLY && doc.id !== DOC_ONLY)) continue;
         const choisi = a.actif && a.plans[id];
         if (!choisi && !a.notif_publication) continue;
-        const fmt = choisi || 'a4';
         const ref = new Date(doc.updated_at).toISOString();
         if (!annonce.has(doc.id + '|' + ref) || deja.has([st, 'maj', id, ref].join('|')) || deja.has([st, 'plan', id, ref].join('|'))) continue;
         if (!valoOk || !valoKey) { await envoyer({ store_id: st, type: 'maj', plan: id, ref, rappel: true }); continue; }
-        const out = `${st}-${id}-${ref}`;
+        const lots = id === 'star'
+          ? [{ filtre: 'pem', fmt: 'a5', titre: 'Produits Star — PEM et accessoires (A5)', suffixe: 'pem-a5' },
+             { filtre: 'autres', fmt: 'a4', titre: 'Produits Star — autres produits (A4)', suffixe: 'autres-a4' }]
+          : [{ fmt: choisi || 'a4', titre: `${PLANS[id].nom} (${(choisi || 'a4').toUpperCase()})`, suffixe: choisi || 'a4' }];
         try {
-          const r = await fabriquer({ valo: valoKey, files: await fichiersPlan(doc), fmt, plan: id, token: doc.updated_at,
-            masks: [], operations: [], period: { mode: 'all', today: TODAY }, out });
-          if (!r.pages || !OUT.has(out)) {
+          const fichiers = [];
+          for (const l of lots) {
+            const out = `${st}-${id}-${l.suffixe}-${ref}`;
+            const r = await fabriquer({ valo: valoKey, files: await fichiersPlan(doc), fmt: l.fmt, plan: id, token: doc.updated_at,
+              masks: [], operations: [], period: { mode: 'all', today: TODAY }, filtre: l.filtre, out });
+            if (!r.pages || !OUT.has(out)) continue;
+            const p = `${st}/mails/${ref.slice(0, 10)}-${id}-${l.suffixe}.pdf`;
+            if (!DRY) {
+              const { error } = await sb.storage.from('affiches').upload(p, OUT.get(out), { upsert: true, contentType: 'application/pdf' });
+              if (error) throw new Error('dépôt refusé — ' + error.message);
+            }
+            fichiers.push({ path: p, titre: l.titre, affiches: r.products });
+          }
+          if (!fichiers.length) {
             console.log(`  ${PLANS[id].nom} : aucun produit de votre stock`);
             await envoyer({ store_id: st, type: 'maj', plan: id, ref, vide: true });
             continue;
           }
-          const p = `${st}/mails/${ref.slice(0, 10)}-${id}-${fmt}.pdf`;
-          if (!DRY) {
-            const { error } = await sb.storage.from('affiches').upload(p, OUT.get(out), { upsert: true, contentType: 'application/pdf' });
-            if (error) throw new Error('dépôt refusé — ' + error.message);
-          }
-          await envoyer({ store_id: st, type: 'maj', plan: id, ref, fichiers: [{ path: p, titre: `${PLANS[id].nom} (${fmt.toUpperCase()})`, affiches: r.products }] });
+          await envoyer({ store_id: st, type: 'maj', plan: id, ref, fichiers });
         } catch (e) { console.log(`::warning::${st} ${id} : ${e.message || e}`); echecs++; }
       }
       if (DRY) for (const [k, b] of OUT) if (k.startsWith(st + '-')) fs.writeFileSync(path.join(env.GEFEC_DRY_DIR || '/tmp', k.replace(/[:]/g, '-') + '.pdf'), b);

@@ -367,7 +367,7 @@ async function buildInputs() {
         files: files.map(f => ({ name: f.name, data: f.b64 != null ? ab(f.b64) : new TextEncoder().encode(f.text).buffer })),
         plansToken: 'tk-' + Math.random(), operations: [], fmt: 'a4' }, extra || {}));
       const head = r.blob ? btoa(String.fromCharCode(...new Uint8Array(await r.blob.arrayBuffer()).slice(0, 4))) : null;
-      return { pages: r.pages, products: r.products, items: r.items, alerts: r.alerts.map(a => a.type), head };
+      return { pages: r.pages, products: r.products, items: r.items, alerts: r.alerts.map(a => a.type), head, size: r.blob ? r.blob.size : 0 };
     }, { valo: (extra && extra.__valo || inp.valo).toString('base64'), plan, files, extra: Object.assign({}, extra, { __valo: undefined }) });
     const zipF = [{ name: 'centrale.zip', b64: inp.zipBuf.toString('base64') }];
     const all = await camp('pem', zipF, { period: { mode: 'all', today: '2026-11-13' } });
@@ -380,6 +380,8 @@ async function buildInputs() {
     ok(rg.items.every(i => i.from <= '2026-11-30' && i.to >= '2026-11-26'), 'PEM « période » : offres qui chevauchent la période');
     const fini = await camp('pem', zipF, { period: { mode: 'all', today: '2027-01-15' } });
     eq(fini.products, 0, 'plan terminé : aucune affiche');
+    const nu = await camp('pem', zipF, { printBg: false, period: { mode: 'all', today: '2026-11-13' } });
+    ok(nu.products === all.products && nu.head === 'JVBERg==' && nu.size < all.size, 'PEM sans masque : mêmes affiches, PDF sans le masque (' + Math.round(nu.size / 1024) + ' Ko contre ' + Math.round(all.size / 1024) + ' Ko)');
     const a5 = await camp('pem', zipF, { fmt: 'a5', period: { mode: 'all', today: '2026-11-13' } });
     ok(a5.pages > 0 && a5.pages <= all.pages, 'PEM A5 : PDF généré');
     // correction du plan publié appliquée
@@ -600,6 +602,9 @@ async function buildInputs() {
     ok(/publié par l'administrateur le/.test(await sp.textContent('#campPub')), 'écran campagne : date de publication du plan');
     ok(/Nouveau plan/.test(await sp.textContent('#campNotice')), 'écran campagne : alerte nouveau plan');
     ok(await sp.isVisible('#perCard'), 'PEM : choix de la période proposé');
+    ok(await sp.isVisible('#papGrid') && await sp.evaluate(() => document.querySelector('[data-camp-pap="avec"]').classList.contains('is-active')), 'point 3 : choix avec / sans masque (avec par défaut)');
+    await sp.click('[data-camp-pap="sans"]');
+    await shot(sp, 'campagnes-point3-masque');
     await sp.click('[data-fmt="a5"]');
     await sp.click('[data-per="range"]');
     await sp.fill('#perFrom', '2026-11-12'); await sp.fill('#perTo', '2026-11-25');
@@ -608,7 +613,8 @@ async function buildInputs() {
     const res = await sp.evaluate(() => ({ txt: document.getElementById('genResult').textContent,
       dl: (document.querySelector('#genResult a[download]') || {}).download || '', imp: window.__writes.find(w => w[0] === 'campagne_impressions') }));
     ok(/affiche/.test(res.txt) && /format A5/.test(res.txt), 'PEM : affiches générées en A5 (' + res.txt.slice(0, 60) + ')');
-    ok(/affiches-pem-2026-11-12-au-2026-11-25-a5/.test(res.dl), 'PDF téléchargeable, nommé selon la période');
+    ok(/affiches-pem-2026-11-12-au-2026-11-25-a5-sans-masque/.test(res.dl), 'PDF téléchargeable, nommé selon la période et « sans masque »');
+    ok(res.imp && res.imp[1].details.masque === false, 'impression sans masque enregistrée');
     ok(res.imp && res.imp[1].campagne === 'pem' && res.imp[1].store_id === 'butlongwy', 'impression enregistrée (date de publication mémorisée)');
     await sp.click('#btnAccueil');
     await sp.waitForSelector('#ecranBoard:not(.hide)');
@@ -616,6 +622,7 @@ async function buildInputs() {
     await sp.click('[data-camp="cetelem"]');
     await sp.waitForSelector('#ecranCamp:not(.hide)');
     ok(!(await sp.isVisible('#perCard')) && await sp.isVisible('#fullCard'), 'CETELEM : toute la campagne, sans choix de période');
+    ok(!(await sp.isVisible('#papGrid')), 'CETELEM : pas de choix de masque (réservé à PEM / TV)');
     await sp.click('[data-fmt="a4"]');
     await sp.click('#btnGen');
     await sp.waitForSelector('#genResult .result_count, #genResult .is-bad', { timeout: 120000 });

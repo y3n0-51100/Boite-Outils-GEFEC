@@ -312,7 +312,7 @@
     $('notifStep').className = 'card_step' + (a && a.notif_publication ? ' is-done' : '');
     if (!$('notifForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     el.innerHTML = a.notif_publication
-      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour (format A4).</b><br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour</b> (A4 ; Produits Star : PEM et accessoires en A5, le reste en A4).<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
       : '<div class="alert_component">Pas de mail de mise à jour.' + lienModif('notifModif') + '</div>';
     $('notifModif').addEventListener('click', () => ouvrirNotif(mail.notif || 'non'));
   }
@@ -437,8 +437,9 @@
 
   /* ── Écran campagne ───────────────────────────────────────── */
   let C = null;
-  const choix = { fmt: 'a4', per: 'all' };
+  const choix = { fmt: 'a4', per: 'all', pap: 'avec' };   // pap : avec / sans masque (TV / PEM)
   const prefKey = id => 'gefec-campagnes-fmt-' + id;
+  const papKey = id => 'gefec-campagnes-pap-' + id;
 
   function ouvrirCampagne(c) {
     C = c;
@@ -453,6 +454,8 @@
       : e.imp ? '<div class="alert_component">Vous avez déjà imprimé ce plan le ' + esc(dhFr(e.imp.printed_at)) + '.</div>' : '';
     choix.fmt = localStorage.getItem(prefKey(c.id)) === 'a5' ? 'a5' : 'a4';
     choix.per = 'all';
+    choix.pap = c.periode && localStorage.getItem(papKey(c.id)) === 'sans' ? 'sans' : 'avec';
+    $('papBlock').classList.toggle('hide', !c.periode);
     const today = isoLocal(Date.now());
     $('perFrom').value = today;
     $('perTo').value = isoLocal(Date.now() + 14 * 864e5);
@@ -474,7 +477,15 @@
     document.querySelectorAll('#fmtGrid [data-fmt]').forEach(b => b.classList.toggle('is-active', b.dataset.fmt === choix.fmt));
     document.querySelectorAll('#perGrid [data-per]').forEach(b => b.classList.toggle('is-active', b.dataset.per === choix.per));
     $('perRange').classList.toggle('hide', choix.per !== 'range');
+    document.querySelectorAll('#papGrid [data-camp-pap]').forEach(b => b.classList.toggle('is-active', b.dataset.campPap === choix.pap));
   }
+  // avec / sans masque (papier pré-imprimé) : mémorisé par campagne
+  $('papGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-camp-pap]'); if (!b) return;
+    choix.pap = b.dataset.campPap;
+    try { localStorage.setItem(papKey(C.id), choix.pap); } catch (x) {}
+    renderChoix(); invalider();
+  });
   $('fmtGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-fmt]'); if (!b) return;
     choix.fmt = b.dataset.fmt;
@@ -592,10 +603,11 @@
         ? await w.gefecBuildCetelem(base)
         : await w.gefecBuildCampagne(Object.assign(base, {
             plan: C.id, plansToken: e.pub, masks, operations: (ops && ops.data) || [], period,
+            printBg: !C.periode || choix.pap !== 'sans',
           }));
       // le PDF est recopié dans cette page (objet venu du cadre)
       const blob = r.blob ? new Blob([await r.blob.arrayBuffer()], { type: 'application/pdf' }) : null;
-      S.result = { blob, r, period: Object.assign({}, period), fmt: choix.fmt };
+      S.result = { blob, r, period: Object.assign({}, period), fmt: choix.fmt, pap: C.periode ? choix.pap : 'avec' };
       if (blob) await noterImpression(e, r);
       renderResultat();
     } catch (err) {
@@ -609,7 +621,7 @@
   async function noterImpression(e, r) {
     const row = {
       store_id: S.user.storeId, campagne: C.id, printed_at: new Date().toISOString(), published_at: e.pub,
-      printed_by: S.user.id, details: { fmt: choix.fmt, period: C.periode ? choix.per : 'tout', products: r.products, pages: r.pages },
+      printed_by: S.user.id, details: { fmt: choix.fmt, period: C.periode ? choix.per : 'tout', masque: !C.periode || choix.pap !== 'sans', products: r.products, pages: r.pages },
     };
     try {
       const { error } = await sb.from('campagne_impressions').upsert(row);
@@ -620,7 +632,7 @@
   function nomFichier() {
     const p = S.result.period;
     const per = !C.periode ? '' : p.mode === 'upcoming' ? '-a-venir' : p.mode === 'range' ? '-' + p.from + '-au-' + p.to : '-plan-complet';
-    return 'affiches-' + C.id + per + '-' + S.result.fmt + '-' + slug(S.user.nom) + '.pdf';
+    return 'affiches-' + C.id + per + '-' + S.result.fmt + (S.result.pap === 'sans' ? '-sans-masque' : '') + '-' + slug(S.user.nom) + '.pdf';
   }
 
   function renderResultat() {
