@@ -12,6 +12,7 @@
  *                     (GEFEC_DOC) ; le passage de 18 h rattrape les oublis.
  *                     Destinataires : point 5 (A4) et point 4 si le plan est coché ;
  *                     Star : toujours 2 PDF (PEM et accessoires en A5, le reste en A4) ;
+ *                     1er Prix : 2 PDF (petit électroménager en A5, le reste en A4) ;
  *  · valorisation de plus de 20 jours : mail de rappel à la place des affiches
  *                     (seulement s'il y avait quelque chose à envoyer).
  * Les affiches sont fabriquées par le moteur du site (etiquette.html?export=1)
@@ -251,8 +252,9 @@ function serve() {
       }
 
       // 2) Star / CETELEM / 1er Prix : version annoncée par l'admin et pas encore envoyée.
-      //    CETELEM / 1er Prix : point 5 → A4 ; point 4 avec le plan coché → format choisi.
+      //    CETELEM : point 5 → A4 ; point 4 avec le plan coché → format choisi.
       //    Star : deux PDF — PEM et accessoires en A5 (2 par feuille), le reste en A4.
+      //    1er Prix : deux PDF — petit électroménager en A5, le reste en A4.
       for (const id of ['star', 'cetelem', 'premier']) {
         const doc = DOC[PLANS[id].doc];
         if (!doc || (DOC_ONLY && doc.id !== DOC_ONLY)) continue;
@@ -264,6 +266,9 @@ function serve() {
         const lots = id === 'star'
           ? [{ filtre: 'pem', fmt: 'a5', titre: 'Produits Star — PEM et accessoires (A5)', suffixe: 'pem-a5' },
              { filtre: 'autres', fmt: 'a4', titre: 'Produits Star — autres produits (A4)', suffixe: 'autres-a4' }]
+          : id === 'premier'
+          ? [{ filtre: 'pem', fmt: 'a5', titre: '1er Prix — petit électroménager (A5)', suffixe: 'pem-a5' },
+             { filtre: 'autres', fmt: 'a4', titre: '1er Prix — autres produits (A4)', suffixe: 'autres-a4' }]
           : [{ fmt: choisi || 'a4', titre: `${PLANS[id].nom} (${(choisi || 'a4').toUpperCase()})`, suffixe: choisi || 'a4' }];
         try {
           const fichiers = [];

@@ -312,7 +312,7 @@
     $('notifStep').className = 'card_step' + (a && a.notif_publication ? ' is-done' : '');
     if (!$('notifForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     el.innerHTML = a.notif_publication
-      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour</b> (A4 ; Produits Star : PEM et accessoires en A5, le reste en A4).<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour</b> (A4 ; Produits Star et 1er Prix : petit électroménager en A5, le reste en A4).<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
       : '<div class="alert_component">Pas de mail de mise à jour.' + lienModif('notifModif') + '</div>';
     $('notifModif').addEventListener('click', () => ouvrirNotif(mail.notif || 'non'));
   }

@@ -1386,7 +1386,7 @@ function parseStarWorkbook(arrayBuffer) {
    ------------------------------------------------------------------ */
 const PREMIER_RE = /(?:^|[^a-z0-9])(1\s*er|premiers?)[\s_-]*prix(?![a-z])/i;
 const PREMIER_HEAD_RE = {
-  secteur: /^SECTEUR$/, famille: /^FAMILLE$/, sous: /^SOUS[\s-]*FAMILLE$/,
+  secteur: /^SECTEUR$/, rayon: /^RAYON$/, famille: /^FAMILLE$/, sous: /^SOUS[\s-]*FAMILLE$/,
   ean: /^(CODE\s*)?EAN(\s*13)?$|^GENCOD/, name: /^LIBELL/, brand: /^MARQUE$/,
   price: /^PRIX(\s*(DE\s*VENTE|TTC|1ER\s*PRIX))?$/, eco: /^[EÉ]CO/, comment: /^COMMENT/,
 };
@@ -1467,6 +1467,8 @@ function parsePremierWorkbook(bytes, fileName) {
       key, ean: padCode(eanRaw),
       name: premierRef(rawName, brand, electro), rawName: rawName.replace(/\s+/g, ' ').trim(),
       cat: premierTitle(catSrc).slice(0, 60), brand,
+      // rayon de la liste (« PEM - ASPI - AIR - FMO »…) : sert au tri des PDF envoyés par mail
+      rayon: String(cols.rayon != null && row[cols.rayon] != null ? row[cols.rayon] : '').replace(/\s+/g, ' ').trim(),
       price: round2(price), oldPrice: null,            // 1er prix : jamais de prix barré
       ecoXls: eco != null ? round2(eco) : null,
       from: null, to: null,
@@ -2367,6 +2369,7 @@ function doMatch() {
       eco: p.ecoFix !== undefined ? p.ecoFix : state.ecoMap.has(p.key) ? state.ecoMap.get(p.key)
         : (p.ecoXls != null ? p.ecoXls : null),
       from: p.from, to: p.to,
+      rayon: p.rayon || '',
       srcKey: p.key,                 // identité de la ligne du plan (corrections enregistrées)
       corrected: !!p.corrected,
       flags: (p.flags || []).slice(), check: p.check || 'ok',
@@ -3412,7 +3415,7 @@ const autoMaskOk = (id) => id === 'promo' || id === 'bonplan' || state.customMas
      fmt: 'a4' | 'a5'
      period: { mode:'all'|'upcoming'|'range', today, from, to }   (TV / PEM)
      printBg, onProgress
-     filtre: 'pem' | 'autres'      Star uniquement : PEM et accessoires / le reste
+     filtre: 'pem' | 'autres'      Star / 1er Prix : petit électroménager (Star : + accessoires) / le reste
    }
    · 'all'      : offres en cours + à venir (fin >= aujourd'hui)
    · 'upcoming' : offres qui commencent après aujourd'hui
@@ -3460,6 +3463,14 @@ function isStarPemAccessoire(p) {
     || (!String(p.cat || '').trim() && STAR_PEM_RE.test(t));
 }
 window.gefecIsStarPem = isStarPemAccessoire;
+/* 1er Prix : petit électroménager = rayon « PEM… » de la liste (à défaut de
+   rayon, même repérage que les Produits Star par la famille) */
+function isPremierPem(p) {
+  const r = stripAccents(String(p.rayon || '')).toUpperCase();
+  if (r.trim()) return /\bPEM\b|PETIT ELECTRO/.test(r);
+  return isStarPemAccessoire(p);
+}
+window.gefecIsPremierPem = isPremierPem;
 
 /* l'offre passe-t-elle le filtre de période ? */
 function campInPeriod(p, per) {
@@ -3510,8 +3521,9 @@ window.gefecBuildCampagne = async function (opts) {
       blocked.push({ ean: p.ean, name: p.name, price: p.price });
       continue;
     }
-    // Star : filtre « pem » (PEM et accessoires) ou « autres » (tout le reste)
-    if (t === 'star' && (o.filtre === 'pem' || o.filtre === 'autres') && isStarPemAccessoire(p) !== (o.filtre === 'pem')) continue;
+    // Star / 1er Prix : filtre « pem » (petit électroménager, + accessoires en Star) ou « autres » (tout le reste)
+    if ((o.filtre === 'pem' || o.filtre === 'autres') && (t === 'star' || t === 'premier')
+      && (t === 'star' ? isStarPemAccessoire(p) : isPremierPem(p)) !== (o.filtre === 'pem')) continue;
     if (dated) {
       // masque par produit : PROMO si le prix du plan est sous le prix NOSICA,
       // sinon BON PLAN ; masque réel = celui de l'opération qui couvre le début

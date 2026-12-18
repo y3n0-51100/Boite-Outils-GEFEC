@@ -57,6 +57,15 @@ module.exports.createClient = () => ({
     ['PEM', 'X', 'HORS STOCK', '3000000000017', 49.99, '', 'du 1 Decembre au 31 Decembre']];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(star), 'Recap');
   const starXlsx = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })).toString('base64');
+  // liste « 1er prix » (même mise en page que le fichier réel : Secteur · Rayon · Famille…)
+  const prem = [[], ['', '1er prix - Liste Décembre 2026 Electro'], [],
+    ['Secteur', 'Rayon', 'Famille', 'Sous-Famille', 'EAN', 'Libellé', 'Marque', 'Gamme', 'Verrou', 'Prix', 'Eco-part', 'Commentaire'],
+    ['ELECTRICAL', 'PEM - ASPI - AIR - FMO', 'ASPIRATEUR', 'TRAINEAU', F.PEM[2].ean, 'ASPI UN', 'ROWENTA', '', '', 59.99, 1, ''],
+    ['ELECTRICAL', 'PEM - ASPI - AIR - FMO', 'PETIT DÉJEUNER', 'BOUILLOIRE', F.PEM[3].ean, 'BOUILLOIRE', 'SEB', '', '', 19.99, 0.1, ''],
+    ['ELECTRICAL', 'LAVAGE', 'LAVE LINGE', 'FRONTAL', F.PEM[4].ean, 'LL UN', 'BEKO', '', '', 299.99, 10, ''],
+    ['ELECTRICAL', 'FROID', 'CONGÉLATEUR', 'COFFRE', '3000000000024', 'HORS STOCK', 'X', '', '', 199.99, 5, '']];
+  const wbp = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wbp, XLSX.utils.aoa_to_sheet(prem), 'Liste des 1er prix');
+  const premXlsx = Buffer.from(XLSX.write(wbp, { type: 'buffer', bookType: 'xlsx' })).toString('base64');
   const upd = '2026-12-18T09:00:00.000Z';
   const recent = new Date(Date.now() - 2 * 864e5).toISOString(), vieux = new Date(Date.now() - 40 * 864e5).toISOString();
   const abo = (id, o) => Object.assign({ store_id: id, emails: [id + '@exemple.fr'], actif: false, plans: {}, notif_publication: false }, o);
@@ -70,14 +79,15 @@ module.exports.createClient = () => ({
         abo('mdeja', { notif_publication: true }),                               // déjà servi → rien
       ],
       shared_docs: [{ id: 'plan-promo-star', file_path: 'plans/Recap Stars.xlsx', file_name: 'Recap Stars.xlsx', updated_at: upd },
-        { id: 'plan-promo-pem', file_path: 'plans/pem.pdf', file_name: 'pem.pdf', updated_at: upd }],
+        { id: 'plan-promo-pem', file_path: 'plans/pem.pdf', file_name: 'pem.pdf', updated_at: upd },
+        { id: 'plan-premier-prix', file_path: 'plans/1er prix - Liste Electro.xlsx', file_name: '1er prix - Liste Electro.xlsx', updated_at: upd }],
       campagne_publications: [{ doc_id: 'plan-promo-star', published_at: upd }],
       operations: [],
       valorisations: ['m5', 'm4', 'mpem', 'mdeja'].map(s => ({ store_id: s, file_path: s + '.pdf', updated_at: recent }))
         .concat([{ store_id: 'mvieux', file_path: 'mvieux.pdf', updated_at: vieux }]),
       campagne_envois: [{ store_id: 'mdeja', type: 'maj', plan: 'star', ref: upd }],
     },
-    files: { 'shared/plans/Recap Stars.xlsx': starXlsx, 'shared/plans/pem.pdf': plan },
+    files: { 'shared/plans/Recap Stars.xlsx': starXlsx, 'shared/plans/pem.pdf': plan, 'shared/plans/1er prix - Liste Electro.xlsx': premXlsx },
   };
   for (const s of ['m5', 'm4', 'mvieux', 'mpem', 'mdeja']) state.files['valorisations/' + s + '.pdf'] = valo;
   const fState = path.join(tmp, 'state.json'), fLog = path.join(tmp, 'log.json');
@@ -114,6 +124,17 @@ module.exports.createClient = () => ({
   fs.writeFileSync(fState, JSON.stringify(state));
   const r2 = run({ GEFEC_DOC: 'plan-promo-star', GEFEC_DATE: '2026-12-18' });
   ok(!r2.log.invoke.length, 'version non annoncée par l\'admin : aucun envoi');
+
+  // 3) 1er Prix : petit électroménager en A5, le reste en A4
+  state.tables.campagne_publications = [{ doc_id: 'plan-premier-prix', published_at: upd }];
+  state.tables.campagne_envois = [];
+  fs.writeFileSync(fState, JSON.stringify(state));
+  const r3 = run({ GEFEC_DOC: 'plan-premier-prix', GEFEC_DATE: '2026-12-18' });
+  const p5 = (r3.log.invoke.map(i => i[1]).find(b => b.store_id === 'm5') || {}).fichiers || [];
+  ok(r3.log.invoke.every(i => i[1].type === 'maj' && i[1].plan === 'premier'), '1er Prix : uniquement des envois « maj » 1er Prix');
+  ok(p5.length === 2 && /-premier-pem-a5\.pdf$/.test(p5[0].path) && /-premier-autres-a4\.pdf$/.test(p5[1].path), '1er Prix : deux PDF joints (petit électroménager en A5, le reste en A4)');
+  ok(p5.length === 2 && p5[0].affiches === 2 && p5[1].affiches === 1, '1er Prix : aspirateur + bouilloire en A5, lave-linge en A4 ; hors stock écarté');
+  if (fails) console.log(r3.out);
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.');

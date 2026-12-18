@@ -895,7 +895,8 @@
   async function prevenir(t, btn) {
     const msg = `Envoyer maintenant « ${DOCS[t].label} » aux magasins inscrits ?\n\n`
       + `Chaque magasin reçoit ses affiches en PDF, fabriquées avec SA valorisation (point 5, et point 4 si ce plan est coché). `
-      + (t === 'star' ? `Produits Star : 2 PDF, PEM et accessoires en A5 (2 par feuille), le reste en A4. ` : '')
+      + (t === 'star' ? `Produits Star : 2 PDF, PEM et accessoires en A5 (2 par feuille), le reste en A4. `
+        : t === 'premier' ? `1er Prix : 2 PDF, petit électroménager en A5 (2 par feuille), le reste en A4. ` : '')
       + `L'envoi prend quelques minutes.`;
     if (!confirm(msg)) return;
     btn.disabled = true; btn.textContent = 'Envoi…';
