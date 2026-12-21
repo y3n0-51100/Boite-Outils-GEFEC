@@ -111,7 +111,7 @@ const server = http.createServer((req, res) => {
 
   // ── Point 6 indépendant et désactivable ──
   ok(await p.textContent('#finStep') === '6', 'point 6 visible');
-  ok(!(await p.$eval('#campGrid [data-camp]', arr => arr.map(e=>e.dataset.camp))).includes('literie'), 'literie hors campagnes');
+  ok(!(await p.$$eval('#campGrid [data-camp]', arr => arr.map(e=>e.dataset.camp))).includes('literie'), 'literie hors campagnes');
   ok(await p.isVisible('#btnLiterie'), 'accès indépendant literie');
   await p.click('[data-fin="oui"]');
   ok(await p.inputValue('#finAdr1') === 'directeur@exemple.fr', 'adresses réutilisées');
