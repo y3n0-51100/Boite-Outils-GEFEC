@@ -248,7 +248,8 @@ async function buildInputs() {
     // (GefecAdmin en mémoire : publication et corrections capturées)
     const STUB = `(function(){
       const files = {}, meta = {}; window.__pub = []; window.__corr = []; window.__sec = null;
-      const T = { stores: [{ id: 's1', name: 'Reims' }, { id: 's2', name: 'Troyes' }],
+      const T = { stores: [{ id: 's1', name: 'Reims' }, { id: 's2', name: 'Troyes' }, { id: 's3', name: 'Ancien magasin' }],
+        profiles: [{store_id:'s1'},{store_id:'s2'}],
         valorisations: [{ store_id: 's1', updated_at: new Date().toISOString() }] };
       const q = (data) => { const o = { select: () => o, eq: () => o, order: () => o, limit: () => Promise.resolve({ data }),
         maybeSingle: () => Promise.resolve({ data: (data || [])[0] || null }), then: (a, b) => Promise.resolve({ data }).then(a, b) }; return o; };
@@ -591,7 +592,8 @@ async function buildInputs() {
     const bd = await sp.evaluate(() => ({ valo: document.getElementById('valoBody').textContent,
       cards: [...document.querySelectorAll('.camp_card')].map(c => ({ id: c.dataset.camp, off: c.disabled, txt: c.textContent })) }));
     ok(/Valorisation à jour/.test(bd.valo) && /Valable jusqu'au/.test(bd.valo), 'valorisation à jour affichée en premier');
-    eq(bd.cards.map(c => c.id).join(','), 'pem,tv,literie,star,cetelem,premier', '6 onglets : PEM, TV, Literie, Star, CETELEM, 1er Prix');
+    eq(bd.cards.map(c => c.id).join(','), 'pem,tv,star,cetelem,premier', '5 campagnes : PEM, TV, Star, CETELEM, 1er Prix');
+    ok(await sp.isVisible('#btnLiterie'), 'outil Literie séparé, accessible depuis la navigation');
     const card = (id) => bd.cards.find(c => c.id === id);
     ok(/Publié le/.test(card('pem').txt) && /Nouveau plan publié depuis votre impression/.test(card('pem').txt), 'PEM : date de publication + « nouveau plan »');
     ok(/Pas encore imprimée/.test(card('tv').txt) && !card('tv').off, 'TV : publiée, pas encore imprimée');

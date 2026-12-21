@@ -12,9 +12,9 @@
     "test": "node tests/run.js",
     "test:navigateur": "node tests/browser.js",
     "test:literie": "node tests/literie.js && node tests/admin-literie.js",
-    "test:mails": "node tests/mails.js && node tests/robot-mails.js && node tests/rappels.cjs",
-    "test:tout": "node tests/run.js && node tests/browser.js && node tests/literie.js && node tests/admin-literie.js && node tests/mails.js && node tests/robot-mails.js && node tests/rappels.cjs",
-    "test:rappels": "node tests/rappels.cjs"
+    "test:mails": "node tests/mails.js && node tests/robot-mails.js && node tests/rappels.cjs && node tests/rappels-edge.cjs",
+    "test:tout": "node tests/run.js && node tests/browser.js && node tests/literie.js && node tests/admin-literie.js && node tests/mails.js && node tests/robot-mails.js && node tests/rappels.cjs && node tests/rappels-edge.cjs",
+    "test:rappels": "node tests/rappels.cjs && node tests/rappels-edge.cjs"
   },
   "repository": {
     "type": "git",

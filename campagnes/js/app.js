@@ -698,18 +698,21 @@
   }
 
   /* ── Routage ──────────────────────────────────────────────── */
-  function router() {
+  async function router() {
     if (!S.user) { afficherAuth(); return; }
     const c = CAMP[location.hash.replace('#', '')];
     if (location.hash === '#literie') {
       $('btnAccueil').classList.remove('hide');
-      montrer('ecranLiterie');
+      montrer('ecranChargement');
       document.title = 'BUT — Affiches Literie';
+      document.querySelector('.nav_brand-title').textContent = 'Affiches Literie';
       $('btnLiterie').classList.add('hide');
-      CampLiterie.ouvrir().catch(e => { $('litNotice').textContent = e.message || String(e); });
+      try { await CampLiterie.ouvrir(); } catch(e) { $('litNotice').textContent = e.message || String(e); }
+      if (S.user && location.hash === '#literie') montrer('ecranLiterie');
       return;
     }
     document.title = 'BUT — Campagnes · Directeurs';
+    document.querySelector('.nav_brand-title').textContent = 'Campagnes promo';
     $('btnLiterie').classList.remove('hide');
     const e = c ? etatCampagne(c) : null;
     if (!c || !valoEtat().ok || !e.pub) { if (location.hash) history.replaceState(null, '', location.pathname); renderBoard(); return; }

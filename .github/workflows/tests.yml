@@ -37,8 +37,11 @@ jobs:
       - name: Site directeurs (Ventes privées & Soldes)
         run: node tests/directeurs.js
       - name: Campagnes — préférences et rappels
-        run: node tests/mails.js && node tests/rappels.cjs
+        if: ${{ !cancelled() }}
+        run: node tests/mails.js && node tests/rappels.cjs && node tests/rappels-edge.cjs
       - name: Accès et génération Literie
+        if: ${{ !cancelled() }}
         run: node tests/literie.js
       - name: Gestion administrateur
+        if: ${{ !cancelled() }}
         run: node tests/admin-management.cjs
