@@ -71,6 +71,12 @@
   .grow button{border:1px solid var(--border,#2a334a);background:var(--surface,#11151e);border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--text-2,#8a93a6)}
   .grow button:hover{background:var(--surface-3,#232b3d)}
   .grow button.danger{color:#f87171;border-color:rgba(248,113,113,.35)}
+  .gmanage{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+  .gmanage input,.gmanage select{border:1px solid var(--border,#2a334a);border-radius:8px;padding:9px;background:var(--surface-2,#1a2030);color:var(--text,#e6e9f0);font:inherit;font-size:12px}
+  .gmanage input{flex:1;min-width:140px}.gmanage .gbtn{padding:9px 12px;font-size:12px}
+  .grow[hidden],.gempty[hidden]{display:none!important}.grow{flex-wrap:wrap}
+  .grow button:disabled{opacity:.5;cursor:wait}
+  #storesModal .gmodal-card,#adminModal .gmodal-card{max-width:900px}
   /* aperçu d'un masque personnalisé (au-dessus de la modale admin) */
   #maskPreview{position:fixed;inset:0;z-index:10000;background:rgba(3,5,10,.8);display:none;align-items:center;justify-content:center;padding:16px}
   #maskPreview.open{display:flex}
@@ -318,7 +324,7 @@
         </div>
 
         <div data-adm="comptes">
-        <div class="gmodal-sub">Créez les accès magasins (16) et directeurs régionaux (2). Identifiant + mot de passe.</div>
+        <div class="gmodal-sub">Gérez les accès magasins et directeurs. Supprimer un compte ne supprime pas sa valorisation. Les administrateurs sont protégés.</div>
         <div class="gform">
           <label>Identifiant<input id="naUser" autocapitalize="none" spellcheck="false" placeholder="ex : reims"></label>
           <label>Mot de passe<input id="naPass" placeholder="mot de passe"></label>
@@ -333,7 +339,7 @@
         </div>
         <button class="gbtn" id="naCreate">＋ Créer le compte</button>
         <div class="gmsg" id="naMsg"></div>
-        <div class="glist" id="naList"><div class="gempty">Chargement…</div></div>
+        <div class="gmanage"><input id="naSearch" type="search" aria-label="Rechercher" placeholder="Nom, identifiant, code…"><select id="naFilter" aria-label="Filtrer"><option value="">Tous les rôles</option><option value="store">Magasins</option><option value="director">Directeurs régionaux</option><option value="vps_director">VP/Soldes</option><option value="admin">Administrateurs</option></select><button class="gbtn alt" id="naRefresh" type="button">Actualiser</button></div><div class="gmsg" id="naCount" aria-live="polite"></div><div class="glist" id="naList"><div class="gempty">Chargement…</div></div>
         </div>
       </div>`;
     document.body.appendChild(admin);
@@ -341,6 +347,9 @@
     admin.addEventListener('click', e => { if (e.target === admin) admin.classList.remove('show'); });
     el('naRole').addEventListener('change', syncStoreFields);
     el('naCreate').addEventListener('click', onCreateAccount);
+    el('naSearch').addEventListener('input', () => filterManagement('na'));
+    el('naFilter').addEventListener('change', () => filterManagement('na'));
+    el('naRefresh').addEventListener('click', refreshAccounts);
     // masques personnalisés (admin)
     el('maskPickPdf').addEventListener('click', () => el('maskFilePdf').click());
     el('maskFilePdf').addEventListener('change', () => { const f = el('maskFilePdf').files[0]; el('maskNamePdf').textContent = f ? f.name : ''; });
@@ -358,9 +367,12 @@
       <div class="gmodal-card">
         <div class="gmodal-head"><h2>📂 Valorisations des magasins</h2><button class="gmodal-close" data-close>✕</button></div>
         <div class="gmodal-sub">Consultez et chargez la valorisation de n'importe quel magasin.</div>
-        <div class="glist" id="stList"><div class="gempty">Chargement…</div></div>
+        <div class="gmanage"><input id="stSearch" type="search" aria-label="Rechercher" placeholder="Nom, identifiant, code…"><select id="stFilter" aria-label="Filtrer"><option value="">Tous les magasins</option><option value="ok">À jour</option><option value="late">En retard</option><option value="never">Sans valorisation</option><option value="incomplete">À nettoyer</option><option value="orphan">Sans compte</option></select><button class="gbtn alt" id="stRefresh" type="button">Actualiser</button></div><div class="gmsg" id="stCount" aria-live="polite"></div><div id="stMsg" class="gmsg" aria-live="polite"></div><div class="glist" id="stList"><div class="gempty">Chargement…</div></div>
       </div>`;
     document.body.appendChild(stores);
+    el('stSearch').addEventListener('input', () => filterManagement('st'));
+    el('stFilter').addEventListener('change', () => filterManagement('st'));
+    el('stRefresh').addEventListener('click', openStores);
     stores.querySelector('[data-close]').addEventListener('click', () => stores.classList.remove('show'));
     stores.addEventListener('click', e => { if (e.target === stores) stores.classList.remove('show'); });
 
@@ -845,6 +857,7 @@
   }
 
   /* ---------- Valorisation : cloud <-> outils ---------- */
+  let loadedStoreValo = null;
   function valoPath(storeId) { return `${storeId}/valorisation.pdf`; }
 
   async function loadStoreValo(storeId, silent) {
@@ -853,6 +866,7 @@
       if (error || !data) { if (!silent) toast('Aucune valorisation enregistrée pour ce magasin.'); return false; }
       const file = new File([data], `valorisation-${storeId}.pdf`, { type: 'application/pdf' });
       if (window.setValoFile) await window.setValoFile(file, { fromCloud: true });
+      loadedStoreValo = storeId;
       toast('Valorisation chargée depuis le cloud ✓');
       return true;
     } catch (e) { if (!silent) toast('Échec du chargement : ' + e.message, true); return false; }
@@ -874,6 +888,7 @@
 
   // appelé par le moteur quand un utilisateur dépose une valorisation
   window.onValoLocallySet = async function (file, eanCount) {
+    loadedStoreValo = CURRENT?.storeId || null;
     if (CURRENT && CURRENT.role === 'admin') {               // valorisation de l'admin : mémorisée
       try { await saveMyValo(file, eanCount); toast(CURRENT.storeId ? `Valorisation de votre magasin (${CURRENT.storeId}) enregistrée ✓` : 'Votre valorisation est mémorisée ✓'); }
       catch (e) { toast('Valorisation non mémorisée : ' + (e.message || e), true); }
@@ -1573,6 +1588,7 @@
     comptes: { titre: '👥 Comptes utilisateurs',             charge: () => { syncStoreFields(); refreshAccounts(); } },
   };
   async function openAdmin(section) {
+    if (!CURRENT || CURRENT.role !== 'admin') return;
     const cle = ADM_SECTIONS[section] ? section : 'comptes';
     const conf = ADM_SECTIONS[cle];
     el('admTitle').textContent = conf.titre;
@@ -1706,26 +1722,46 @@
     if (data && data.error) throw new Error(data.error);
     return data;
   }
+  function filterManagement(prefix) {
+    const list = el(prefix + 'List');
+    const query = el(prefix + 'Search').value.trim().toLocaleLowerCase('fr');
+    const filter = el(prefix + 'Filter').value;
+    const rows = [...list.querySelectorAll('[data-manage]')];
+    let shown = 0;
+    rows.forEach(row => {
+      row.hidden = !((!query || row.dataset.search.toLocaleLowerCase('fr').includes(query)) && (!filter || row.dataset.manage.split(' ').includes(filter)));
+      if (!row.hidden) shown++;
+    });
+    el(prefix + 'Count').textContent = rows.length ? shown + ' / ' + rows.length + ' affichés' : '';
+    const empty = list.querySelector('[data-filter-empty]');
+    if (empty) empty.hidden = shown > 0;
+  }
+  let accountsLoading = false, storesLoading = false, managementBusy = false;
   async function refreshAccounts() {
+    if (!CURRENT || CURRENT.role !== 'admin' || accountsLoading) return;
+    accountsLoading = true; el('naRefresh').disabled = true;
     const list = el('naList');
+    list.innerHTML = '<div class="gempty">Chargement…</div>';
+    el('naCount').textContent = '';
     try {
       const data = await callFn({ action: 'list' });
       const users = (data && data.users) || [];
       if (!users.length) { list.innerHTML = '<div class="gempty">Aucun compte pour le moment.</div>'; return; }
       list.innerHTML = users.map(u => `
-        <div class="grow">
+        <div class="grow" data-manage="${esc(u.role)}" data-search="${esc([u.display_name,u.username,u.store_id].filter(Boolean).join(' '))}">
           <span class="tagrole">${esc(ROLE_LABEL[u.role] || u.role)}</span>
           <div class="gr-main"><b>${esc(u.display_name || u.username)}</b>
             <div class="gr-sub">${esc(u.username)}${u.store_id ? ' · magasin ' + esc(u.store_id) : ''}</div></div>
           <button data-reset="${esc(u.user_id)}">Mot de passe</button>
-          <button class="danger" data-del="${esc(u.user_id)}" data-name="${esc(u.username)}">Supprimer</button>
-        </div>`).join('');
-      list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => onDeleteAccount(b.dataset.del, b.dataset.name)));
+          ${u.role !== 'admin' && u.user_id !== CURRENT.userId ? `<button class="danger" data-del="${esc(u.user_id)}" data-name="${esc(u.username)}">Supprimer le compte</button>` : '<span class="tagrole">Protégé</span>'}
+        </div>`).join('') + '<div class="gempty" data-filter-empty hidden>Aucun compte correspondant.</div>';
+      filterManagement('na');
+      list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => onDeleteAccount(b.dataset.del, b.dataset.name, b)));
       list.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => onResetPassword(b.dataset.reset)));
     } catch (e) {
       list.innerHTML = `<div class="gempty">Impossible de lister les comptes : ${esc(e.message)}<br><br>
         Si l'erreur mentionne la fonction, c'est que la fonction <b>admin-create-user</b> n'est pas encore déployée (voir supabase/SETUP.md, étape 4).</div>`;
-    }
+    } finally { accountsLoading = false; el('naRefresh').disabled = false; }
   }
   async function onCreateAccount() {
     const msg = el('naMsg'), btn = el('naCreate');
@@ -1748,17 +1784,31 @@
       await callFn(body);
       msg.className = 'gmsg ok'; msg.textContent = `Compte « ${body.username} » créé ✓`;
       ['naUser', 'naPass', 'naName', 'naStoreId', 'naRegion'].forEach(id => el(id).value = '');
-      refreshAccounts();
+      await refreshAccounts();
+      document.dispatchEvent(new CustomEvent('gefec:stores-changed'));
     } catch (e) {
       msg.className = 'gmsg err'; msg.textContent = 'Échec : ' + e.message;
     } finally {
       btn.disabled = false; btn.textContent = '＋ Créer le compte';
     }
   }
-  async function onDeleteAccount(userId, username) {
-    if (!confirm(`Supprimer définitivement le compte « ${username} » ?`)) return;
-    try { await callFn({ action: 'delete', user_id: userId }); toast('Compte supprimé'); refreshAccounts(); }
-    catch (e) { toast('Échec : ' + e.message, true); }
+  async function onDeleteAccount(userId, username, btn) {
+    if (!CURRENT || CURRENT.role !== 'admin' || managementBusy || userId === CURRENT.userId) return;
+    if (prompt('Suppression définitive de l’accès « ' + username + ' ». Les fichiers du magasin restent en place. Saisissez son identifiant pour confirmer :') !== username) return;
+    managementBusy = true; btn.disabled = true;
+    const msg = el('naMsg');
+    msg.className = 'gmsg'; msg.textContent = 'Suppression en cours…';
+    try {
+      await callFn({ action: 'delete_account_v2', user_id: userId, confirmation: username });
+      msg.className = 'gmsg ok'; msg.textContent = 'Compte supprimé.';
+      toast('Compte supprimé ✓');
+    } catch (e) {
+      msg.className = 'gmsg err'; msg.textContent = 'Suppression impossible : ' + e.message;
+    } finally {
+      managementBusy = false; btn.disabled = false;
+      await refreshAccounts();
+      document.dispatchEvent(new CustomEvent('gefec:stores-changed'));
+    }
   }
   async function onResetPassword(userId) {
     const pass = prompt('Nouveau mot de passe pour ce compte :');
@@ -1769,6 +1819,8 @@
 
   /* ---------- Modale valorisations (admin + directeurs) ---------- */
   async function openStores() {
+    if (!CURRENT || !['admin','director'].includes(CURRENT.role) || storesLoading) return;
+    storesLoading = true; el('stRefresh').disabled = true; el('stCount').textContent = '';
     el('storesModal').classList.add('show');
     const list = el('stList');
     list.innerHTML = '<div class="gempty">Chargement…</div>';
@@ -1776,11 +1828,12 @@
       // 1) magasins (noms) + 2) métadonnées éventuelles
       const { data: stores, error: serr } = await sb.from('stores').select('id, name, region').order('id');
       if (serr) throw serr;
-      let metaBy = {};
-      try {
-        const { data: metas } = await sb.from('valorisations').select('store_id, ean_count, updated_at');
-        (metas || []).forEach(m => { metaBy[m.store_id] = m; });
-      } catch (e) {}
+      const { data: metas, error: merr } = await sb.from('valorisations').select('store_id, ean_count, updated_at');
+      if (merr) throw merr;
+      const metaBy = Object.fromEntries((metas || []).map(m => [m.store_id,m]));
+      const { data: profiles, error: perr } = await sb.from('profiles').select('store_id');
+      if (perr) throw perr;
+      const activeStores = new Set((profiles || []).map(p => p.store_id));
       // dernière connexion par magasin (si la migration last_seen est en place)
       let seenBy = {};
       try {
@@ -1793,11 +1846,9 @@
       if (!stores || !stores.length) { list.innerHTML = '<div class="gempty">Aucun magasin enregistré.</div>'; return; }
       // 3) vérité = fichiers réellement présents dans le Storage (par magasin)
       const rows = await Promise.all(stores.map(async s => {
-        let file = null;
-        try {
-          const { data: files } = await sb.storage.from('valorisations').list(String(s.id), { limit: 100 });
-          file = (files || []).find(f => f.name === 'valorisation.pdf') || null;
-        } catch (e) {}
+        const { data: files, error } = await sb.storage.from('valorisations').list(String(s.id), { limit: 100, search: 'valorisation.pdf' });
+        if (error) throw error;
+        const file = (files || []).find(f => f.name === 'valorisation.pdf') || null;
         return { s, file, meta: metaBy[s.id] };
       }));
       // statut par magasin : à jour (<=10 j), en retard (>10 j), jamais déposée
@@ -1806,9 +1857,9 @@
         const when = (meta && meta.updated_at) || (file && (file.updated_at || file.created_at));
         const dt = when ? new Date(when) : null;
         const ageDays = (has && dt && !isNaN(dt.getTime())) ? Math.floor((Date.now() - dt.getTime()) / 86400000) : null;
-        const status = !has ? 'never' : (ageDays != null && ageDays > 10 ? 'late' : 'ok');
+        const status = (has !== !!meta) || (has && ageDays == null) ? 'incomplete' : !has ? 'never' : ageDays > 20 ? 'late' : 'ok';
         const seen = seenBy[s.id] ? new Date(seenBy[s.id]) : null;
-        return { s, has, meta, dt, ageDays, status, seen };
+        return { s, has, meta, dt, ageDays, status, seen, orphan: !activeStores.has(s.id), fileUpdated: file && (file.updated_at || file.created_at) };
       });
       const nOk = enriched.filter(e => e.status === 'ok').length;
       const nLate = enriched.filter(e => e.status === 'late').length;
@@ -1820,33 +1871,62 @@
       const summary = `<div class="stsum">
         <span class="pill ok">À jour<b>${nOk}</b></span>
         <span class="pill late">En retard<b>${nLate}</b></span>
-        <span class="pill never">Jamais<b>${nNever}</b></span>
+        <span class="pill never">Sans valorisation<b>${nNever}</b></span>
+        <span class="pill late">À nettoyer<b>${enriched.filter(e => e.status === 'incomplete').length}</b></span>
+        <span class="pill">Sans compte<b>${enriched.filter(e => e.orphan).length}</b></span>
         <span class="pill">Actifs 7 j<b>${nActive}</b></span>
         <span class="pill">Total<b>${enriched.length}</b></span>
       </div>`;
       const rowsHtml = enriched.map(e => {
         const badge = e.status === 'ok' ? '<span class="stbadge ok">À jour</span>'
           : e.status === 'late' ? `<span class="stbadge late">En retard${e.ageDays != null ? ' · ' + e.ageDays + ' j' : ''}</span>`
-          : '<span class="stbadge never">Jamais déposée</span>';
+          : e.status === 'incomplete' ? '<span class="stbadge late">À nettoyer</span>' : '<span class="stbadge never">Sans valorisation</span>';
         const sub = e.has
           ? `${e.meta && e.meta.ean_count != null ? e.meta.ean_count + ' EAN · ' : ''}maj ${e.dt ? e.dt.toLocaleDateString('fr-FR') : '?'}`
           : 'aucune valorisation déposée';
         const seenTxt = e.seen ? `connexion ${relAge(e.seen)}` : 'jamais connecté';
-        return `<div class="grow">
+        return `<div class="grow" data-manage="${esc(e.status + (e.orphan ? ' orphan' : ''))}" data-search="${esc([e.s.name,e.s.id,e.s.region].filter(Boolean).join(' '))}">
           ${badge}
           <div class="gr-main"><b>${esc(e.s.name || e.s.id)}</b>
-            <div class="gr-sub">${esc(e.s.id)}${e.s.region ? ' · ' + esc(e.s.region) : ''} — ${esc(sub)} · ${esc(seenTxt)}</div></div>
+            <div class="gr-sub">${esc(e.s.id)}${e.s.region ? ' · ' + esc(e.s.region) : ''} — ${esc(sub)} · ${esc(seenTxt)}${e.orphan ? ' · Sans compte rattaché' : ''}</div></div>
           ${e.has ? `<button data-load="${esc(e.s.id)}">Charger dans les outils</button>
                      <button data-dl="${esc(e.s.id)}">Télécharger</button>` : ''}
+          ${CURRENT.role === 'admin' && (e.has || e.meta) ? `<button class="danger" data-delete-valo="${esc(e.s.id)}">Supprimer la valorisation</button>` : ''}
         </div>`;
       }).join('');
-      list.innerHTML = summary + rowsHtml;
+      list.innerHTML = summary + rowsHtml + '<div class="gempty" data-filter-empty hidden>Aucun magasin correspondant.</div>';
+      filterManagement('st');
+      list.querySelectorAll('[data-delete-valo]').forEach(b => b.addEventListener('click', () => {
+        const row = enriched.find(e => e.s.id === b.dataset.deleteValo);
+        if (row) deleteStoreValo(row, b);
+      }));
       list.querySelectorAll('[data-load]').forEach(b => b.addEventListener('click', async () => {
         await loadStoreValo(b.dataset.load, false); el('storesModal').classList.remove('show');
       }));
       list.querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => downloadStoreValo(b.dataset.dl)));
     } catch (e) {
       list.innerHTML = `<div class="gempty">Erreur : ${esc(e.message)}</div>`;
+    } finally { storesLoading = false; el('stRefresh').disabled = false; }
+  }
+  async function deleteStoreValo(row, btn) {
+    if (!CURRENT || CURRENT.role !== 'admin' || managementBusy) return;
+    const id = row.s.id;
+    if (!confirm('Supprimer définitivement la valorisation de « ' + (row.s.name || id) + ' » (' + id + ') ? Le compte restera actif ; le magasin devra déposer un nouveau fichier pour imprimer ses campagnes.')) return;
+    managementBusy = true; btn.disabled = true;
+    const msg = el('stMsg');
+    msg.className = 'gmsg'; msg.textContent = 'Suppression en cours…';
+    try {
+      await callFn({ action: 'delete_valuation', store_id: id, expected_updated_at: row.meta?.updated_at ?? null, expected_file_updated_at: row.fileUpdated ?? null });
+      msg.className = 'gmsg ok'; msg.textContent = 'Valorisation supprimée.';
+      toast('Valorisation supprimée ✓');
+      if (id === CURRENT.storeId) { MY_VALO = null; document.dispatchEvent(new CustomEvent('gefec:my-valo')); }
+      if (loadedStoreValo === id) { location.reload(); return; }
+    } catch (e) {
+      msg.className = 'gmsg err'; msg.textContent = 'Suppression impossible : ' + e.message;
+    } finally {
+      managementBusy = false; btn.disabled = false;
+      await openStores();
+      document.dispatchEvent(new CustomEvent('gefec:stores-changed'));
     }
   }
   async function downloadStoreValo(storeId) {
