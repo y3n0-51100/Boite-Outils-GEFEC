@@ -196,7 +196,8 @@
     document.addEventListener('gefec:corrections-pending', (e) => updateSaveBar(e.detail && e.detail.count));
     document.addEventListener('gefec:corrections-saved', () => { liveGen++; schedule(); });
     document.addEventListener('gefec:shared-published', () => { liveGen++; schedule(); });
-    document.addEventListener('gefec:my-valo', () => refreshDash(false));
+    document.addEventListener('gefec:my-valo', () => refreshDash(true));
+    document.addEventListener('gefec:stores-changed', () => refreshDash(true));
 
     // arrivée : l'écran de l'adresse (#publier, #operations…) sinon le tableau de bord
     const fromHash = decodeURIComponent(location.hash.slice(1));
@@ -333,12 +334,15 @@
   async function loadDashData() {
     const sb = A().sb, out = {};
     try {
-      const [{ data: stores }, { data: metas }] = await Promise.all([
+      const [stores, metas, profiles] = await Promise.all([
         sb.from('stores').select('id, name'),
         sb.from('valorisations').select('store_id, updated_at'),
+        sb.from('profiles').select('store_id'),
       ]);
-      const by = {}; (metas || []).forEach(m => { by[m.store_id] = m; });
-      out.stores = (stores || []).map(s => ({ ...s, age: by[s.id] ? daysSince(by[s.id].updated_at) : null }));
+      if (stores.error || metas.error || profiles.error) throw new Error('Données magasins indisponibles');
+      const by = Object.fromEntries((metas.data || []).map(m => [m.store_id,m]));
+      const active = new Set((profiles.data || []).map(p => p.store_id));
+      out.stores = (stores.data || []).filter(s => active.has(s.id)).map(s => ({ ...s, age: by[s.id] ? daysSince(by[s.id].updated_at) : null }));
     } catch (e) { out.stores = null; }
     return out;
   }
