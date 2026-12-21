@@ -273,3 +273,9 @@ b{font-weight:800}
 @media(min-width:1000px){#ecranBoard .mail_duo .opt_grid{grid-template-columns:1fr 1fr}.section_camp:not(#ecranLiterie) .container-medium{max-width:1300px}.section_camp:not(#ecranLiterie) .padding-section-small{padding-top:12px;padding-bottom:12px}.section_camp:not(#ecranLiterie) .card_component{margin-top:10px;padding:12px}}
 @media(max-width:900px){#ecranBoard .camp_grid{grid-template-columns:repeat(3,minmax(0,1fr))}#ecranBoard .mail_duo{grid-template-columns:1fr}#ecranBoard .mail_duo .card_head{min-height:0}}
 @media(max-width:620px){#ecranBoard .camp_grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prefs_dialog .mail_adr{grid-template-columns:1fr}.nav_user{flex-wrap:wrap}}
+
+/* La valorisation et les campagnes partagent la première ligne à l'écran. */
+#ecranBoard .board_primary{display:grid;grid-template-columns:minmax(285px,1fr) minmax(0,2.4fr);gap:10px;align-items:stretch}
+#ecranBoard .board_primary>.card_component{min-width:0}
+#ecranBoard .board_primary .valo_drop{padding:9px}
+@media(max-width:900px){#ecranBoard .board_primary{grid-template-columns:1fr;gap:0}}
