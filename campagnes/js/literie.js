@@ -8,7 +8,7 @@
         pub (spot), ensembles & relax ;
      2. un ou plusieurs matelas × un ou plusieurs sommiers (associations) ;
      3. la liste des affiches (mélange de types possible) ;
-     4. format A3 / A4 / A5, papier blanc (masque imprimé) ou pré-imprimé.
+     4. format A3 obligatoire, papier blanc (masque imprimé) ou pré-imprimé.
    Le bon masque est choisi seul : promo si l'une des deux moitiés est en
    promo, fond de rayon sinon. Aucune valorisation n'est nécessaire.
 
@@ -35,13 +35,13 @@
   const dims = c => String(c || '').split('x').slice(0, 2).join('x');
 
   const PREF = 'gefec-literie-v1';
-  const ST = { type: 'fdr', variante: 'promo', fmt: 'a4', pap: 'blanc', selM: new Set(), selS: new Set(), qM: '', qS: '', qE: '', panier: [] };
+  const ST = { type: 'fdr', variante: 'promo', pap: 'blanc', selM: new Set(), selS: new Set(), qM: '', qS: '', qE: '', panier: [] };
   try {
     const p = JSON.parse(localStorage.getItem(PREF) || '{}');
-    ['type', 'variante', 'fmt', 'pap'].forEach(k => { if (p[k]) ST[k] = p[k]; });
+    ['type', 'variante', 'pap'].forEach(k => { if (p[k]) ST[k] = p[k]; });
     if (Array.isArray(p.panier)) ST.panier = p.panier;
   } catch (e) {}
-  const sauver = () => { try { localStorage.setItem(PREF, JSON.stringify({ type: ST.type, variante: ST.variante, fmt: ST.fmt, pap: ST.pap, panier: ST.panier })); } catch (e) {} };
+  const sauver = () => { try { localStorage.setItem(PREF, JSON.stringify({ type: ST.type, variante: ST.variante, pap: ST.pap, panier: ST.panier })); } catch (e) {} };
 
   let M, S, E;
   function indexer() {
@@ -283,7 +283,6 @@
   function renderChoix() {
     document.querySelectorAll('[data-lit-type]').forEach(b => b.classList.toggle('is-active', b.dataset.litType === ST.type));
     document.querySelectorAll('[data-lit-var]').forEach(b => b.classList.toggle('is-active', b.dataset.litVar === ST.variante));
-    document.querySelectorAll('[data-lit-fmt]').forEach(b => b.classList.toggle('is-active', b.dataset.litFmt === ST.fmt));
     document.querySelectorAll('[data-lit-pap]').forEach(b => b.classList.toggle('is-active', b.dataset.litPap === ST.pap));
     $('litVariant').classList.toggle('hide', ST.type !== 'promo');
     // une variante absente de la bibliothèque n'est pas proposée
@@ -505,22 +504,22 @@
       if (!CAT.police) affiches.forEach(a => a.calques.forEach(c => { if (c.textes) c.textes = []; }));
       if (!affiches.length) throw new Error('aucune affiche valide');
       $('litBar').style.width = '55%'; txt('Composition de ' + affiches.length + ' affiche(s)…');
-      const bytes = await C.composer(PDFLib, lib, CAT, affiches, { format: ST.fmt, avecMasque: ST.pap === 'blanc' });
+      const bytes = await C.composer(PDFLib, lib, CAT, affiches, { format: 'a3', avecMasque: ST.pap === 'blanc' });
       $('litBar').style.width = '100%';
       const blob = new Blob([bytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
-      const nomF = 'affiches-literie-' + ST.fmt + (ST.pap === 'pre' ? '-preimprime' : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
-      const pages = ST.fmt === 'a5' ? Math.ceil(affiches.length / 2) : affiches.length;
+      const nomF = 'affiches-literie-a3' + (ST.pap === 'pre' ? '-preimprime' : '') + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
+      const pages = affiches.length;
       $('litResult').innerHTML =
         '<div class="result_box">' +
           '<div class="result_count">' + affiches.length + '<span> affiche' + (affiches.length > 1 ? 's' : '') + '</span></div>' +
-          '<div class="text-color-secondary">' + pages + ' page' + (pages > 1 ? 's' : '') + ' · format ' + ST.fmt.toUpperCase() +
+          '<div class="text-color-secondary">' + pages + ' page' + (pages > 1 ? 's' : '') + ' · format A3' +
             ' · ' + (ST.pap === 'blanc' ? 'papier blanc (masque inclus)' : 'masque pré-imprimé') + '</div>' +
           '<div class="result_actions">' +
             '<a class="button is-primary" href="' + url + '" target="_blank" rel="noopener">🖨️ Ouvrir et imprimer</a>' +
             '<a class="button" href="' + url + '" download="' + esc(nomF) + '">⬇️ Télécharger le PDF</a>' +
           '</div>' +
-          (ST.fmt === 'a3' ? '' : '<div class="text-size-small text-color-secondary margin-top">À l\'impression, choisissez « Taille réelle » (pas « Ajuster »).</div>') +
+          '<div class="text-size-small text-color-secondary margin-top">À l\'impression, sélectionnez A3 et « Taille réelle » (100 %), sans ajustement.</div>' +
         '</div>' +
         (ko.length ? '<div class="alert_component is-warn">Ligne(s) ' + ko.join(', ') + ' ignorée(s) : produit absent du catalogue actuel.</div>' : '') +
         '<div class="lit_preview" id="litPreview"></div>';
@@ -548,10 +547,6 @@
     $('litVariantChips').addEventListener('click', e => {
       const b = e.target.closest('[data-lit-var]'); if (!b || b.disabled) return;
       ST.variante = b.dataset.litVar; sauver(); renderChoix();
-    });
-    $('litFmtGrid').addEventListener('click', e => {
-      const b = e.target.closest('[data-lit-fmt]'); if (!b) return;
-      ST.fmt = b.dataset.litFmt; sauver(); renderChoix(); invalider();
     });
     $('litPapGrid').addEventListener('click', e => {
       const b = e.target.closest('[data-lit-pap]'); if (!b) return;

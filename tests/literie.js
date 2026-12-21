@@ -66,6 +66,8 @@ const server = http.createServer((req, res) => {
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
 
   console.log('Site Campagnes — onglet Literie');
+  // Simulation d’un ancien choix A5 enregistré sur ce poste.
+  await p.addInitScript(() => { if (!localStorage.getItem('gefec-literie-v1')) localStorage.setItem('gefec-literie-v1', JSON.stringify({fmt:'a5',pap:'pre'})); });
   await p.goto(base + '/campagnes/');
   await p.waitForSelector('#campGrid [data-camp]');
   const ordre = await p.$$eval('#campGrid [data-camp]', b => b.map(x => x.dataset.camp));
@@ -101,19 +103,19 @@ const server = http.createServer((req, res) => {
   ok(lignes.length === 4, '4 affiches dans la liste');
   ok(/n°1 Fond de rayon/.test(lignes[0]) && /n°2 Déstockage/.test(lignes[2]) && /n°4 Promo 3 colonnes/.test(lignes[3]), 'masques choisis seuls (FDR / déstockage / 3 colonnes)');
 
-  for (const fmt of ['a3', 'a4', 'a5']) {
-    await p.click('[data-lit-fmt="' + fmt + '"]');
-    await p.click('[data-lit-pap="blanc"]');
+  ok(await p.locator('[data-lit-fmt]').count() === 0, 'aucun choix de format A4/A5');
+  ok(await p.locator('[data-lit-pap="pre"]').evaluate(b=>b.classList.contains('is-active')), 'ancien papier pré-imprimé conservé malgré le choix A5 historique');
+  for (const pap of ['pre', 'blanc']) {
+    await p.click('[data-lit-pap="' + pap + '"]');
     await p.click('#litGen');
     await p.waitForSelector('#litResult .result_box', { timeout: 30000 });
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#litResult a[download]')]);
     const buf = fs.readFileSync(await dl.path());
     const doc = await PDFDocument.load(buf);
-    const pg = doc.getPage(0);
-    const attendu = { a3: [4, 1191, 842], a4: [4, 842, 595], a5: [2, 595, 842] }[fmt];
-    ok(doc.getPageCount() === attendu[0] && Math.round(pg.getWidth()) === attendu[1] && Math.round(pg.getHeight()) === attendu[2],
-      fmt.toUpperCase() + ' : ' + doc.getPageCount() + ' page(s) ' + Math.round(pg.getWidth()) + '×' + Math.round(pg.getHeight()));
-    if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'literie-' + fmt + '.pdf'), buf);
+    ok(doc.getPageCount() === 4 && doc.getPages().every(pg => Math.round(pg.getWidth()) === 1191 && Math.round(pg.getHeight()) === 842),
+      'A3 paysage uniquement (' + pap + ') : ' + doc.getPageCount() + ' pages');
+    ok(dl.suggestedFilename().startsWith('affiches-literie-a3') && (pap !== 'pre' || dl.suggestedFilename().includes('preimprime')), 'nom du PDF A3 correct (' + pap + ')');
+    if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'literie-a3-' + pap + '.pdf'), buf);
   }
   await p.waitForSelector('#litPreview canvas');
 
@@ -140,7 +142,6 @@ const server = http.createServer((req, res) => {
   const iEvo = rows.findIndex(r => /\bEVO\b/.test(r));
   const l0 = rows[iEvo] || '';
   ok(/n°2 Promo/.test(l0) && /399,20/.test(l0), 'ligne EVO : masque promo et 399,20 € (' + l0.slice(0, 90) + '…)');
-  await p.click('[data-lit-fmt="a3"]');
   await p.click('#litGen');
   await p.waitForSelector('#litResult .result_box', { timeout: 30000 });
   const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('#litResult a[download]')]);
@@ -179,10 +180,11 @@ const server = http.createServer((req, res) => {
   await r2.click('[data-lit-type="ens"]');
   await r2.fill('#litSearchE', 'orsay'); await pause(300);
   await r2.click('[data-lit-v="promo"]');
-  await r2.click('[data-lit-fmt="a4"]');
   await r2.click('#litGen');
   await r2.waitForSelector('#litResult .result_box', { timeout: 30000 });
-  ok(true, 'affiches générées depuis la bibliothèque du bucket');
+  const [remoteDL] = await Promise.all([r2.waitForEvent('download'), r2.click('#litResult a[download]')]);
+  const remoteDoc = await PDFDocument.load(fs.readFileSync(await remoteDL.path()));
+  ok(remoteDoc.getPages().every(pg => Math.round(pg.getWidth()) === 1191 && Math.round(pg.getHeight()) === 842), 'affiches A3 générées depuis la bibliothèque du bucket');
 
   ok(!errs.length, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 
