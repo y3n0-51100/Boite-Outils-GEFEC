@@ -177,3 +177,12 @@ automatique de la valorisation par magasin, et l'onglet **Réglages admin**
 
 > La clé `service_role` (Project Settings → API) ne doit **jamais** être copiée dans
 > le site : elle ne sert qu'à la fonction Edge. Ne me la transmettez pas.
+
+## 12. Gestion dynamique des magasins (console admin)
+
+Avant de publier la branche, exécuter `supabase/admin-gestion-magasins.sql` dans SQL Editor et redéployer la fonction Edge `admin-create-user` (étape 4). Les nouveaux boutons appellent des actions dédiées : une ancienne version de la fonction ne les exécutera pas.
+
+- **Valorisations des magasins** : recherche, filtres (dont sans compte et fichier/métadonnées incomplets), actualisation, suppression du PDF et de ses métadonnées après confirmation. Le compte reste actif ; un nouveau dépôt est nécessaire pour les campagnes.
+- **Comptes utilisateurs** : recherche par nom/code, filtres par rôle, suppression après saisie de l’identifiant. Les comptes admin sont protégés côté serveur. Les valorisations et fiches magasins sont conservées ; les magasins sans compte sortent des alertes du tableau de bord mais restent consultables. Les historiques et abonnements mail existants ne sont pas supprimés.
+- Si Auth refuse la suppression car un utilisateur détient encore un objet Storage, supprimer la valorisation concernée séparément si elle est obsolète, puis réessayer ; les autres objets nécessitent une intervention d’administration. Les erreurs ne masquent pas le profil et restent visibles.
+- La suppression Storage et celle des métadonnées ne sont pas une transaction unique : en cas d’échec partiel, la ligne apparaît « À nettoyer » et permet de réessayer. Éviter les dépôts simultanés pendant une suppression.
