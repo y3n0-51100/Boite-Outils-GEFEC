@@ -46,8 +46,6 @@
   const CAMPAGNES = [
     { id: 'pem',     nom: 'PEM',           long: 'Plan promo Petit électroménager', docId: 'plan-promo-pem',    icon: '🔌', periode: true },
     { id: 'tv',      nom: 'TV',            long: 'Plan promo Téléviseurs',          docId: 'plan-promo-tv',     icon: '📺', periode: true },
-    // outil libre : ni plan publié, ni valorisation (masques officiels intégrés)
-    { id: 'literie', nom: 'Literie',       long: 'Affiches Literie',                libre: true,                icon: '🛏️' },
     { id: 'star',    nom: 'Produits Star', long: 'Produits Star',                   docId: 'plan-promo-star',   icon: '🌟' },
     { id: 'cetelem', nom: 'CETELEM',       long: 'Affiches financement CETELEM',    docId: 'affiches-cetelem',  icon: '💳' },
     { id: 'premier', nom: '1er Prix',      long: 'Affiches 1er Prix',               docId: 'plan-premier-prix', icon: '🥇' },
@@ -172,7 +170,6 @@
       sb.from('valorisations').select('file_path, file_name, ean_count, updated_at').eq('store_id', S.user.storeId).maybeSingle(),
       sb.from('shared_docs').select('id, file_path, file_name, updated_at').in('id', ids),
       sb.from('campagne_impressions').select('campagne, printed_at, published_at, details').eq('store_id', S.user.storeId),
-      window.CampLiterie ? CampLiterie.charger().catch(() => {}) : null,
       sb.from('campagne_abonnements').select('*').eq('store_id', S.user.storeId).maybeSingle().then(r => { S.abo = r.data || null; }, () => { S.abo = null; }),
     ]);
     S.valo = valo.data || null;
@@ -201,6 +198,7 @@
   /* ── Tableau de bord ──────────────────────────────────────── */
   function renderBoard() {
     $('btnAccueil').classList.add('hide');
+    $('btnLiterie').classList.remove('hide');
     const v = valoEtat();
     const body = $('valoBody'), drop = $('valoDrop');
     $('valoStep').className = 'card_step' + (v.ok ? ' is-done' : ' is-bad');
@@ -223,17 +221,6 @@
     $('campStep').className = 'card_step' + (v.ok ? '' : ' is-off');
 
     $('campGrid').innerHTML = CAMPAGNES.map(c => {
-      if (c.libre) {
-        // Literie : toujours accessible, sans valorisation ni plan publié
-        const ok = window.CampLiterie && CampLiterie.disponible();
-        const n = window.LITERIE_CATALOGUE || {};
-        return '<button class="camp_card" data-camp="' + c.id + '" type="button"' + (ok ? '' : ' disabled') + '>' +
-          '<span class="camp_card-icon">' + c.icon + '</span>' +
-          '<span class="camp_card-name">' + esc(c.nom) + '</span>' +
-          '<span class="camp_card-pub">' + (n.matelas ? n.matelas.length + ' matelas · ' + n.sommiers.length + ' sommiers' : '—') + '</span>' +
-          '<div class="camp_status">Matelas + sommier au choix · FDR, promo, pub</div>' +
-        '</button>';
-      }
       const e = etatCampagne(c);
       const off = !v.ok || !e.pub;
       let statut;
@@ -260,7 +247,7 @@
      Une seule ligne campagne_abonnements par magasin, adresses communes. */
   const MAIL_PLANS = ['pem', 'tv', 'star', 'cetelem', 'premier'];
   const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-  const mail = { choix: null, plans: {}, notif: null };   // plans : { pem:'a4', … } (cochés uniquement)
+  const mail = { choix: null, plans: {}, notif: null, fin: null };   // plans : { pem:'a4', … } (cochés uniquement)
   const adresses = pre => [1, 2, 3].map(i => $(pre + i).value.trim().toLowerCase()).filter(Boolean);
   const remplirAdr = pre => [1, 2, 3].forEach(i => { $(pre + i).value = (S.abo && S.abo.emails && S.abo.emails[i - 1]) || ''; });
   function verifAdr(emails) {
@@ -273,12 +260,14 @@
     const a = S.abo;
     mail.choix = a ? (a.actif ? 'oui' : 'non') : null;
     mail.notif = a ? (a.notif_publication ? 'oui' : 'non') : null;
+    mail.fin = a ? (a.rappel_fin ? 'oui' : 'non') : null;
     mail.plans = Object.assign({}, (a && a.plans) || {});
-    remplirAdr('mailAdr'); remplirAdr('notifAdr');
-    erreur('mailErr', ''); erreur('notifErr', '');
+    remplirAdr('mailAdr'); remplirAdr('notifAdr'); remplirAdr('finAdr');
+    erreur('mailErr', ''); erreur('notifErr', ''); erreur('finErr', '');
+    for (const id of ['mail','notif','fin']) { if ($(id+'Dialog').open) $(id+'Dialog').close(); $(id+'Form').classList.add('hide'); }
     $('mailForm').classList.add('hide'); $('notifForm').classList.add('hide');
-    renderMailChoix(); renderNotifChoix();
-    renderMailEtat(); renderNotifEtat();
+    renderMailChoix(); renderNotifChoix(); renderFinChoix();
+    renderMailEtat(); renderNotifEtat(); renderFinEtat();
   }
   function renderMailChoix() {
     document.querySelectorAll('[data-mail]').forEach(b => b.classList.toggle('is-active', b.dataset.mail === mail.choix));
@@ -296,6 +285,27 @@
     document.querySelectorAll('[data-notif]').forEach(b => b.classList.toggle('is-active', b.dataset.notif === mail.notif));
     $('notifAdrBlock').classList.toggle('hide', mail.notif !== 'oui');
   }
+  function renderFinChoix() {
+    document.querySelectorAll('[data-fin]').forEach(b => b.classList.toggle('is-active', b.dataset.fin === mail.fin));
+    $('finAdrBlock').classList.toggle('hide', mail.fin !== 'oui');
+  }
+  function renderFinEtat() {
+    const a = S.abo, el = $('finEtat');
+    $('finStep').className = 'card_step' + (a?.rappel_fin ? ' is-done' : '');
+    if (!$('finForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
+    el.innerHTML = a.rappel_fin
+      ? '<div class="alert_component is-ok"><b>Rappels activés</b> · ' + (a.emails || []).map(esc).join(', ') + lienModif('finModif') + '</div>'
+      : '<div class="alert_component">Pas de rappel de fin d’offre.' + lienModif('finModif') + '</div>';
+    $('finModif').addEventListener('click', () => ouvrirFin(mail.fin || 'non'));
+  }
+  function ouvrirFin(choix) {
+    mail.fin = choix; remplirAdr('finAdr'); erreur('finErr','');
+    $('finForm').classList.remove('hide'); renderFinChoix(); renderFinEtat();
+    $('finDialog').showModal();
+  }
+  document.querySelectorAll('[data-pref-close]').forEach(b => b.addEventListener('click', renderMail));
+  for (const id of ['mail','notif','fin']) $(id+'Dialog').addEventListener('cancel', e => { e.preventDefault(); renderMail(); });
+  document.querySelectorAll('[data-fin]').forEach(b => b.addEventListener('click', () => ouvrirFin(b.dataset.fin)));
   const lienModif = id => ' <button class="button is-link" id="' + id + '" type="button">Modifier</button>';
   function renderMailEtat() {
     const a = S.abo, el = $('mailEtat');
@@ -320,13 +330,13 @@
     mail.choix = choix;
     remplirAdr('mailAdr');
     $('mailForm').classList.remove('hide');
-    renderMailChoix(); renderMailEtat();
+    renderMailChoix(); renderMailEtat(); $('mailDialog').showModal();
   }
   function ouvrirNotif(choix) {
     mail.notif = choix;
     remplirAdr('notifAdr');
     $('notifForm').classList.remove('hide');
-    renderNotifChoix(); renderNotifEtat();
+    renderNotifChoix(); renderNotifEtat(); $('notifDialog').showModal();
   }
   document.querySelectorAll('[data-mail]').forEach(b => b.addEventListener('click', () => ouvrirMail(b.dataset.mail)));
   document.querySelectorAll('[data-notif]').forEach(b => b.addEventListener('click', () => ouvrirNotif(b.dataset.notif)));
@@ -345,14 +355,14 @@
   async function enregistrer(champs, btn, errId, msgSans) {
     const a = S.abo || {};
     const row = Object.assign({ store_id: S.user.storeId, actif: !!a.actif, plans: a.plans || {}, emails: a.emails || [],
-      notif_publication: !!a.notif_publication }, champs, { updated_at: new Date().toISOString(), updated_by: S.user.id });
+      notif_publication: !!a.notif_publication, rappel_fin: !!a.rappel_fin }, champs, { updated_at: new Date().toISOString(), updated_by: S.user.id });
     btn.disabled = true; btn.textContent = 'Enregistrement…';
     try {
       const { data, error } = await sb.from('campagne_abonnements').upsert(row, { onConflict: 'store_id' }).select().single();
       if (error) throw error;
       S.abo = data;
       renderMail();
-      if (row.actif || row.notif_publication) {
+      if (row.actif || row.notif_publication || row.rappel_fin) {
         // mail de confirmation aux adresses (sans bloquer si la messagerie ne répond pas)
         const { data: r } = await sb.functions.invoke('campagne-mail', { body: { action: 'confirmation' } }).catch(() => ({ data: null }));
         toast(r && r.ok && r.sent ? 'Enregistré ✓ — mail de confirmation envoyé' : 'Enregistré ✓');
@@ -383,6 +393,14 @@
     if (bad) return erreur('notifErr', bad);
     if (!emails.length) return erreur('notifErr', 'Indiquez au moins une adresse mail.');
     enregistrer({ notif_publication: true, emails }, $('notifOk'), 'notifErr');
+  });
+  $('finForm').addEventListener('submit', ev => {
+    ev.preventDefault(); erreur('finErr', '');
+    if (mail.fin !== 'oui') return enregistrer({ rappel_fin: false }, $('finOk'), 'finErr', 'Enregistré ✓ — pas de rappel');
+    const emails = adresses('finAdr'), bad = verifAdr(emails);
+    if (bad) return erreur('finErr', bad);
+    if (!emails.length) return erreur('finErr', 'Indiquez au moins une adresse mail.');
+    enregistrer({ rappel_fin: true, emails }, $('finOk'), 'finErr');
   });
   $('campGrid').addEventListener('click', e => {
     const c = e.target.closest('[data-camp]');
@@ -627,6 +645,16 @@
       const { error } = await sb.from('campagne_impressions').upsert(row);
       if (!error) S.imps[C.id] = row;
     } catch (x) {}
+    if (C.periode && r.items?.length) {
+      // Un PDF préparé est mémorisé : le navigateur ne sait pas si le papier a réellement été imprimé.
+      const offers = window.GefecRappels.rows(S.user.storeId, C.id, r.items, 'prepare');
+      try {
+        for (let i=0;i<offers.length;i+=200) {
+          const { error } = await sb.from('campagne_offres_a_retirer').upsert(offers.slice(i,i+200), { onConflict:'store_id,plan,ean,date_from,date_to' });
+          if (error) throw error;
+        }
+      } catch (x) { toast('Affiches prêtes, mais historique des rappels non enregistré. Réessayez si nécessaire.', true); }
+    }
   }
 
   function nomFichier() {
@@ -673,12 +701,16 @@
   function router() {
     if (!S.user) { afficherAuth(); return; }
     const c = CAMP[location.hash.replace('#', '')];
-    if (c && c.libre) {
+    if (location.hash === '#literie') {
       $('btnAccueil').classList.remove('hide');
       montrer('ecranLiterie');
-      CampLiterie.ouvrir();
+      document.title = 'BUT — Affiches Literie';
+      $('btnLiterie').classList.add('hide');
+      CampLiterie.ouvrir().catch(e => { $('litNotice').textContent = e.message || String(e); });
       return;
     }
+    document.title = 'BUT — Campagnes · Directeurs';
+    $('btnLiterie').classList.remove('hide');
     const e = c ? etatCampagne(c) : null;
     if (!c || !valoEtat().ok || !e.pub) { if (location.hash) history.replaceState(null, '', location.pathname); renderBoard(); return; }
     ouvrirCampagne(c);

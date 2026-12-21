@@ -26,6 +26,7 @@
         </div>
       </div>
       <div class="nav_user hide" id="navUser">
+        <a class="button is-small" id="btnLiterie" href="#literie">🛏️ Affiches Literie</a>
         <button class="button is-small hide" id="btnAccueil" type="button">← Mes campagnes</button>
         <span class="nav_user-name" id="navNom"></span>
         <button class="button is-small" id="btnDeconnexion" type="button">Déconnexion</button>
@@ -75,8 +76,7 @@
     <section class="section_board hide" id="ecranBoard">
       <div class="padding-global padding-section-small">
         <div class="container-medium">
-          <h1 class="board_title">Bonjour <span id="boardMag"></span></h1>
-          <p class="text-color-secondary">Vérifiez d'abord votre valorisation, puis choisissez la campagne à imprimer.</p>
+          <div class="board_heading"><h1 class="board_title">Bonjour <span id="boardMag"></span></h1><p class="text-color-secondary">Vos campagnes et préférences de réception</p></div>
 
           <!-- Étape 1 : valorisation du magasin -->
           <div class="card_component" id="valoCard">
@@ -94,9 +94,10 @@
           <div class="card_component">
             <div class="card_head"><div class="card_step" id="campStep">2</div><div class="card_title">Quelle campagne voulez-vous imprimer ?</div></div>
             <div class="camp_grid" id="campGrid"></div>
+            <div class="board_print_hint"><span class="card_step is-off">3</span> Choisissez une campagne pour régler le format, la période et imprimer.</div>
           </div>
 
-          <!-- Étapes 4 et 5 : mails (côte à côte) -->
+          <!-- Étapes 4 à 6 : préférences de réception -->
           <div class="mail_duo">
           <!-- Étape 4 : plans promo PEM / TV / Star / CETELEM / 1er Prix par mail -->
           <div class="card_component" id="mailCard">
@@ -105,7 +106,7 @@
               <button class="opt_card" data-mail="oui" type="button"><span class="opt_card-title">Oui</span><span class="opt_card-sub">Affiches envoyées la veille vers 18 h</span></button>
               <button class="opt_card" data-mail="non" type="button"><span class="opt_card-title">Non</span><span class="opt_card-sub">J'imprime moi-même</span></button>
             </div>
-            <form class="mail_form hide" id="mailForm" novalidate>
+            <dialog class="prefs_dialog" id="mailDialog" aria-labelledby="mailDialogTitle"><header><h2 id="mailDialogTitle">Recevoir les nouvelles offres</h2><button class="button is-small" type="button" data-pref-close aria-label="Fermer">✕</button></header><form class="mail_form hide" id="mailForm" novalidate>
               <div class="mail_block" id="mailAdrBlock">
                 <div class="form_label">Adresses de réception <span class="text-color-secondary">(jusqu'à 3)</span></div>
                 <div class="mail_adr">
@@ -121,7 +122,7 @@
               </div>
               <div class="form_error hide" id="mailErr"></div>
               <button class="button is-primary" id="mailOk" type="submit">OK</button>
-            </form>
+            </form></dialog>
             <div class="mail_etat" id="mailEtat"></div>
           </div>
 
@@ -132,7 +133,7 @@
               <button class="opt_card" data-notif="oui" type="button"><span class="opt_card-title">Oui</span><span class="opt_card-sub">Je reçois mes affiches en PDF dès la mise à jour</span></button>
               <button class="opt_card" data-notif="non" type="button"><span class="opt_card-title">Non</span><span class="opt_card-sub">Pas de mail</span></button>
             </div>
-            <form class="mail_form hide" id="notifForm" novalidate>
+            <dialog class="prefs_dialog" id="notifDialog" aria-labelledby="notifDialogTitle"><header><h2 id="notifDialogTitle">Recevoir les mises à jour</h2><button class="button is-small" type="button" data-pref-close aria-label="Fermer">✕</button></header><form class="mail_form hide" id="notifForm" novalidate>
               <div class="mail_block" id="notifAdrBlock">
                 <div class="form_label">Adresses de réception <span class="text-color-secondary">(les mêmes qu'au point 4)</span></div>
                 <div class="mail_adr">
@@ -143,8 +144,31 @@
               </div>
               <div class="form_error hide" id="notifErr"></div>
               <button class="button is-primary" id="notifOk" type="submit">OK</button>
-            </form>
+            </form></dialog>
             <div class="mail_etat" id="notifEtat"></div>
+          </div>
+          <div class="card_component" id="finCard">
+            <div class="card_head"><div class="card_step" id="finStep">6</div><div class="card_title">Rappel des offres qui se terminent aujourd’hui</div></div>
+            <div class="opt_grid" id="finChoix">
+              <button class="opt_card" data-fin="oui" type="button"><span class="opt_card-title">Oui</span><span class="opt_card-sub">Un mail le matin pour retirer les affiches PEM / TV en fin d’offre</span></button>
+              <button class="opt_card" data-fin="non" type="button"><span class="opt_card-title">Non</span><span class="opt_card-sub">Pas de rappel</span></button>
+            </div>
+            <dialog class="prefs_dialog" id="finDialog" aria-labelledby="finDialogTitle"><header><h2 id="finDialogTitle">Rappels de fin d’offre</h2><button class="button is-small" type="button" data-pref-close aria-label="Fermer">✕</button></header>
+              <form class="mail_form hide" id="finForm" novalidate>
+                <div class="mail_block" id="finAdrBlock">
+                  <div class="form_label">Adresses de réception (communes aux points 4 et 5)</div>
+                  <div class="mail_adr">
+                    <input class="form_input" type="email" id="finAdr1" placeholder="adresse 1" autocomplete="email">
+                    <input class="form_input" type="email" id="finAdr2" placeholder="adresse 2 (facultatif)">
+                    <input class="form_input" type="email" id="finAdr3" placeholder="adresse 3 (facultatif)">
+                  </div>
+                  <p class="text-size-small text-color-secondary">Le rappel tient compte des produits de votre valorisation et des affiches préparées précédemment. Retirez les affiches à la fin de validité de l'offre.</p>
+                </div>
+                <div class="form_error hide" id="finErr"></div>
+                <button class="button is-primary" id="finOk" type="submit">OK</button>
+              </form>
+            </dialog>
+            <div class="mail_etat" id="finEtat"></div>
           </div>
           </div>
         </div>
@@ -326,6 +350,7 @@
 <script src="literie/catalogue.js"></script>
 <script src="js/literie-compose.js"></script>
 <script src="js/literie.js"></script>
+<script src="js/rappels.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

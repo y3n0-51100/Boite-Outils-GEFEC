@@ -186,3 +186,9 @@ Avant de publier la branche, exécuter `supabase/admin-gestion-magasins.sql` dan
 - **Comptes utilisateurs** : recherche par nom/code, filtres par rôle, suppression après saisie de l’identifiant. Les comptes admin sont protégés côté serveur. Les valorisations et fiches magasins sont conservées ; les magasins sans compte sortent des alertes du tableau de bord mais restent consultables. Les historiques et abonnements mail existants ne sont pas supprimés.
 - Si Auth refuse la suppression car un utilisateur détient encore un objet Storage, supprimer la valorisation concernée séparément si elle est obsolète, puis réessayer ; les autres objets nécessitent une intervention d’administration. Les erreurs ne masquent pas le profil et restent visibles.
 - La suppression Storage et celle des métadonnées ne sont pas une transaction unique : en cas d’échec partiel, la ligne apparaît « À nettoyer » et permet de réessayer. Éviter les dépôts simultanés pendant une suppression.
+
+## 13. Rappels de fin d’offre (point 6)
+
+Exécuter `supabase/add-rappels-fin-offres.sql` puis redéployer `campagne-mail` et `cron-mails-campagnes` (conserver la configuration JWT existante). Publier le workflow associé. Le consentement `rappel_fin` est désactivé par défaut et indépendant des points 4/5 ; les adresses restent communes.
+
+À 8 h (Paris), le robot croise les plans PEM/TV encore en ligne avec la dernière valorisation et ajoute l’historique des affiches préparées/envoyées dont la date de fin est aujourd'hui. Le journal `campagne_envois` déduplique chaque rappel par magasin et date. Le passage de 18 h rattrape un échec éventuel. Le navigateur ne peut pas vérifier l’impression papier : préparer un PDF crée une entrée historique. Les anciennes impressions détaillées antérieures à la migration ne sont pas reconstructibles si leur plan n’est plus publié.

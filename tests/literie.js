@@ -69,12 +69,12 @@ const server = http.createServer((req, res) => {
   await p.goto(base + '/campagnes/');
   await p.waitForSelector('#campGrid [data-camp]');
   const ordre = await p.$$eval('#campGrid [data-camp]', b => b.map(x => x.dataset.camp));
-  ok(ordre[2] === 'literie', 'Literie en 3e position (' + ordre.join(', ') + ')');
-  ok(await p.evaluate(() => !document.querySelector('[data-camp="literie"]').disabled), 'Literie accessible sans valorisation');
+  ok(!ordre.includes('literie'), 'Literie séparée des campagnes (' + ordre.join(', ') + ')');
+  ok(await p.isVisible('#btnLiterie'), 'Literie accessible sans valorisation');
   ok(await p.evaluate(() => /^sb-.+-auth-token$/.test(window.__storageKey)), 'session partagée avec la Boîte à Outils (' + await p.evaluate(() => window.__storageKey) + ')');
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'literie-0-accueil.png') });
 
-  await p.click('[data-camp="literie"]');
+  await p.click('#btnLiterie');
   await p.waitForSelector('#ecranLiterie:not(.hide)');
   await p.click('[data-lit-type="fdr"]');
   // 2 matelas × 1 sommier croisés (marques différentes)

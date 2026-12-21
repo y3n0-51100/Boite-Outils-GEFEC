@@ -27,10 +27,10 @@ Deno.serve(async (req) => {
     if (!row) return json(401, { error: "jeton invalide ou expiré" });
 
     const h = parisHour();
-    if (h !== 18) return json(200, { skipped: `il est ${h} h à Paris : l'envoi part à 18 h` });
+    if (h !== 18 && h !== 8) return json(200, { skipped: `il est ${h} h à Paris : envoi à 8 h ou 18 h` });
 
     // personne d'abonné : inutile de lancer le robot
-    const { count } = await db.from("campagne_abonnements").select("store_id", { count: "exact", head: true }).or("actif.eq.true,notif_publication.eq.true");
+    const { count } = await db.from("campagne_abonnements").select("store_id", { count: "exact", head: true }).or(h === 8 ? "rappel_fin.eq.true" : "actif.eq.true,notif_publication.eq.true,rappel_fin.eq.true");
     if (!count) return json(200, { skipped: "aucun magasin abonné" });
 
     const gh = Deno.env.get("GH_DISPATCH_TOKEN");
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
         Authorization: `Bearer ${gh}`, Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "boite-outils-gefec", "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ref: Deno.env.get("GH_REF") || "main" }),
+      body: JSON.stringify({ ref: Deno.env.get("GH_REF") || "main", inputs: { rappels: String(h === 8) } }),
     });
     if (r.status !== 204) return json(502, { error: `GitHub a refusé le lancement (HTTP ${r.status}) : ${(await r.text()).slice(0, 200)}` });
     return json(200, { ok: true, started_at: new Date().toISOString() });

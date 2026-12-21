@@ -16,12 +16,18 @@ name: Plans promo par mail (18 h)
 
 on:
   schedule:
+    - cron: '41 6 * * *'
+    - cron: '41 7 * * *'
     - cron: '41 16 * * *'
     - cron: '41 17 * * *'
   workflow_dispatch:
     inputs:
       force:
         description: 'Forcer maintenant (ignore l’heure)'
+        type: boolean
+        default: false
+      rappels:
+        description: 'Seulement les rappels de fin d’offre du jour'
         type: boolean
         default: false
       store:
@@ -65,4 +71,5 @@ jobs:
           GEFEC_STORE: ${{ github.event.inputs.store }}
           GEFEC_DRY: ${{ github.event.inputs.dry }}
           GEFEC_DOC: ${{ github.event.inputs.doc }}
+          GEFEC_RAPPELS: ${{ github.event.inputs.rappels || github.event.schedule == '41 6 * * *' || github.event.schedule == '41 7 * * *' }}
         run: node scripts/envoi-mails.js

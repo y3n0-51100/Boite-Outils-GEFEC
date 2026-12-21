@@ -28,6 +28,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const rappels = require('../campagnes/js/rappels.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const env = process.env;
@@ -36,6 +37,7 @@ const DRY = /^(1|true)$/.test(env.GEFEC_DRY || '');
 const ONLY = (env.GEFEC_STORE || '').trim();
 const DOC_ONLY = (env.GEFEC_DOC || '').trim();
 const VALO_MAX_JOURS = 20;
+const RAPPELS_ONLY = /^(1|true)$/.test(env.GEFEC_RAPPELS || '');
 
 // configuration publique du site (URL + clé publishable)
 const cfgTxt = fs.readFileSync(path.join(ROOT, 'campagnes/js/config.js'), 'utf8');
@@ -87,7 +89,7 @@ function serve() {
 }
 
 (async () => {
-  if (!FORCE && !DOC_ONLY && !env.GEFEC_DATE && parisHour() < 17) {
+  if (!FORCE && !DOC_ONLY && !env.GEFEC_DATE && parisHour() < (RAPPELS_ONLY ? 8 : 17)) {
     console.log(`Il est ${parisHour()} h à Paris : l'envoi part vers 18 h, rien à faire maintenant.`);
     return;
   }
@@ -102,12 +104,12 @@ function serve() {
   if (le) { console.error('::error::Connexion du robot refusée : ' + le.message); process.exit(1); }
 
   // point 4 (affiches automatiques) ou point 5 (mises à jour Star / CETELEM / 1er Prix)
-  let q = sb.from('campagne_abonnements').select('*').or('actif.eq.true,notif_publication.eq.true');
+  let q = sb.from('campagne_abonnements').select('*').or('actif.eq.true,notif_publication.eq.true,rappel_fin.eq.true');
   if (ONLY) q = q.eq('store_id', ONLY);
   const { data: abos, error: ae } = await q;
   if (ae) throw ae;
   const abonnes = (abos || []).filter(a => (a.emails || []).length
-    && ((a.actif && Object.keys(a.plans || {}).length) || a.notif_publication));
+    && (RAPPELS_ONLY ? a.rappel_fin : ((a.actif && Object.keys(a.plans || {}).length) || a.notif_publication || (!DOC_ONLY && a.rappel_fin))));
   console.log(DOC_ONLY ? `Mise à jour « ${DOC_ONLY} » — ${abonnes.length} magasin(s) inscrit(s).`
     : `Passage du ${TODAY} (offres du ${DEMAIN}) — ${abonnes.length} magasin(s) abonné(s).`);
   if (!abonnes.length) return;
@@ -119,6 +121,7 @@ function serve() {
     sb.from('valorisations').select('store_id, file_path, updated_at').in('store_id', abonnes.map(a => a.store_id)),
     sb.from('campagne_envois').select('store_id, type, plan, ref').in('store_id', abonnes.map(a => a.store_id)),
   ]);
+  if (docs.error || valos.error || envois.error) throw (docs.error || valos.error || envois.error);
   const DOC = Object.fromEntries((docs.data || []).filter(d => d.file_path).map(d => [d.id, d]));
   const annonce = new Set((pubs.data || []).map(p => p.doc_id + '|' + new Date(p.published_at).toISOString()));
   const VALO = Object.fromEntries((valos.data || []).map(v => [v.store_id, v]));
@@ -184,9 +187,9 @@ function serve() {
         const b = { valo: await get(o.valo), valoName: 'valorisation.pdf', fmt: o.fmt,
           files: await Promise.all(o.files.map(async f => ({ data: await get(f.k), name: f.name }))) };
         const r = o.plan === 'cetelem' ? await window.gefecBuildCetelem(b)
-          : await window.gefecBuildCampagne(Object.assign(b, { plan: o.plan, plansToken: o.token, masks: o.masks, operations: o.operations, period: o.period, filtre: o.filtre }));
+          : await window.gefecBuildCampagne(Object.assign(b, { plan: o.plan, plansToken: o.token, masks: o.masks, operations: o.operations, period: o.period, filtre: o.filtre, itemsOnly: o.itemsOnly }));
         if (r.blob) await fetch('/__out/' + o.out, { method: 'POST', body: r.blob });
-        return { pages: r.pages || 0, products: r.products || 0, alerts: r.alerts || [] };
+        return { pages: r.pages || 0, products: r.products || 0, items: r.items || [], alerts: r.alerts || [] };
       }, o);
     } finally { await page.close(); }
   }
@@ -221,6 +224,34 @@ function serve() {
       let valoKey = null;
       if (v && v.file_path) { try { valoKey = 'valo-' + st; IN.set(valoKey, await dl('valorisations', v.file_path)); } catch (e) { valoKey = null; } }
 
+      // Point 6 : rappel le matin (le passage du soir rattrape un échec).
+      if (!DOC_ONLY && a.rappel_fin && !deja.has([st, 'fin_offres', '', TODAY].join('|'))) {
+        try {
+          const { data: active, error: pe } = await sb.from('profiles').select('user_id').eq('store_id', st).limit(1);
+          if (pe) throw pe;
+          if (active?.length) {
+            const history = [];
+            for (let offset=0;;offset+=500) {
+              const { data, error } = await sb.from('campagne_offres_a_retirer').select('*').eq('store_id',st).eq('date_to',TODAY).order('plan').order('ean').order('date_from').range(offset,offset+499);
+              if(error) throw error;
+              history.push(...(data||[]));
+              if(!data || data.length<500) break;
+            }
+            const current = [];
+            if (v?.file_path && !valoKey) throw new Error('valorisation non téléchargeable');
+            if (valoKey) for (const id of ['pem','tv']) {
+              const doc = DOC[PLANS[id].doc]; if (!doc) continue;
+              const rr = await fabriquer({ valo:valoKey, files:await fichiersPlan(doc), fmt:'a4',plan:id,token:doc.updated_at,
+                masks:[],operations:[],period:{mode:'ends',to:TODAY,today:TODAY},itemsOnly:true,out:'unused' });
+              current.push(...rappels.rows(st,id,rr.items,'en_cours'));
+            }
+            const items = rappels.ending(TODAY, history, current);
+            if (items.length) await envoyer({store_id:st,type:'fin_offres',plan:'',ref:TODAY,items});
+          }
+        } catch(e) { console.log('::warning::'+st+' fin d’offre : '+(e.message||e)); echecs++; }
+      }
+      if (RAPPELS_ONLY) continue;
+
       // 1) PEM / TV : offres qui démarrent demain — un seul mail pour les deux
       const offres = [];
       const plansOffres = [];
@@ -233,13 +264,13 @@ function serve() {
             masks: await masques(), operations: ops.data || [], period: { mode: 'starts', from: DEMAIN, today: TODAY }, out });
           if (!r.pages || !OUT.has(out)) { console.log(`  ${PLANS[id].nom} : aucune offre de votre stock ne démarre le ${DEMAIN}`); continue; }
           plansOffres.push(PLANS[id].nom);
-          offres.push({ id, fmt, out, products: r.products });
+          offres.push({ id, fmt, out, products: r.products, items: r.items });
         } catch (e) { console.log(`::warning::${st} ${id} : ${e.message || e}`); echecs++; }
       }
       if (offres.length && !valoOk) {
         await envoyer({ store_id: st, type: 'rappel', plan: '', ref: DEMAIN, plans: plansOffres.join(', ') });
       } else if (offres.length) {
-        const fichiers = [];
+        const fichiers = [], historique = [];
         for (const o of offres) {
           const p = `${st}/mails/${DEMAIN}-${o.id}-${o.fmt}.pdf`;
           if (!DRY) {
@@ -247,8 +278,12 @@ function serve() {
             if (error) { console.log(`::warning::${st} : dépôt ${p} refusé — ${error.message}`); echecs++; continue; }
           }
           fichiers.push({ path: p, titre: `Plan promo ${PLANS[o.id].nom} (${o.fmt.toUpperCase()})`, affiches: o.products });
+          historique.push(...rappels.rows(st,o.id,o.items,'mail'));
         }
-        if (fichiers.length) await envoyer({ store_id: st, type: 'offres', plan: '', ref: DEMAIN, fichiers });
+        if (fichiers.length) {
+          const ok = await envoyer({ store_id: st, type: 'offres', plan: '', ref: DEMAIN, fichiers, historique });
+          if (!ok) console.log('  historique non enregistré : envoi non confirmé');
+        }
       }
 
       // 2) Star / CETELEM / 1er Prix : version annoncée par l'admin et pas encore envoyée.

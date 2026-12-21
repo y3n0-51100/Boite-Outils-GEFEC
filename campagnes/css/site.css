@@ -237,3 +237,39 @@ b{font-weight:800}
 .mail_plan:not(.is-on) .mail_fmt{opacity:.35;pointer-events:none}
 .mail_form .button{align-self:flex-start;min-width:120px}
 @media (max-width:860px){ .mail_duo{grid-template-columns:1fr} }
+
+/* Accueil compact et préférences : les réglages détaillés s’ouvrent en dialogue. */
+#ecranBoard .container-medium,.nav_container{max-width:1480px}
+#ecranBoard .padding-section-small{padding-top:12px;padding-bottom:12px}
+#ecranBoard .board_heading{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+#ecranBoard .board_heading p{margin:0;font-size:.86rem}
+#ecranBoard .card_component{padding:12px 14px;margin-top:10px}
+#ecranBoard .card_head{gap:9px;margin-bottom:8px}
+#ecranBoard .card_step{width:26px;height:26px;font-size:.9rem}
+#ecranBoard .alert_component{margin-top:5px;padding:7px 10px;font-size:.84rem;overflow-wrap:anywhere}
+#ecranBoard .valo_drop{margin-top:8px;padding:12px}
+#ecranBoard .camp_grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#ecranBoard .camp_card{padding:10px;gap:3px;min-width:0}
+#ecranBoard .camp_card-icon{font-size:1.35rem}
+#ecranBoard .camp_card-name{font-size:1rem}
+#ecranBoard .camp_card-pub,#ecranBoard .camp_status{font-size:.76rem}
+.board_print_hint{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--c-text-2);font-size:.78rem}
+#ecranBoard .mail_duo{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
+#ecranBoard .mail_duo>.card_component{margin:0;height:auto;min-width:0;display:flex;flex-direction:column}
+#ecranBoard .mail_duo .card_head{align-items:flex-start;min-height:60px}
+#ecranBoard .mail_duo .card_title{font-size:.9rem}
+#ecranBoard .mail_duo .opt_card{padding:7px 9px;min-width:0}
+#ecranBoard .mail_duo .opt_card-title{font-size:.9rem}
+#ecranBoard .mail_duo .opt_card-sub{font-size:.76rem}
+#ecranBoard .mail_etat{margin-top:auto}
+.footer_component{padding:8px}
+.prefs_dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--c-border);border-radius:14px;background:var(--c-surface);color:var(--c-text);padding:18px}
+.prefs_dialog::backdrop{background:rgba(0,0,0,.68)}
+.prefs_dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.prefs_dialog h2{margin:0;font-size:1.12rem}
+.prefs_dialog .mail_adr{grid-template-columns:repeat(3,minmax(0,1fr))}
+.prefs_dialog .mail_form{gap:10px;margin-top:12px}
+.prefs_dialog .mail_plan{padding:5px 8px}
+@media(min-width:1000px){#ecranBoard .mail_duo .opt_grid{grid-template-columns:1fr 1fr}.section_camp:not(#ecranLiterie) .container-medium{max-width:1300px}.section_camp:not(#ecranLiterie) .padding-section-small{padding-top:12px;padding-bottom:12px}.section_camp:not(#ecranLiterie) .card_component{margin-top:10px;padding:12px}}
+@media(max-width:900px){#ecranBoard .camp_grid{grid-template-columns:repeat(3,minmax(0,1fr))}#ecranBoard .mail_duo{grid-template-columns:1fr}#ecranBoard .mail_duo .card_head{min-height:0}}
+@media(max-width:620px){#ecranBoard .camp_grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prefs_dialog .mail_adr{grid-template-columns:1fr}.nav_user{flex-wrap:wrap}}

@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
       if (!store) return json(403, { error: "Compte non rattaché à un magasin." });
       const { data: abo } = await db.from("campagne_abonnements").select("*").eq("store_id", store).maybeSingle();
       const emails = (abo?.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
-      if (!abo || !emails.length || (!abo.actif && !abo.notif_publication)) return json(200, { ok: true, skipped: true });
+      if (!abo || !emails.length || (!abo.actif && !abo.notif_publication && !abo.rappel_fin)) return json(200, { ok: true, skipped: true });
       const plans = Object.entries(abo.plans ?? {}).filter(([k]) => PLANS[k])
         .map(([k, f]) => `${esc(PLANS[k].nom)} — format <b>${esc(String(f).toUpperCase())}</b>`);
       const paras: string[] = [`Bonjour,`, `Vos préférences de mails ont bien été enregistrées pour le magasin <b>${esc(store)}</b>.`];
@@ -138,6 +138,11 @@ Deno.serve(async (req) => {
         abo.actif && plans.length ? plans : []);
       if (abo.notif_publication) {
         const phrase = "Vous recevrez aussi un mail, avec vos affiches en PDF, quand les 1er Prix, les Produits Star ou les affiches CETELEM seront mis à jour par l'administrateur.";
+        corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>${phrase}</p>\n  <p style="font-size:13px`);
+        corps.text += "\n" + phrase;
+      }
+      if (abo.rappel_fin) {
+        const phrase = "Vous recevrez le matin un rappel des offres PEM / TV qui se terminent le jour même et dont les affiches sont à retirer en fin de validité.";
         corps.html = corps.html.replace("<p style=\"font-size:13px", `<p>${phrase}</p>\n  <p style="font-size:13px`);
         corps.text += "\n" + phrase;
       }
@@ -190,13 +195,30 @@ Deno.serve(async (req) => {
       const type = String(b.type ?? "");
       const plan = String(b.plan ?? "");
       const ref = String(b.ref ?? "");
-      if (!store || !["offres", "plan", "rappel", "maj"].includes(type) || !ref) return json(400, { error: "Paramètres incomplets." });
+      if (!store || !["offres", "plan", "rappel", "maj", "fin_offres"].includes(type) || !ref) return json(400, { error: "Paramètres incomplets." });
       if (await dejaEnvoye(store, type, plan, ref)) return json(200, { ok: true, deja: true });
       const { data: abo } = await db.from("campagne_abonnements").select("*").eq("store_id", store).maybeSingle();
       const emails = (abo?.emails ?? []).filter((e: string) => EMAIL_RE.test(e));
       // « maj » (Star / CETELEM / 1er Prix) : point 5, ou point 4 avec ce plan coché
-      const inscrit = type === "maj" ? !!abo && (abo.notif_publication || (abo.actif && !!abo.plans?.[plan])) : !!abo?.actif;
+      const inscrit = type === "fin_offres" ? !!abo?.rappel_fin : type === "maj" ? !!abo && (abo.notif_publication || (abo.actif && !!abo.plans?.[plan])) : !!abo?.actif;
       if (!inscrit || !emails.length) return json(200, { ok: true, skipped: true });
+
+      if (type === "fin_offres") {
+        const today = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
+        if (ref !== today || plan) return json(400, { error: "Rappel réservé aux fins d’offre du jour." });
+        const { data: active, error: pe } = await db.from("profiles").select("user_id").eq("store_id",store).limit(1);
+        if (pe) throw pe;
+        if (!active?.length) return json(200, { ok:true, skipped:true });
+        const items = (Array.isArray(b.items) ? b.items : []).filter((i: any) => i.store_id === store && ["pem","tv"].includes(i.plan) && /^\d{8,14}$/.test(String(i.ean)) && i.date_to === ref);
+        if (!items.length) return json(200,{ok:true,skipped:true});
+        const list = items.map((i:any) => esc(String(i.plan).toUpperCase()) + " · <b>" + esc(i.libelle || i.ean) + "</b> · EAN " + esc(i.ean) + (i.prix != null ? " · " + esc(Number(i.prix).toFixed(2).replace(".", ",")) + " €" : ""));
+        const titre = "À retirer en fin de validité — offres du " + dFr(ref + "T12:00:00Z");
+        const corps = gabarit(titre, ["Bonjour,", "Les offres ci-dessous se terminent aujourd’hui pour votre magasin <b>" + esc(store) + "</b>. Pensez à retirer ou remplacer les affiches à la fin de leur période de validité.", "Liste fondée sur votre valorisation et les affiches préparées ou envoyées précédemment. Vérifiez celles réellement en rayon."], {txt:"Ouvrir mes campagnes",url:SITE()},list);
+        await envoyerSmtp(emails,titre,corps);
+        const { error: logError } = await noter(store,type,plan,ref,emails,{items:items.length});
+        if(logError) throw logError;
+        return json(200,{ok:true,sent:emails.length});
+      }
 
       if (type === "maj" && (b.rappel || b.vide)) {
         const nomPlan = await nomDuPlan(plan);
@@ -256,6 +278,15 @@ Deno.serve(async (req) => {
         enPJ ? fichiers.map((f) => `${esc(f.titre)}${f.affiches ? " — " + f.affiches + " affiche(s)" : ""}`) : liens);
       await envoyerSmtp(emails, titre, corps, enPJ ? pj : []);
       await noter(store, type, plan, ref, emails, { fichiers: fichiers.map((f) => f.path), pj: enPJ });
+      // Historique uniquement après un envoi effectivement accepté par SMTP.
+      if (type === "offres" && Array.isArray(b.historique)) {
+        const rows = b.historique.filter((i:any) => i.store_id === store && ["pem","tv"].includes(i.plan) && /^\d{8,14}$/.test(String(i.ean)) && i.date_from === ref && /^\d{4}-\d{2}-\d{2}$/.test(i.date_to) && i.date_to >= ref)
+          .map((i:any)=>({store_id:store,plan:i.plan,ean:String(i.ean),date_from:ref,date_to:i.date_to,libelle:String(i.libelle||"").slice(0,250),prix:i.prix,source:"mail"}));
+        for(let i=0;i<rows.length;i+=200){
+          const { error } = await db.from("campagne_offres_a_retirer").upsert(rows.slice(i,i+200),{onConflict:"store_id,plan,ean,date_from,date_to"});
+          if(error) console.error("Historique des offres envoyées incomplet",error.message);
+        }
+      }
       return json(200, { ok: true, sent: emails.length, pj: enPJ });
     }
 

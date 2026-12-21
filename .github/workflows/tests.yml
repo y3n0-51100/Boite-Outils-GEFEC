@@ -36,3 +36,9 @@ jobs:
         run: node tests/browser.js
       - name: Site directeurs (Ventes privées & Soldes)
         run: node tests/directeurs.js
+      - name: Campagnes — préférences et rappels
+        run: node tests/mails.js && node tests/rappels.cjs
+      - name: Accès et génération Literie
+        run: node tests/literie.js
+      - name: Gestion administrateur
+        run: node tests/admin-management.cjs

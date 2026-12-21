@@ -101,6 +101,7 @@ const server = http.createServer((req, res) => {
 
   // ── point 4 : Non (le point 5 reste actif) ──
   await p.click('#mailModif');
+  await p.click('#mailDialog [data-pref-close]');
   await p.click('[data-mail="non"]');
   ok(await p.isHidden('#mailPlansBlock') && await p.isHidden('#mailAdrBlock'), 'Non : plans et adresses masqués');
   await p.click('#mailOk');
@@ -108,6 +109,23 @@ const server = http.createServer((req, res) => {
   s = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
   ok(s.actif === false && JSON.stringify(s.plans) === '{}' && s.notif_publication === true, 'plus d\'affiches, mail de mise à jour conservé');
 
+  // ── Point 6 indépendant et désactivable ──
+  ok(await p.textContent('#finStep') === '6', 'point 6 visible');
+  ok(!(await p.$eval('#campGrid [data-camp]', arr => arr.map(e=>e.dataset.camp))).includes('literie'), 'literie hors campagnes');
+  ok(await p.isVisible('#btnLiterie'), 'accès indépendant literie');
+  await p.click('[data-fin="oui"]');
+  ok(await p.inputValue('#finAdr1') === 'directeur@exemple.fr', 'adresses réutilisées');
+  await p.click('#finOk');
+  await p.waitForFunction(() => window.__saved.length >= 4);
+  s = await p.evaluate(() => window.__saved.at(-1));
+  ok(s.rappel_fin === true && s.notif_publication === true && s.actif === false, 'rappel activé sans modifier les autres préférences');
+  await p.click('[data-fin="non"]');
+  await p.click('#finOk');
+  await p.waitForFunction(() => window.__saved.length >= 5);
+  s = await p.evaluate(() => window.__saved.at(-1));
+  ok(s.rappel_fin === false && s.notif_publication === true, 'rappel désactivé indépendamment');
+  await p.setViewportSize({width:1280,height:720});
+  ok(await p.evaluate(()=>document.documentElement.scrollHeight <= innerHeight+2), 'accueil sans défilement à 1280 × 720');
   // ── téléphone : l'un sous l'autre ──
   await p.setViewportSize({ width: 390, height: 900 });
   const t4 = await p.$eval('#mailCard', e => e.getBoundingClientRect().toJSON());

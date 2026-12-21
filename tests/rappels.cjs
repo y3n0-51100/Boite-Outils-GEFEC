@@ -1,0 +1,16 @@
+const assert = require('node:assert/strict');
+const {rows,ending}=require('../campagnes/js/rappels.js');
+const a={ean:'1234567890123',name:'Aspirateur',price:99,from:'2026-12-03',to:'2026-12-14'};
+const b={...a,ean:'2234567890123',to:'2026-12-15'};
+const c={...a,ean:'3234567890123',to:'2026-12-02'};
+const d={...a,ean:'4234567890123',from:'2026-02-31'};
+const hist=rows('test','pem',[a,b,c,d,a],'prepare');
+assert.equal(hist.length,2);
+assert.equal(rows('test','star',[a],'prepare').length,0);
+assert.deepEqual(ending('2026-12-14',hist,[]).map(x=>x.ean),[a.ean]);
+assert.equal(ending('2026-12-14',hist,rows('test','pem',[a],'en_cours')).length,1);
+assert.equal(ending('2026-12-14',hist,rows('test','tv',[a],'en_cours')).length,2);
+assert.equal(ending('2026-12-13',hist,[]).length,0);
+assert.equal(ending('2026-12-15',hist,[]).length,1);
+assert.equal(rows('test','pem',[{...a,ean:'bad'}],'prepare').length,0);
+console.log('8 tests fin d’offre OK');
