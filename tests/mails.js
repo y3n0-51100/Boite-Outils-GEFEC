@@ -125,7 +125,10 @@ const server = http.createServer((req, res) => {
   s = await p.evaluate(() => window.__saved.at(-1));
   ok(s.rappel_fin === false && s.notif_publication === true, 'rappel désactivé indépendamment');
   await p.setViewportSize({width:1280,height:720});
-  ok(await p.evaluate(()=>document.documentElement.scrollHeight <= innerHeight+2), 'accueil sans défilement à 1280 × 720');
+  await p.waitForTimeout(150);
+  const dims = await p.evaluate(()=>({h:innerHeight,scroll:document.documentElement.scrollHeight,body:document.body.scrollHeight,rects:Object.fromEntries(['.page-wrapper','.main-wrapper','.nav_component','#ecranBoard','#valoCard','.board_primary','.mail_duo','#finCard','.footer_component','#ecranChargement'].map(s=>{const el=document.querySelector(s),r=el.getBoundingClientRect();return [s,[Math.round(r.top),Math.round(r.bottom),getComputedStyle(el).display]]})), dialogs:[...document.querySelectorAll('dialog[open]')].map(e=>e.id)}));
+  console.log('Dimensions accueil : '+JSON.stringify(dims));
+  ok(dims.scroll <= dims.h+2 && dims.rects['#finCard'][1]<=dims.h+2, 'accueil sans défilement à 1280 × 720');
   // ── téléphone : l'un sous l'autre ──
   await p.setViewportSize({ width: 390, height: 900 });
   const t4 = await p.$eval('#mailCard', e => e.getBoundingClientRect().toJSON());

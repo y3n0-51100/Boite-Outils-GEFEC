@@ -294,7 +294,7 @@
     $('finStep').className = 'card_step' + (a?.rappel_fin ? ' is-done' : '');
     if (!$('finForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     el.innerHTML = a.rappel_fin
-      ? '<div class="alert_component is-ok"><b>Rappels activés</b> · ' + (a.emails || []).map(esc).join(', ') + lienModif('finModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Rappels activés</b> · ' + (a.emails || []).length + ' adresse(s).' + lienModif('finModif') + '</div>'
       : '<div class="alert_component">Pas de rappel de fin d’offre.' + lienModif('finModif') + '</div>';
     $('finModif').addEventListener('click', () => ouvrirFin(mail.fin || 'non'));
   }
@@ -313,7 +313,7 @@
     if (!$('mailForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     const plans = Object.keys(a.plans || {}).filter(k => CAMP[k]).map(k => esc(CAMP[k].nom) + ' (' + String(a.plans[k]).toUpperCase() + ')');
     el.innerHTML = a.actif && plans.length
-      ? '<div class="alert_component is-ok"><b>Affiches par mail :</b> ' + plans.join(', ') + '.<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('mailModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Affiches par mail :</b> ' + plans.join(', ') + ' · ' + (a.emails || []).length + ' adresse(s).' + lienModif('mailModif') + '</div>'
       : '<div class="alert_component">Pas d\'affiches par mail.' + lienModif('mailModif') + '</div>';
     $('mailModif').addEventListener('click', () => ouvrirMail(mail.choix || 'non'));
   }
@@ -322,7 +322,7 @@
     $('notifStep').className = 'card_step' + (a && a.notif_publication ? ' is-done' : '');
     if (!$('notifForm').classList.contains('hide') || !a) { el.innerHTML = ''; return; }
     el.innerHTML = a.notif_publication
-      ? '<div class="alert_component is-ok"><b>Affiches en PDF à chaque mise à jour</b> (A4 ; Produits Star et 1er Prix : petit électroménager en A5, le reste en A4).<br>Adresses : ' + (a.emails || []).map(esc).join(', ') + '.' + lienModif('notifModif') + '</div>'
+      ? '<div class="alert_component is-ok"><b>Affiches PDF à chaque mise à jour</b> · ' + (a.emails || []).length + ' adresse(s).' + lienModif('notifModif') + '</div>'
       : '<div class="alert_component">Pas de mail de mise à jour.' + lienModif('notifModif') + '</div>';
     $('notifModif').addEventListener('click', () => ouvrirNotif(mail.notif || 'non'));
   }

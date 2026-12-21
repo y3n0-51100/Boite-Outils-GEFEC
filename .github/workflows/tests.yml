@@ -32,13 +32,15 @@ jobs:
         run: |
           npm install playwright@1.48.2 --no-save
           npx playwright install --with-deps chromium
-      - name: Outil complet dans le navigateur
-        run: node tests/browser.js
-      - name: Site directeurs (Ventes privées & Soldes)
-        run: node tests/directeurs.js
       - name: Campagnes — préférences et rappels
         if: ${{ !cancelled() }}
         run: node tests/mails.js && node tests/rappels.cjs && node tests/rappels-edge.cjs
+      - name: Outil complet dans le navigateur
+        if: ${{ !cancelled() }}
+        run: node tests/browser.js
+      - name: Site directeurs (Ventes privées & Soldes)
+        if: ${{ !cancelled() }}
+        run: node tests/directeurs.js
       - name: Accès et génération Literie
         if: ${{ !cancelled() }}
         run: node tests/literie.js

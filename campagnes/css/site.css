@@ -279,3 +279,14 @@ b{font-weight:800}
 #ecranBoard .board_primary>.card_component{min-width:0}
 #ecranBoard .board_primary .valo_drop{padding:9px}
 @media(max-width:900px){#ecranBoard .board_primary{grid-template-columns:1fr;gap:0}}
+
+/* Les six étapes restent visibles sur un écran de bureau courant. */
+@media(min-width:901px){
+  .page-wrapper:has(#ecranBoard:not(.hide)) .footer_component{display:none}
+  #ecranBoard .board_heading p{display:none}
+  #ecranBoard .board_primary{grid-template-columns:minmax(275px,1fr) minmax(0,2.7fr)}
+  #ecranBoard .mail_duo .card_head{min-height:44px}
+  #ecranBoard .mail_duo .opt_card{padding:6px 8px}
+  #ecranBoard .mail_duo .alert_component{font-size:.77rem}
+  #ecranBoard .mail_duo .opt_grid{gap:6px}
+}
